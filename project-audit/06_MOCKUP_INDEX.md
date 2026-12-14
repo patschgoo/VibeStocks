@@ -1,6 +1,6 @@
 # 06 — Mockup index (decision-page items)
 
-**Status:** the decision page has **not been built yet**. The orchestrator builds it after synthesis from this list. It follows the owner's mockup rules: one page; Today/A/B/C phone frames (390×844) side by side with red circles; a compare view; a "Choose your option" row with nothing pre-picked; a notes box; a sticky "Copy my decisions" bar; and a headless render check before sending. Use the app's real look: `ui/Theme.kt` (emerald #0A7F5F, mint #3DDC97 on pure black, Space Grotesk titles) and `ui/Components.kt` (VibeChip, Segmented, ScoreRing). Reference frames are the CI screenshots in `docs/screenshots/`.
+**Status:** published 2026-12-14: https://claude.ai/artifact/7rhtGwQdqmkYi6kMbGx1bN (source `mockups/decision-page.html`, render check in `mockups/render-check/`: 6 item strips, 6 compare views, a 390px phone view, no JS errors, pick/note/clear tested). Look taken from `ui/Theme.kt`, `ui/Components.kt` and the CI screenshots. Item 4 dropped option C (A without collapse) because it cannot be shown in a still frame. Awaiting the owner's picks. It follows the owner's mockup rules: one page; Today/A/B/C phone frames (390×844) side by side with red circles; a compare view; a "Choose your option" row with nothing pre-picked; a notes box; a sticky "Copy my decisions" bar; and a headless render check before sending. Use the app's real look: `ui/Theme.kt` (emerald #0A7F5F, mint #3DDC97 on pure black, Space Grotesk titles) and `ui/Components.kt` (VibeChip, Segmented, ScoreRing). Reference frames are the CI screenshots in `docs/screenshots/`.
 
 Synthesis review of A04's seven drafts:
 - Kept 6, merged 1. Draft 7 ("after adding") became item 2 and absorbed UX-013 and the undo part of UX-011.
@@ -28,4 +28,4 @@ Numbering for the action plan: "awaiting pick, item N" refers to the numbers abo
 ARC-001 (keep scroll and Plan choices), ARC-005 (rank over all assets, same "Rank N" label), LOGIC-006 (chart sign), UX-016 semantics. LOGIC-005 ("0" instead of a red "+0") and UX-014 (English month names) restore the intended text. They are listed in the owner brief for a yes/no instead of a mockup.
 
 ## Mockup paths
-None yet. `mockups/` is empty. The orchestrator will add `mockups/decision-page.html` and `mockups/render-check/`.
+`mockups/decision-page.html`, `mockups/render-check/item1-6.png`, `cmp1-6.png`, `mobile.png`.

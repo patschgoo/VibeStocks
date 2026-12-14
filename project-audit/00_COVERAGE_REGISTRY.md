@@ -40,4 +40,4 @@ Project is small (~3,500 lines Kotlin, one app, two modules, English only, no ba
 
 Languages x screens: English only, every screen at rung 2 (captured states) or 3t (measured text) or 5; see evidence/A04/textfit.txt.
 
-Decision page (Gate 7): not built yet; 6 items listed in 06_MOCKUP_INDEX.md, to be built as the next step.
+Decision page (Gate 7): PASSED. Published https://claude.ai/artifact/7rhtGwQdqmkYi6kMbGx1bN, render-checked in headless Chromium (mockups/render-check/).

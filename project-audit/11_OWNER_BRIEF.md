@@ -46,7 +46,7 @@ I couldn't build or run the app here: Google's Android download site and Yahoo a
 The update refusal itself is standard Android behaviour. The Yahoo details (months, pence) come from experience and one indirect clue in a screenshot, not from a live check.
 
 ## Decision page
-Not built yet. It comes next with six items: one growth number, adding your own stock, loading status, the filter bar, a fair Compare table, and readable names. Only "adding your own stock" is really broken; the loading status is preventive; the other four are design issues.
+Ready to pick: https://claude.ai/artifact/7rhtGwQdqmkYi6kMbGx1bN. Six items: one growth number, adding your own stock, loading status, the filter bar, a fair Compare table, and readable names. Only "adding your own stock" is really broken; the loading status is preventive; the other four are design issues.
 
 | Topic | IDs |
 |---|---|
