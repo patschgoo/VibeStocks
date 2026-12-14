@@ -57,8 +57,9 @@ confirm in the broker's own app. ISINs are listed for convenience and should als
 
 ## Build
 
-- **Download**: every push builds a release APK in GitHub Actions ("Android build" workflow, artifact
-  `VibeStocks-apk`). Unzip and install it on your phone (allow installs from unknown sources).
+- **Download**: every push to `main` publishes a new version on the
+  [Releases page](https://github.com/patschgoo/VibeStocks/releases/latest) with the APK attached.
+  Open it on your phone and install (allow installs from unknown sources).
 - **Locally**: open in Android Studio, or run `./gradlew :app:assembleRelease` with an Android SDK.
   `./gradlew :core:test` runs the scoring tests without an Android SDK.
 
