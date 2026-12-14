@@ -23,7 +23,7 @@ adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 
 adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
 
 # First launch downloads all prices; give it time, then capture the ranking.
-adb shell am start -W -n $PKG
+adb shell am start -W -n $PKG --es tab RANKING
 sleep 150
 shot ranking
 
@@ -54,10 +54,27 @@ sleep 2
 shot detail-months
 
 # Dark mode (forced with a launch extra, so it does not depend on the emulator's setting).
-adb shell am start -S -W -n $PKG --es theme dark
+adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark
 sleep 15
 shot ranking-dark
 adb shell am start -S -W -n $PKG --es symbol MSFT --es theme dark
 sleep 15
 shot detail-dark
+
+# The other tabs. Star two assets first so the Home watchlist has cards (stars are remembered).
+for SYM in EUNL.DE V; do
+  adb shell am start -S -W -n $PKG --es symbol $SYM
+  sleep 12
+  adb shell input tap 1005 212
+  sleep 1
+done
+adb shell am start -S -W -n $PKG
+sleep 15
+shot home
+adb shell am start -S -W -n $PKG --es tab COMPARE --es compare EUNL.DE,MSFT,V
+sleep 15
+shot compare
+adb shell am start -S -W -n $PKG --es tab PLAN
+sleep 15
+shot savings-plan
 ls -la "$OUT"

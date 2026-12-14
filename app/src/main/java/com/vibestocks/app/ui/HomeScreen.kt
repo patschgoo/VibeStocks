@@ -1,0 +1,115 @@
+package com.vibestocks.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/** Start screen: the watchlist as cards and the ready-made lists. */
+@Composable
+fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Scaffold(topBar = { ScreenTitle("Home", "Your watchlist and ready-made lists") }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Text("Watchlist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
+            val watched = state.rows.filter { it.asset.symbol in state.watchlist }
+            if (watched.isEmpty()) {
+                Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.medium, color = c.surfaceContainer) {
+                    Text(
+                        "Nothing here yet. Open a stock or ETF in the ranking and tap the star to keep an eye on it.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+            } else {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(watched, key = { it.asset.symbol }) { r -> WatchCard(r) { onOpen(r.asset.symbol) } }
+                }
+            }
+            Text("Collections", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Preset.entries.forEach { col ->
+                    Surface(onClick = { onCollection(col) }, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(40.dp).background(c.primaryContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                Text(state.members(col).size.toString(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.onPrimaryContainer)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(col.label, style = MaterialTheme.typography.titleSmall)
+                                Text(col.sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            Icon(Icons.Default.ChevronRight, null, tint = c.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Text(
+                "Display only, not financial advice. Past performance does not predict future returns.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun WatchCard(row: Row, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer, modifier = Modifier.width(160.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                row.score?.let {
+                    Spacer(Modifier.width(6.dp))
+                    ScoreChip(it.total)
+                }
+            }
+            Sparkline(row.history?.monthly.orEmpty(), Modifier.padding(vertical = 8.dp).fillMaxWidth().height(40.dp), months = 12)
+            val year = row.metrics?.yearReturns?.lastOrNull()
+            if (year == null) {
+                Text(if (row.loading) "Loading…" else "No data", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            } else {
+                Row {
+                    Text(if (year.partial) "This year " else "${year.year} ", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(
+                        pct(year.returnPct, signed = true),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (year.returnPct >= 0) Positive else Negative,
+                    )
+                }
+            }
+        }
+    }
+}

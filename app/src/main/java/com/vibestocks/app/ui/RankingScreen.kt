@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -73,13 +74,22 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RankingScreen(state: UiState, vm: RankingViewModel, dark: Boolean, onToggleTheme: () -> Unit, onOpen: (String) -> Unit) {
+fun RankingScreen(
+    state: UiState,
+    vm: RankingViewModel,
+    dark: Boolean,
+    onToggleTheme: () -> Unit,
+    classic: Boolean,
+    onSetClassic: (Boolean) -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    var showSettings by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     val visible = state.visible
     val listState = rememberLazyListState()
     // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
-    LaunchedEffect(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing) {
+    LaunchedEffect(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection) {
         listState.scrollToItem(0)
     }
 
@@ -97,7 +107,7 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, dark: Boolean, onToggleT
                         Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) "Switch to light mode" else "Switch to dark mode")
                     }
                     IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, "Refresh prices") }
-                    IconButton(onClick = { showInfo = true }) { Icon(Icons.Default.Info, "How the score works") }
+                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings") }
                     FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }
                     Spacer(Modifier.width(8.dp))
                 },
@@ -116,11 +126,18 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, dark: Boolean, onToggleT
             Filters(state, vm)
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = if (classic) PaddingValues(bottom = 24.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(if (classic) 0.dp else 8.dp),
             ) {
                 itemsIndexed(visible, key = { _, r -> r.asset.symbol }) { i, r ->
-                    AssetRow(rank = if (r.metrics != null) i + 1 else null, row = r, sort = state.sort, watched = r.asset.symbol in state.watchlist, onClick = { onOpen(r.asset.symbol) })
+                    val rank = if (r.metrics != null) i + 1 else null
+                    val watched = r.asset.symbol in state.watchlist
+                    if (classic) {
+                        ClassicRow(rank = rank, row = r, watched = watched, onClick = { onOpen(r.asset.symbol) })
+                        HorizontalDivider()
+                    } else {
+                        AssetRow(rank = rank, row = r, sort = state.sort, watched = watched, onClick = { onOpen(r.asset.symbol) })
+                    }
                 }
                 item {
                     Text(
@@ -134,6 +151,12 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, dark: Boolean, onToggleT
         }
     }
     if (showInfo) InfoDialog { showInfo = false }
+    if (showSettings) SettingsDialog(
+        classic = classic,
+        onSetClassic = onSetClassic,
+        onShowInfo = { showSettings = false; showInfo = true },
+        onDismiss = { showSettings = false },
+    )
     if (showAdd) AddDialog(vm, onDismiss = { showAdd = false }, onAdd = { s, t, name ->
         // Region drives the broker estimate: plain symbols are US listings, suffixed ones (.DE, .AS…) European.
         vm.addAsset(s, t, emptyList(), name = name, region = if (s.contains('.')) "EU" else "US")
@@ -174,6 +197,20 @@ private fun Filters(state: UiState, vm: RankingViewModel) {
                 label = "Watchlist",
                 leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(16.dp)) },
             )
+        }
+        // Ready-made lists: tap one to see only its members, tap again to see everything.
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Preset.entries.forEach { p ->
+                VibeChip(
+                    selected = state.collection == p,
+                    onClick = { vm.setCollection(if (state.collection == p) null else p) },
+                    label = p.label,
+                    accent = true,
+                )
+            }
         }
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
@@ -284,6 +321,75 @@ private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, onCl
             }
         }
     }
+}
+
+/** The denser list style: every key figure in one line and the score in a box. */
+@Composable
+private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(rank?.toString() ?: "", modifier = Modifier.width(30.dp), style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (row.asset.type == AssetType.ETF) "ETF" else "Stock",
+                    fontSize = 10.sp,
+                    color = c.onSecondaryContainer,
+                    modifier = Modifier.background(c.secondaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
+                )
+            }
+            val m = row.metrics
+            val sub = when {
+                m != null -> "${row.asset.symbol} · ${pct(m.cagr, signed = true)}/yr · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
+                row.loading -> "${row.asset.symbol} · loading…"
+                else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
+            }
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.width(8.dp))
+        when {
+            row.score != null -> Box(
+                Modifier.background(scoreColor(row.score.total), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    row.score.total.toInt().toString(),
+                    color = if (LocalDark.current) Color(0xFF06281C) else Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+            }
+            row.loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsDialog(classic: Boolean, onSetClassic: (Boolean) -> Unit, onShowInfo: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+        dismissButton = { TextButton(onClick = onShowInfo) { Text("How the score works") } },
+        title = { Text("Settings") },
+        text = {
+            Column {
+                Text("List style", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Cards show a mini chart and a score ring. Classic shows every key figure in one line and fits more rows.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                )
+                Segmented(listOf(false, true), classic, label = { if (it) "Classic" else "Cards" }, onPick = onSetClassic)
+            }
+        },
+    )
 }
 
 @Composable

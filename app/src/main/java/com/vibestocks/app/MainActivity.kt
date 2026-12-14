@@ -8,6 +8,27 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.StackedLineChart
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.vibestocks.app.ui.CompareScreen
+import com.vibestocks.app.ui.HomeScreen
+import com.vibestocks.app.ui.SavingsScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,15 +67,23 @@ class MainActivity : ComponentActivity() {
                 themeMode = next
                 prefs.edit().putString("theme", next).apply()
             }
+            var classic by remember { mutableStateOf(prefs.getString("list", null) == "classic") }
             VibeTheme(dark) {
                 val vm: RankingViewModel = viewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Optional launch extras (used by CI to take README screenshots):
-                // --es symbol MSFT, --es type ETF, --es broker TR, --es theme dark
+                // --es symbol MSFT, --es type ETF, --es broker TR, --es theme dark,
+                // --es tab COMPARE, --es compare EUNL.DE,MSFT,V
                 var selected by rememberSaveable { mutableStateOf(intent.getStringExtra("symbol")) }
+                var tab by rememberSaveable {
+                    val asked = intent.getStringExtra("tab")?.let { t -> Tab.entries.firstOrNull { it.name == t } }
+                    val filtered = intent.hasExtra("type") || intent.hasExtra("broker")
+                    mutableStateOf(asked ?: if (filtered) Tab.RANKING else Tab.HOME)
+                }
                 LaunchedEffect(Unit) {
                     intent.getStringExtra("type")?.let { t -> TypeFilter.entries.firstOrNull { it.name == t }?.let(vm::setType) }
                     intent.getStringExtra("broker")?.let(vm::setBroker)
+                    intent.getStringExtra("compare")?.let { vm.setCompare(it.split(',').map { sym -> sym.trim() }.filter { sym -> sym.isNotEmpty() }) }
                 }
                 val row = selected?.let { s -> state.rows.firstOrNull { it.asset.symbol == s } }
                 if (row != null) {
@@ -70,9 +99,58 @@ class MainActivity : ComponentActivity() {
                         onRemove = { vm.removeAsset(row.asset.symbol); selected = null },
                     )
                 } else {
-                    RankingScreen(state = state, vm = vm, dark = dark, onToggleTheme = toggleTheme, onOpen = { selected = it })
+                    BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
+                    Scaffold(
+                        bottomBar = {
+                            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                                Tab.entries.forEach { t ->
+                                    NavigationBarItem(
+                                        selected = tab == t,
+                                        onClick = { tab = t },
+                                        icon = { Icon(t.icon, null) },
+                                        label = { Text(t.label) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        ),
+                                    )
+                                }
+                            }
+                        },
+                    ) { pad ->
+                        // Only the bottom bar's space is taken here; each tab draws its own top bar.
+                        Box(Modifier.padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = pad.calculateBottomPadding()))) {
+                            when (tab) {
+                                Tab.HOME -> HomeScreen(
+                                    state = state,
+                                    onOpen = { selected = it },
+                                    onCollection = { vm.setCollection(it); tab = Tab.RANKING },
+                                )
+                                Tab.RANKING -> RankingScreen(
+                                    state = state,
+                                    vm = vm,
+                                    dark = dark,
+                                    onToggleTheme = toggleTheme,
+                                    classic = classic,
+                                    onSetClassic = { classic = it; prefs.edit().putString("list", if (it) "classic" else "cards").apply() },
+                                    onOpen = { selected = it },
+                                )
+                                Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
+                                Tab.PLAN -> SavingsScreen(state = state)
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** The four bottom tabs. */
+enum class Tab(val label: String, val icon: ImageVector) {
+    HOME("Home", Icons.Default.Home),
+    RANKING("Ranking", Icons.Default.Leaderboard),
+    COMPARE("Compare", Icons.Default.StackedLineChart),
+    PLAN("Plan", Icons.Default.Savings),
 }

@@ -42,6 +42,14 @@ enum class SortKey(val label: String) {
     HISTORY("Longest history"),
 }
 
+/** Ready-made lists: one tap answers "what is steady?" without setting filters. */
+enum class Preset(val label: String, val sub: String) {
+    NEVER_LOST_5Y("Never lost over 5 years", "Every 5-year period ended higher"),
+    SMOOTHEST("Smoothest ride", "Closest to a straight line upward"),
+    BOUNCE_BACK("Quick to bounce back", "Recovered from every drop within 2 years"),
+    SHALLOW("Shallow dips", "Never fell more than 25 %"),
+}
+
 enum class TypeFilter(val label: String) { ALL("All"), STOCK("Stocks"), ETF("ETFs") }
 
 data class UiState(
@@ -57,14 +65,32 @@ data class UiState(
     /** Hide assets with less history than this many years. */
     val minYears: Int = 5,
     val refreshing: Boolean = false,
+    /** Ready-made list shown in the ranking, or null for everything. */
+    val collection: Preset? = null,
+    /** Symbols picked for the Compare screen (up to [MAX_COMPARE]). */
+    val compare: List<String> = emptyList(),
 ) {
+    /** Symbols that belong to [c], judged on all loaded assets. */
+    fun members(c: Preset): Set<String> {
+        val ok = rows.filter { it.metrics != null }
+        val picked = when (c) {
+            Preset.NEVER_LOST_5Y -> ok.filter { (it.metrics!!.positive5y ?: 0.0) >= 0.999 }
+            Preset.SMOOTHEST -> ok.filter { it.metrics!!.cagr > 0 }.sortedByDescending { it.metrics!!.trendR2 }.take(10)
+            Preset.BOUNCE_BACK -> ok.filter { it.metrics!!.longestRecoveryMonths <= 24 }
+            Preset.SHALLOW -> ok.filter { it.metrics!!.maxDrawdown >= -0.25 }
+        }
+        return picked.map { it.asset.symbol }.toSet()
+    }
+
     val loadingCount get() = rows.count { it.loading }
 
     /** Filtered and sorted rows; assets without metrics sink to the end. */
     val visible: List<Row>
         get() {
             val q = query.trim().lowercase()
+            val inCollection = collection?.let(::members)
             val filtered = rows.filter { r ->
+                (inCollection == null || r.asset.symbol in inCollection) &&
                 (type == TypeFilter.ALL || r.asset.type.name == type.name) &&
                     (broker == null || brokers.firstOrNull { it.id == broker }?.let { BrokerRules.offers(it, r.asset) } == true) &&
                     (!watchOnly || r.asset.symbol in watchlist) &&
@@ -86,6 +112,10 @@ data class UiState(
             }
             return sorted + rest.sortedBy { it.asset.name }
         }
+
+    companion object {
+        const val MAX_COMPARE = 4
+    }
 }
 
 class RankingViewModel(app: Application) : AndroidViewModel(app) {
@@ -138,6 +168,11 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
     fun setMinYears(y: Int) = _state.update { it.copy(minYears = y) }
     fun setWatchOnly(on: Boolean) = _state.update { it.copy(watchOnly = on) }
+    fun setCollection(c: Preset?) = _state.update { it.copy(collection = c) }
+
+    fun setCompare(symbols: List<String>) = _state.update { it.copy(compare = symbols.distinct().take(UiState.MAX_COMPARE)) }
+    fun addCompare(symbol: String) = setCompare(_state.value.compare + symbol)
+    fun removeCompare(symbol: String) = setCompare(_state.value.compare - symbol)
 
     fun toggleWatch(symbol: String) {
         val on = symbol !in _state.value.watchlist

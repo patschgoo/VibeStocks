@@ -5,6 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -84,7 +99,7 @@ fun Sparkline(points: List<PricePoint>, modifier: Modifier = Modifier, months: I
 
 /** Pill-shaped filter chip: white when off, ink when on. */
 @Composable
-fun VibeChip(selected: Boolean, onClick: () -> Unit, label: String, leadingIcon: (@Composable () -> Unit)? = null) {
+fun VibeChip(selected: Boolean, onClick: () -> Unit, label: String, accent: Boolean = false, leadingIcon: (@Composable () -> Unit)? = null) {
     val c = MaterialTheme.colorScheme
     FilterChip(
         selected = selected,
@@ -94,8 +109,8 @@ fun VibeChip(selected: Boolean, onClick: () -> Unit, label: String, leadingIcon:
         shape = CircleShape,
         border = null,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = c.surfaceContainer,
-            labelColor = c.onSurface,
+            containerColor = if (accent) c.primaryContainer else c.surfaceContainer,
+            labelColor = if (accent) c.onPrimaryContainer else c.onSurface,
             iconColor = c.onSurfaceVariant,
             selectedContainerColor = c.secondary,
             selectedLabelColor = c.onSecondary,
@@ -127,4 +142,67 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (
             }
         }
     }
+}
+
+/** Top bar used by every tab: a big title with one quiet line under it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ScreenTitle(title: String, subtitle: String, actions: @Composable RowScope.() -> Unit = {}) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(title, style = MaterialTheme.typography.headlineMedium)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+        },
+        actions = actions,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+    )
+}
+
+/** The score as a small tinted label, for tight places such as watchlist cards. */
+@Composable
+fun ScoreChip(score: Double) {
+    val c = MaterialTheme.colorScheme
+    Text(
+        score.toInt().toString(),
+        fontFamily = Display,
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.sp,
+        color = c.onPrimaryContainer,
+        modifier = Modifier.background(c.primaryContainer, RoundedCornerShape(8.dp)).padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
+
+/** Dialog to choose one of the loaded assets, with a filter box. */
+@Composable
+fun AssetPicker(title: String, rows: List<Row>, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val q = query.trim().lowercase()
+    val shown = rows.filter { q.isEmpty() || it.asset.name.lowercase().contains(q) || it.asset.symbol.lowercase().contains(q) }
+        .sortedByDescending { it.score?.total ?: 0.0 }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        text = {
+            Column {
+                OutlinedTextField(query, { query = it }, label = { Text("Name or symbol") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
+                    items(shown, key = { it.asset.symbol }) { r ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { onPick(r.asset.symbol) }.padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(r.asset.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(r.asset.symbol, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            r.score?.let { ScoreChip(it.total) }
+                        }
+                    }
+                }
+            }
+        },
+    )
 }

@@ -3,17 +3,16 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- A V that turns into a rising arrow. -->
-    <path
-        android:pathData="M31,41L46,70L76,33"
-        android:strokeColor="#3DDC97"
-        android:strokeWidth="8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
-    <path
-        android:pathData="M62,33H76V47"
-        android:strokeColor="#3DDC97"
-        android:strokeWidth="8"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+    <!-- A relaxed wave that drifts upward. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.9"
+        android:scaleY="0.9">
+        <path
+            android:pathData="M25,66C32,54 38,54 44,62S56,67 62,55S73,37 83,37"
+            android:strokeColor="#0F172A"
+            android:strokeWidth="7"
+            android:strokeLineCap="round" />
+    </group>
 </vector>

@@ -8,21 +8,23 @@ crises and how long they took to recover.
 
 **[Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
 
-| Ranking | ETFs at Trade Republic | Detail | Compare two dates |
-| --- | --- | --- | --- |
-| ![Ranking](docs/screenshots/ranking.png) | ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Detail](docs/screenshots/detail.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) |
+| Home | Ranking | Detail | Compare | Savings plan |
+| --- | --- | --- | --- | --- |
+| ![Home with watchlist and collections](docs/screenshots/home.png) | ![Ranking](docs/screenshots/ranking.png) | ![Detail](docs/screenshots/detail.png) | ![Compare screen](docs/screenshots/compare.png) | ![Savings plan](docs/screenshots/savings-plan.png) |
 
-| Calendar years | Every month | Dark mode | Dark detail |
-| --- | --- | --- | --- |
-| ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
+| ETFs at Trade Republic | Compare two dates | Calendar years | Every month | Dark mode | Dark detail |
+| --- | --- | --- | --- | --- | --- |
+| ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) | ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
 
 _Screenshots are taken automatically in an emulator with live data for every release._
 
 ## What you see
 
+- **Home**: your watchlist as cards and four ready-made collections (never lost over 5 years, smoothest
+  ride, quick to bounce back, shallow dips). The same collections are one-tap chips above the ranking.
 - **Ranked list** of ~60 curated stocks and ETFs (US and European large caps, popular UCITS ETFs, a few
-  US-listed ETFs for comparison), with a 0–100 score ring and a mini price line of the last 5 years
-  on every row. The number under the mini chart follows the sort you pick.
+  US-listed ETFs for comparison), with a 0–100 score. Two list styles in the settings: cards with a
+  5-year mini chart and a score ring, or classic rows with every key figure in one line.
 - **Sort** by score, growth per year, % positive years, % positive 5-year periods, % positive months,
   steadiness, smallest max drop, fastest recovery or history length.
 - **Filter** by Stocks / ETFs, by one of 27 brokers, by your watchlist, by minimum history length, and
@@ -34,7 +36,12 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   - a bar for every calendar year and a month-by-month table (every month of every year, color-coded)
   - where to buy it (estimated)
 - **Watchlist**: star any asset, then filter the ranking to your stars.
-- **Dark mode**: follows your phone's setting, or switch it yourself with the sun/moon button at the top. The app remembers your choice.
+- **Compare**: two to four stocks or ETFs side by side, as growth of the same 1,000 from a common start
+  and a table that marks the best value in each row.
+- **Savings plan**: what a monthly amount over 5 to 20 years would have become on the real price history,
+  with the hardest moment and how many months you were below what you paid in.
+- **Dark mode** with a pure black background: follows your phone's setting, or switch it yourself with
+  the sun/moon button at the top. The app remembers your choice.
 - **Add anything**: search Yahoo Finance by name, symbol or ISIN and add the stock or ETF to the ranking.
 
 ## How the score works
@@ -82,9 +89,10 @@ Always confirm in the broker's own app. ISINs are listed for convenience and sho
 
 ## Roadmap
 
-Next up: compare 2–4 assets, an MSCI World benchmark line, an EUR view for US stocks, and a savings plan
-simulator. Later: a much bigger ranked universe (S&P 500, DAX, STOXX 600, ~300 ETFs) via a nightly
-ranking file, dividends and ETF facts (TER, size), sectors, and a simple portfolio tracker.
+Next up: a crash test (how deep it fell in each crisis and how long it took to come back), an MSCI World
+benchmark line and an EUR view for US stocks. Later: a much bigger ranked universe (S&P 500, DAX,
+STOXX 600, ~300 ETFs) via a nightly ranking file, dividends and ETF facts (TER, size), sectors, and a
+simple portfolio tracker.
 
 ## Build
 

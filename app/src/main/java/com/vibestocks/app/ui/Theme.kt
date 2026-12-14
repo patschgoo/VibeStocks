@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibestocks.app.R
 
-// Brand palette: a calm green for growth on cool grey (light) or deep navy (dark).
+// Brand palette: a calm green for growth on cool grey (light) or pure black (dark).
 private val Ink = Color(0xFF0F172A)
 private val Emerald = Color(0xFF0A7F5F)
 private val Mint = Color(0xFF3DDC97)
@@ -58,24 +58,25 @@ private val DarkColors = darkColorScheme(
     primaryContainer = Color(0xFF0F3D2E),
     onPrimaryContainer = Color(0xFFB9F3DA),
     secondary = Color(0xFFEEF2F8),
-    onSecondary = Color(0xFF0B111C),
+    onSecondary = Color.Black,
     secondaryContainer = Color(0xFF263247),
     onSecondaryContainer = Color(0xFFEEF2F8),
     tertiary = Color(0xFF9DB0FF),
     onTertiary = Color(0xFF0B111C),
     tertiaryContainer = Color(0xFF263247),
     onTertiaryContainer = Color(0xFFDEE3FB),
-    background = Color(0xFF0B111C),
+    // Pure black behind everything: saves battery on OLED screens.
+    background = Color.Black,
     onBackground = Color(0xFFEEF2F8),
-    surface = Color(0xFF0B111C),
+    surface = Color.Black,
     onSurface = Color(0xFFEEF2F8),
-    surfaceVariant = Color(0xFF263247),
+    surfaceVariant = Color(0xFF222C3D),
     onSurfaceVariant = Color(0xFF9AA6BA),
-    surfaceContainerLowest = Color(0xFF141C2B),
-    surfaceContainerLow = Color(0xFF141C2B),
-    surfaceContainer = Color(0xFF141C2B),
-    surfaceContainerHigh = Color(0xFF1C2638),
-    surfaceContainerHighest = Color(0xFF1C2638),
+    surfaceContainerLowest = Color(0xFF0E131C),
+    surfaceContainerLow = Color(0xFF0E131C),
+    surfaceContainer = Color(0xFF0E131C),
+    surfaceContainerHigh = Color(0xFF182131),
+    surfaceContainerHighest = Color(0xFF182131),
     outline = Color(0xFF5B6577),
     outlineVariant = Color(0xFF263247),
     error = Color(0xFFFF8A7A),
