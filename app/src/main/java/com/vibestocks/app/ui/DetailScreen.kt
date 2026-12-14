@@ -1,6 +1,5 @@
 package com.vibestocks.app.ui
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -30,15 +31,12 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibestocks.core.Broker
+import com.vibestocks.core.BrokerRules
 import com.vibestocks.core.Metrics
-import com.vibestocks.core.PricePoint
 import com.vibestocks.core.ScoreBreakdown
 import com.vibestocks.core.Scoring
 import com.vibestocks.core.YearReturn
@@ -46,7 +44,6 @@ import java.text.DateFormat
 import java.time.LocalDate
 import java.util.Date
 import kotlin.math.abs
-import kotlin.math.ln
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +52,8 @@ fun DetailScreen(
     brokers: List<Broker>,
     rank: Int?,
     lastUpdated: Long?,
+    watched: Boolean,
+    onToggleWatch: () -> Unit,
     onBack: () -> Unit,
     onRemove: () -> Unit,
 ) {
@@ -65,6 +64,9 @@ fun DetailScreen(
                 title = { Text(a.symbol) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
+                    IconButton(onClick = onToggleWatch) {
+                        Icon(if (watched) Icons.Default.Star else Icons.Default.StarBorder, if (watched) "Remove from watchlist" else "Add to watchlist")
+                    }
                     if (a.custom) IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, "Remove") }
                 },
             )
@@ -79,9 +81,10 @@ fun DetailScreen(
                     Text(a.name, style = MaterialTheme.typography.headlineSmall)
                     val idLine = listOfNotNull(a.isin, row.history?.currency, a.region).joinToString(" · ")
                     if (idLine.isNotEmpty()) Text(idLine, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val names = a.brokers.mapNotNull { id -> brokers.firstOrNull { it.id == id }?.name }
+                    val at = BrokerRules.brokersFor(a, brokers)
                     Text(
-                        if (names.isEmpty()) "Broker availability unknown" else "Likely at: " + names.joinToString(),
+                        if (at.isEmpty()) "Broker availability unknown"
+                        else "Likely at ${at.size} brokers: " + at.take(4).joinToString { it.name } + if (at.size > 4) " and more (see below)" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -100,12 +103,28 @@ fun DetailScreen(
                 return@Column
             }
 
-            Section("Price (log scale, adjusted)") {
-                PriceChart(row.history!!.monthly, Modifier.fillMaxWidth().height(180.dp))
-            }
+            Section("Price") { InteractivePriceChart(row.history!!) }
             Section("Key numbers") { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown") { Breakdown(it) } }
             Section("Calendar years") { YearBars(m.yearReturns) }
+            Section("Every month") {
+                MonthlyTable(row.history!!.monthly, m.yearReturns.associate { it.year to it.returnPct })
+            }
+            val at = BrokerRules.brokersFor(a, brokers)
+            if (at.isNotEmpty()) Section("Where to buy (approximate)") {
+                at.forEach { b ->
+                    Text(
+                        b.name + listOfNotNull(b.region, if (b.partial) "selection only" else null, b.note).joinToString(prefix = "  ·  ", separator = " · ").takeIf { it.length > 5 }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                Text(
+                    "Estimated from what each broker generally offers. Check the broker's app before buying.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
 
             val updated = lastUpdated?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) }
             Text(
@@ -175,34 +194,6 @@ private fun Breakdown(s: ScoreBreakdown) {
                 Text(String.format(java.util.Locale.US, "%4.1f / %.0f", v, max), Modifier.width(72.dp).padding(start = 8.dp), fontSize = 12.sp)
             }
         }
-    }
-}
-
-@Composable
-private fun PriceChart(points: List<PricePoint>, modifier: Modifier) {
-    val color = MaterialTheme.colorScheme.primary
-    val grid = MaterialTheme.colorScheme.outlineVariant
-    Canvas(modifier) {
-        if (points.size < 2) return@Canvas
-        val xs = points.map { it.epochDay.toFloat() }
-        val ys = points.map { ln(it.close).toFloat() }
-        val minX = xs.first(); val maxX = xs.last()
-        val minY = ys.min(); val maxY = ys.max()
-        val spanY = (maxY - minY).takeIf { it > 0 } ?: 1f
-        fun x(v: Float) = (v - minX) / (maxX - minX) * size.width
-        fun y(v: Float) = size.height - (v - minY) / spanY * size.height
-        for (i in 0..4) {
-            val gy = size.height * i / 4
-            drawLine(grid, Offset(0f, gy), Offset(size.width, gy), strokeWidth = 1f)
-        }
-        val path = Path()
-        xs.indices.forEach { i -> if (i == 0) path.moveTo(x(xs[i]), y(ys[i])) else path.lineTo(x(xs[i]), y(ys[i])) }
-        drawPath(path, color, style = Stroke(width = 3f))
-    }
-    Row(Modifier.fillMaxWidth()) {
-        Text(LocalDate.ofEpochDay(points.first().epochDay).year.toString(), style = MaterialTheme.typography.labelSmall)
-        Spacer(Modifier.weight(1f))
-        Text(LocalDate.ofEpochDay(points.last().epochDay).year.toString(), style = MaterialTheme.typography.labelSmall)
     }
 }
 

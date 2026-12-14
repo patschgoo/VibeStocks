@@ -41,6 +41,8 @@ class MainActivity : ComponentActivity() {
                         brokers = state.brokers,
                         rank = state.visible.indexOfFirst { it.asset.symbol == row.asset.symbol }.takeIf { it >= 0 }?.plus(1),
                         lastUpdated = vm.lastUpdated(row.asset.symbol),
+                        watched = row.asset.symbol in state.watchlist,
+                        onToggleWatch = { vm.toggleWatch(row.asset.symbol) },
                         onBack = { selected = null },
                         onRemove = { vm.removeAsset(row.asset.symbol); selected = null },
                     )

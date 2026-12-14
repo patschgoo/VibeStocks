@@ -2,9 +2,15 @@ package com.vibestocks.core
 
 import kotlinx.serialization.Serializable
 
-/** One closing price, adjusted for splits and dividends. [epochDay] = days since 1970-01-01 (UTC). */
+/**
+ * One end-of-day point. [epochDay] = days since 1970-01-01 (UTC).
+ * [close] is adjusted for splits and dividends (total return, used for all metrics).
+ * [price] is the traded closing price, adjusted for splits only (what trading apps show).
+ */
 @Serializable
-data class PricePoint(val epochDay: Long, val close: Double)
+data class PricePoint(val epochDay: Long, val close: Double, val price: Double? = null) {
+    val shownPrice: Double get() = price ?: close
+}
 
 @Serializable
 data class PriceHistory(
@@ -27,14 +33,41 @@ data class Asset(
     val name: String,
     val isin: String? = null,
     val type: AssetType = AssetType.STOCK,
-    /** Broker ids where this asset is believed to be tradable (see brokers in assets.json). */
+    /**
+     * Broker ids where this asset is tradable. Empty = decided by each broker's [Broker.covers] rules.
+     */
     val brokers: List<String> = emptyList(),
     val region: String? = null,
     val custom: Boolean = false,
 )
 
+/** Broad market segments used to estimate what a broker offers. */
+enum class Segment { STOCK_US, STOCK_EU, ETF_UCITS, ETF_US }
+
 @Serializable
-data class Broker(val id: String, val name: String, val note: String? = null)
+data class Broker(
+    val id: String,
+    val name: String,
+    val note: String? = null,
+    /** Segments this broker generally offers. */
+    val covers: List<Segment> = emptyList(),
+    /** True if the broker offers only a selection within its segments (e.g. a few hundred ETFs). */
+    val partial: Boolean = false,
+    val region: String? = null,
+)
+
+object BrokerRules {
+    fun segment(a: Asset): Segment = when (a.type) {
+        AssetType.ETF -> if (a.isin?.startsWith("US") == true) Segment.ETF_US else Segment.ETF_UCITS
+        AssetType.STOCK -> if (a.region == "US") Segment.STOCK_US else Segment.STOCK_EU
+    }
+
+    /** Whether [a] is (probably) tradable at [b]: explicit per-asset list wins, otherwise segment rules. */
+    fun offers(b: Broker, a: Asset): Boolean =
+        if (a.brokers.isNotEmpty()) b.id in a.brokers else segment(a) in b.covers
+
+    fun brokersFor(a: Asset, all: List<Broker>): List<Broker> = all.filter { offers(it, a) }
+}
 
 @Serializable
 data class Universe(val brokers: List<Broker>, val assets: List<Asset>)

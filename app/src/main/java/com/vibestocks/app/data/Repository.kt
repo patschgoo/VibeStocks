@@ -55,12 +55,23 @@ class Repository(private val context: Context, private val client: YahooClient =
         }
     }
 
+    suspend fun search(query: String) = client.search(query)
+
+    fun watchlist(): Set<String> = prefs.getStringSet(KEY_WATCH, emptySet())!!.toSet()
+
+    fun setWatched(symbol: String, watched: Boolean) {
+        val s = watchlist().toMutableSet()
+        if (watched) s += symbol else s -= symbol
+        prefs.edit().putStringSet(KEY_WATCH, s).apply()
+    }
+
     fun lastUpdated(symbol: String): Long? = fileFor(symbol).takeIf { it.exists() }?.lastModified()
 
     private fun fileFor(symbol: String) = File(cacheDir, symbol.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")
 
     companion object {
         private const val KEY_CUSTOM = "custom_assets"
+        private const val KEY_WATCH = "watchlist"
         const val DAY_MS = 24L * 60 * 60 * 1000
     }
 }

@@ -105,4 +105,26 @@ class MetricsTest {
         assertEquals(36, m.size)
         assertEquals(50.0, m.first { LocalDate.ofEpochDay(it.epochDay) == LocalDate.of(2010, 6, 15) }.close)
     }
+
+    @Test
+    fun monthlyTableHasOneCellPerMonth() {
+        val pts = monthly(LocalDate.of(2020, 1, 1), 14) { 100.0 + it }
+        val t = MetricsCalculator.monthlyTable(pts)
+        assertEquals(listOf(2020, 2021), t.keys.toList())
+        assertNull(t.getValue(2020)[0]) // no December 2019 to compare with
+        assertEquals(1.0 / 100, t.getValue(2020)[1]!!, 1e-9)
+        assertEquals(1.0 / 112, t.getValue(2021)[1]!!, 1e-9)
+        assertNull(t.getValue(2021)[2])
+    }
+
+    @Test
+    fun brokerRulesUseSegments() {
+        val tr = Broker("TR", "Trade Republic", covers = listOf(Segment.STOCK_US, Segment.STOCK_EU, Segment.ETF_UCITS))
+        val spy = Asset("SPY", "SPDR", "US78462F1030", AssetType.ETF)
+        val eunl = Asset("EUNL.DE", "World", "IE00B4L5Y983", AssetType.ETF)
+        val custom = Asset("XYZ", "X", type = AssetType.STOCK, brokers = listOf("OTHER"))
+        assertEquals(false, BrokerRules.offers(tr, spy))
+        assertEquals(true, BrokerRules.offers(tr, eunl))
+        assertEquals(false, BrokerRules.offers(tr, custom))
+    }
 }

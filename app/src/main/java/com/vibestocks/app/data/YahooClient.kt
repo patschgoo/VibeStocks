@@ -34,6 +34,10 @@ class YahooClient(
         )
     }
 
+    suspend fun search(query: String): List<YahooParser.SearchHit> = withContext(Dispatchers.IO) {
+        YahooParser.parseSearch(get(YahooParser.searchUrl(query)))
+    }
+
     private suspend fun get(url: String): String {
         var attempt = 0
         while (true) {

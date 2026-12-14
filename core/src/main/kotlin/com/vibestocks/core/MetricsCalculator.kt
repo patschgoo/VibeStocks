@@ -72,6 +72,25 @@ object MetricsCalculator {
             .toSortedMap()
             .map { (_, pts) -> pts.maxBy { it.epochDay } }
 
+    /**
+     * Month-by-month returns (dividends included): year -> 12 slots (Jan..Dec), null where unknown.
+     * The newest month may be incomplete.
+     */
+    fun monthlyTable(points: List<PricePoint>): java.util.SortedMap<Int, List<Double?>> {
+        val ends = toMonthEnds(points)
+        val out = java.util.TreeMap<Int, MutableList<Double?>>()
+        ends.zipWithNext { a, b ->
+            val da = LocalDate.ofEpochDay(a.epochDay)
+            val db = LocalDate.ofEpochDay(b.epochDay)
+            // Only consecutive months make a monthly return.
+            if (da.plusMonths(1).let { it.year == db.year && it.monthValue == db.monthValue }) {
+                out.getOrPut(db.year) { MutableList(12) { null } }[db.monthValue - 1] = b.close / a.close - 1
+            }
+        }
+        @Suppress("UNCHECKED_CAST")
+        return out as java.util.SortedMap<Int, List<Double?>>
+    }
+
     /** Calendar-year returns: last close of a year vs. last close of the year before. */
     internal fun yearReturns(monthly: List<PricePoint>, today: LocalDate): List<YearReturn> {
         val lastCloseByYear = monthly.groupBy { LocalDate.ofEpochDay(it.epochDay).year }

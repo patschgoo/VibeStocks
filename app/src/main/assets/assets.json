@@ -3,17 +3,284 @@
   {
    "id": "TR",
    "name": "Trade Republic",
-   "note": "Curated, approximate. Trade Republic publishes no machine-readable instrument list; check the app's search to confirm."
+   "region": "DE/EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
   },
   {
    "id": "SC",
    "name": "Scalable Capital",
-   "note": "Curated, approximate."
+   "region": "DE/EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
   },
   {
-   "id": "IBKR_US",
-   "name": "US broker only",
-   "note": "US-domiciled ETFs. EU retail brokers like Trade Republic usually can't sell them (no PRIIPs KID)."
+   "id": "FNZ",
+   "name": "finanzen.net zero",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "SMB",
+   "name": "Smartbroker+",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "COMDIRECT",
+   "name": "comdirect",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "CONSORS",
+   "name": "Consorsbank",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "ING",
+   "name": "ING",
+   "region": "DE/AT",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "DKB",
+   "name": "DKB",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "FLATEX",
+   "name": "flatex",
+   "region": "DE/AT",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "ONVISTA",
+   "name": "onvista bank",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "MAXBLUE",
+   "name": "maxblue (Deutsche Bank)",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "SBROKER",
+   "name": "S Broker / Sparkasse",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "1822",
+   "name": "1822direkt",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "BAADER",
+   "name": "Baader Bank / Traders Place",
+   "region": "DE",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "DEGIRO",
+   "name": "DEGIRO",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "IBKR",
+   "name": "Interactive Brokers (EU)",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ],
+   "note": "US-listed ETFs only for professional clients"
+  },
+  {
+   "id": "LYNX",
+   "name": "LYNX",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ],
+   "note": "Runs on Interactive Brokers"
+  },
+  {
+   "id": "SAXO",
+   "name": "Saxo",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "T212",
+   "name": "Trading 212",
+   "region": "EU/UK",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "XTB",
+   "name": "XTB",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ],
+   "partial": true,
+   "note": "Selection of ETFs"
+  },
+  {
+   "id": "FREEDOM24",
+   "name": "Freedom24",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ]
+  },
+  {
+   "id": "ETORO",
+   "name": "eToro",
+   "region": "EU/UK",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ],
+   "partial": true,
+   "note": "Selection of European stocks and ETFs"
+  },
+  {
+   "id": "REVOLUT",
+   "name": "Revolut",
+   "region": "EU/UK",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ],
+   "partial": true,
+   "note": "Selection, mostly large caps"
+  },
+  {
+   "id": "N26",
+   "name": "N26",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ],
+   "partial": true,
+   "note": "Selection via Upvest"
+  },
+  {
+   "id": "BITPANDA",
+   "name": "Bitpanda Stocks",
+   "region": "EU",
+   "covers": [
+    "STOCK_US",
+    "STOCK_EU",
+    "ETF_UCITS"
+   ],
+   "partial": true,
+   "note": "Selection, fractional"
+  },
+  {
+   "id": "ROBINHOOD_EU",
+   "name": "Robinhood (EU)",
+   "region": "EU",
+   "covers": [
+    "STOCK_US"
+   ],
+   "partial": true,
+   "note": "US stocks only"
+  },
+  {
+   "id": "US_BROKERS",
+   "name": "US brokers (Schwab, Fidelity, Robinhood US, IBKR US)",
+   "region": "US",
+   "covers": [
+    "STOCK_US",
+    "ETF_US"
+   ],
+   "note": "European stocks mostly as ADRs, not the listings here"
   }
  ],
  "assets": [
@@ -22,677 +289,434 @@
    "name": "Apple",
    "isin": "US0378331005",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "MSFT",
    "name": "Microsoft",
    "isin": "US5949181045",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "GOOGL",
    "name": "Alphabet (A)",
    "isin": "US02079K3059",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "AMZN",
    "name": "Amazon",
    "isin": "US0231351067",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "NVDA",
    "name": "NVIDIA",
    "isin": "US67066G1040",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "META",
    "name": "Meta Platforms",
    "isin": "US30303M1027",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "BRK-B",
    "name": "Berkshire Hathaway (B)",
    "isin": "US0846707026",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "JNJ",
    "name": "Johnson & Johnson",
    "isin": "US4781601046",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "PG",
    "name": "Procter & Gamble",
    "isin": "US7427181109",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "KO",
    "name": "Coca-Cola",
    "isin": "US1912161007",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "PEP",
    "name": "PepsiCo",
    "isin": "US7134481081",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "V",
    "name": "Visa",
    "isin": "US92826C8394",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "MA",
    "name": "Mastercard",
    "isin": "US57636Q1040",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "COST",
    "name": "Costco",
    "isin": "US22160K1051",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "WMT",
    "name": "Walmart",
    "isin": "US9311421039",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "HD",
    "name": "Home Depot",
    "isin": "US4370761029",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "MCD",
    "name": "McDonald's",
    "isin": "US5801351017",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "UNH",
    "name": "UnitedHealth",
    "isin": "US91324P1021",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "LLY",
    "name": "Eli Lilly",
    "isin": "US5324571083",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "ABBV",
    "name": "AbbVie",
    "isin": "US00287Y1091",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "ADBE",
    "name": "Adobe",
    "isin": "US00724F1012",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "AVGO",
    "name": "Broadcom",
    "isin": "US11135F1012",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "ORCL",
    "name": "Oracle",
    "isin": "US68389X1054",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "TXN",
    "name": "Texas Instruments",
    "isin": "US8825081040",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "ACN",
    "name": "Accenture",
    "isin": "IE00B4BNMY34",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "TMO",
    "name": "Thermo Fisher",
    "isin": "US8835561023",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "SPGI",
    "name": "S&P Global",
    "isin": "US78409V1044",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "MCO",
    "name": "Moody's",
    "isin": "US6153691059",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "ISRG",
    "name": "Intuitive Surgical",
    "isin": "US46120E6023",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "CTAS",
    "name": "Cintas",
    "isin": "US1729081059",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "ROP",
    "name": "Roper Technologies",
    "isin": "US7766961061",
    "type": "STOCK",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "ASML.AS",
    "name": "ASML",
    "isin": "NL0010273215",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "SAP.DE",
    "name": "SAP",
    "isin": "DE0007164600",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "SIE.DE",
    "name": "Siemens",
    "isin": "DE0007236101",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "ALV.DE",
    "name": "Allianz",
    "isin": "DE0008404005",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "MUV2.DE",
    "name": "Munich Re",
    "isin": "DE0008430026",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "MC.PA",
    "name": "LVMH",
    "isin": "FR0000121014",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "OR.PA",
    "name": "L'Oréal",
    "isin": "FR0000120321",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "RMS.PA",
    "name": "Hermès",
    "isin": "FR0000052292",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "NOVO-B.CO",
    "name": "Novo Nordisk",
    "isin": "DK0062498333",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "NESN.SW",
    "name": "Nestlé",
    "isin": "CH0038863350",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "ROG.SW",
    "name": "Roche",
    "isin": "CH0012032048",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "ULVR.L",
    "name": "Unilever",
    "isin": "GB00B10RZP78",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "AZN.L",
    "name": "AstraZeneca",
    "isin": "GB0009895292",
    "type": "STOCK",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "EUNL.DE",
    "name": "iShares Core MSCI World",
    "isin": "IE00B4L5Y983",
    "type": "ETF",
-   "region": "World",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "World"
   },
   {
    "symbol": "XDWD.DE",
    "name": "Xtrackers MSCI World 1C",
    "isin": "IE00BJ0KDQ92",
    "type": "ETF",
-   "region": "World",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "World"
   },
   {
    "symbol": "IUSQ.DE",
    "name": "iShares MSCI ACWI",
    "isin": "IE00B6R52259",
    "type": "ETF",
-   "region": "World",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "World"
   },
   {
    "symbol": "VGWL.DE",
    "name": "Vanguard FTSE All-World (Dist)",
    "isin": "IE00B3RBWM25",
    "type": "ETF",
-   "region": "World",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "World"
   },
   {
    "symbol": "VWCE.DE",
    "name": "Vanguard FTSE All-World (Acc)",
    "isin": "IE00BK5BQT80",
    "type": "ETF",
-   "region": "World",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "World"
   },
   {
    "symbol": "SXR8.DE",
    "name": "iShares Core S&P 500",
    "isin": "IE00B5BMR087",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "VUSA.DE",
    "name": "Vanguard S&P 500 (Dist)",
    "isin": "IE00B3XXRP09",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "SXRV.DE",
    "name": "iShares Nasdaq 100",
    "isin": "IE00B53SZB19",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "EQQQ.DE",
    "name": "Invesco EQQQ Nasdaq-100",
    "isin": "IE0032077012",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "QDVE.DE",
    "name": "iShares S&P 500 Information Technology",
    "isin": "IE00B3WJKG14",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "US"
   },
   {
    "symbol": "EXS1.DE",
    "name": "iShares Core DAX",
    "isin": "DE0005933931",
    "type": "ETF",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "EXSA.DE",
    "name": "iShares STOXX Europe 600",
    "isin": "DE0002635307",
    "type": "ETF",
-   "region": "EU",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EU"
   },
   {
    "symbol": "IS3N.DE",
    "name": "iShares Core MSCI EM IMI",
    "isin": "IE00BKM4GZ66",
    "type": "ETF",
-   "region": "EM",
-   "brokers": [
-    "TR",
-    "SC"
-   ]
+   "region": "EM"
   },
   {
    "symbol": "SPY",
    "name": "SPDR S&P 500 (US-listed)",
    "isin": "US78462F1030",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "IBKR_US"
-   ]
+   "region": "US"
   },
   {
    "symbol": "QQQ",
    "name": "Invesco QQQ (US-listed)",
    "isin": "US46090E1038",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "IBKR_US"
-   ]
+   "region": "US"
   },
   {
    "symbol": "VTI",
    "name": "Vanguard Total Stock Market (US-listed)",
    "isin": "US9229087690",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "IBKR_US"
-   ]
+   "region": "US"
   },
   {
    "symbol": "VIG",
    "name": "Vanguard Dividend Appreciation (US-listed)",
    "isin": "US9219088443",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "IBKR_US"
-   ]
+   "region": "US"
   },
   {
    "symbol": "SCHD",
    "name": "Schwab US Dividend Equity (US-listed)",
    "isin": "US8085247976",
    "type": "ETF",
-   "region": "US",
-   "brokers": [
-    "IBKR_US"
-   ]
+   "region": "US"
   }
  ]
 }

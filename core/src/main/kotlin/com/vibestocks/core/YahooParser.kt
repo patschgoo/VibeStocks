@@ -43,17 +43,41 @@ object YahooParser {
         // Prefer dividend/split adjusted closes; fall back to plain closes.
         val values = adj ?: close ?: JsonArray(emptyList())
 
+        fun num(arr: JsonArray?, i: Int) =
+            arr?.getOrNull(i)?.let { if (it is JsonNull) null else it.jsonPrimitive.doubleOrNull }?.takeIf { it.isFinite() && it > 0 }
+
         val points = ArrayList<PricePoint>(timestamps.size)
         for (i in timestamps.indices) {
             val ts = timestamps[i] ?: continue
-            val v = values.getOrNull(i)?.let { if (it is JsonNull) null else it.jsonPrimitive.doubleOrNull } ?: continue
-            if (!v.isFinite() || v <= 0) continue
-            points += PricePoint(Math.floorDiv(ts, 86_400L), v)
+            val v = num(values, i) ?: continue
+            points += PricePoint(Math.floorDiv(ts, 86_400L), v, num(close, i))
         }
         // Yahoo sometimes repeats the latest bar; keep one point per day.
         val dedup = points.associateBy { it.epochDay }.values.sortedBy { it.epochDay }
         return Chart(symbol, currency, name, dedup)
     }
+
+    data class SearchHit(val symbol: String, val name: String, val type: AssetType, val exchange: String?)
+
+    /** Parses https://query2.finance.yahoo.com/v1/finance/search results; keeps stocks and ETFs only. */
+    fun parseSearch(body: String): List<SearchHit> {
+        val quotes = Json.parseToJsonElement(body).jsonObject["quotes"] as? JsonArray ?: return emptyList()
+        return quotes.mapNotNull { q ->
+            val o = q as? JsonObject ?: return@mapNotNull null
+            fun str(k: String) = o[k]?.let { if (it is JsonNull) null else it.jsonPrimitive.contentOrNull }
+            val symbol = str("symbol") ?: return@mapNotNull null
+            val type = when (str("quoteType")) {
+                "EQUITY" -> AssetType.STOCK
+                "ETF" -> AssetType.ETF
+                else -> return@mapNotNull null
+            }
+            SearchHit(symbol, str("longname") ?: str("shortname") ?: symbol, type, str("exchDisp") ?: str("exchange"))
+        }
+    }
+
+    fun searchUrl(query: String): String =
+        "https://query2.finance.yahoo.com/v1/finance/search?q=" + java.net.URLEncoder.encode(query, "UTF-8") +
+            "&quotesCount=15&newsCount=0&listsCount=0"
 
     fun chartUrl(symbol: String, range: String, interval: String, nowEpochSec: Long = System.currentTimeMillis() / 1000): String {
         val s = java.net.URLEncoder.encode(symbol, "UTF-8")

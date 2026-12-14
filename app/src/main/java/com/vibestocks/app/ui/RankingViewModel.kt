@@ -7,6 +7,8 @@ import com.vibestocks.app.data.Repository
 import com.vibestocks.core.Asset
 import com.vibestocks.core.AssetType
 import com.vibestocks.core.Broker
+import com.vibestocks.core.BrokerRules
+import com.vibestocks.core.YahooParser
 import com.vibestocks.core.Metrics
 import com.vibestocks.core.MetricsCalculator
 import com.vibestocks.core.PriceHistory
@@ -50,6 +52,8 @@ data class UiState(
     /** Broker id, or null for any broker. */
     val broker: String? = null,
     val query: String = "",
+    val watchlist: Set<String> = emptySet(),
+    val watchOnly: Boolean = false,
     /** Hide assets with less history than this many years. */
     val minYears: Int = 5,
     val refreshing: Boolean = false,
@@ -62,7 +66,8 @@ data class UiState(
             val q = query.trim().lowercase()
             val filtered = rows.filter { r ->
                 (type == TypeFilter.ALL || r.asset.type.name == type.name) &&
-                    (broker == null || broker in r.asset.brokers) &&
+                    (broker == null || brokers.firstOrNull { it.id == broker }?.let { BrokerRules.offers(it, r.asset) } == true) &&
+                    (!watchOnly || r.asset.symbol in watchlist) &&
                     (q.isEmpty() || r.asset.name.lowercase().contains(q) || r.asset.symbol.lowercase().contains(q) ||
                         (r.asset.isin?.lowercase()?.contains(q) == true)) &&
                     (r.metrics == null || r.metrics.years >= minYears)
@@ -89,7 +94,10 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state
     private val limiter = Semaphore(4)
 
-    init { load(force = false) }
+    init {
+        _state.update { it.copy(watchlist = repo.watchlist()) }
+        load(force = false)
+    }
 
     fun load(force: Boolean) {
         val universe = repo.loadUniverse()
@@ -129,19 +137,29 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setBroker(id: String?) = _state.update { it.copy(broker = id) }
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
     fun setMinYears(y: Int) = _state.update { it.copy(minYears = y) }
+    fun setWatchOnly(on: Boolean) = _state.update { it.copy(watchOnly = on) }
 
-    fun addAsset(symbol: String, type: AssetType, brokers: List<String>) {
+    fun toggleWatch(symbol: String) {
+        val on = symbol !in _state.value.watchlist
+        repo.setWatched(symbol, on)
+        _state.update { it.copy(watchlist = if (on) it.watchlist + symbol else it.watchlist - symbol) }
+    }
+
+    /** Finds stocks and ETFs by name, symbol or ISIN on Yahoo Finance. */
+    suspend fun search(query: String): Result<List<YahooParser.SearchHit>> = runCatching { repo.search(query) }
+
+    fun addAsset(symbol: String, type: AssetType, brokers: List<String>, name: String? = null, region: String? = null) {
         val sym = symbol.trim().uppercase()
         if (sym.isEmpty()) return
-        val asset = Asset(symbol = sym, name = sym, type = type, brokers = brokers, custom = true)
+        val asset = Asset(symbol = sym, name = name ?: sym, type = type, brokers = brokers, region = region, custom = true)
         repo.addCustom(asset)
         _state.update { it.copy(rows = it.rows.filter { r -> r.asset.symbol != sym } + Row(asset)) }
         viewModelScope.launch {
             fetch(asset, force = true).join()
             // Use the real name from Yahoo once known.
-            val name = _state.value.rows.firstOrNull { it.asset.symbol == sym }?.history?.name
-            if (name != null) {
-                val named = asset.copy(name = name)
+            val fetched = _state.value.rows.firstOrNull { it.asset.symbol == sym }?.history?.name
+            if (name == null && fetched != null) {
+                val named = asset.copy(name = fetched)
                 repo.addCustom(named)
                 _state.update { s -> s.copy(rows = s.rows.map { if (it.asset.symbol == sym) it.copy(asset = named) else it }) }
             }
