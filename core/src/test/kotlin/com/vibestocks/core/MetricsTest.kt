@@ -86,4 +86,23 @@ class MetricsTest {
         assertNotNull(m)
         assertNull(m.positive5y)
     }
+
+    @Test
+    fun quarterlyBarsStillCountFullYears() {
+        // Quarterly points (Jan, Apr, Jul, Oct) growing 2 % per quarter for 20 years.
+        val pts = (0 until 80).map { PricePoint(LocalDate.of(2000, 1, 1).plusMonths(3L * it).toEpochDay(), 100 * 1.02.pow(it)) }
+        val m = MetricsCalculator.compute(history(pts), today)!!
+        assertEquals(18, m.fullYears) // 2001–2018; 2019 ends in October
+        assertEquals(1.0, m.positiveYears)
+        assertEquals(0.0, m.volatility, 1e-6)
+    }
+
+    @Test
+    fun extraRowsInAMonthAreCollapsed() {
+        val pts = monthly(LocalDate.of(2010, 1, 1), 36) { 100.0 + it } +
+            PricePoint(LocalDate.of(2010, 6, 15).toEpochDay(), 50.0)
+        val m = MetricsCalculator.toMonthEnds(pts)
+        assertEquals(36, m.size)
+        assertEquals(50.0, m.first { LocalDate.ofEpochDay(it.epochDay) == LocalDate.of(2010, 6, 15) }.close)
+    }
 }

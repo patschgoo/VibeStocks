@@ -11,7 +11,7 @@ object MetricsCalculator {
     const val MIN_MONTHS = 24
 
     fun compute(history: PriceHistory, today: LocalDate = LocalDate.now()): Metrics? {
-        val monthly = history.monthly.filter { it.close > 0 && it.close.isFinite() }.sortedBy { it.epochDay }
+        val monthly = toMonthEnds(history.monthly)
         if (monthly.size < MIN_MONTHS) return null
 
         val first = monthly.first()
@@ -39,6 +39,9 @@ object MetricsCalculator {
         val meanM = monthReturns.average()
         val sdM = sqrt(monthReturns.sumOf { (it - meanM) * (it - meanM) } / (monthReturns.size - 1).coerceAtLeast(1))
 
+        // Yahoo sometimes returns coarser than monthly bars for long histories; annualize by actual spacing.
+        val spacingDays = monthly.zipWithNext { a, b -> (b.epochDay - a.epochDay).toDouble() }.sorted()
+            .let { it[it.size / 2] }.coerceAtLeast(1.0)
         return Metrics(
             years = years,
             cagr = cagr,
@@ -55,9 +58,19 @@ object MetricsCalculator {
             stillRecovering = dd.longestIsOpen,
             currentDrawdown = dd.current,
             trendR2 = logTrendR2(monthly),
-            volatility = sdM * sqrt(12.0),
+            volatility = sdM * sqrt(365.25 / spacingDays),
         )
     }
+
+    /**
+     * One point per calendar month (the last one). Yahoo's monthly series can contain extra rows
+     * (e.g. the current day, or dividend dates), which would otherwise distort monthly stats.
+     */
+    internal fun toMonthEnds(points: List<PricePoint>): List<PricePoint> =
+        points.filter { it.close > 0 && it.close.isFinite() }
+            .groupBy { LocalDate.ofEpochDay(it.epochDay).let { d -> d.year * 12 + d.monthValue } }
+            .toSortedMap()
+            .map { (_, pts) -> pts.maxBy { it.epochDay } }
 
     /** Calendar-year returns: last close of a year vs. last close of the year before. */
     internal fun yearReturns(monthly: List<PricePoint>, today: LocalDate): List<YearReturn> {
@@ -70,9 +83,10 @@ object MetricsCalculator {
             val y = years[i]
             val prev = lastCloseByYear.getValue(years[i - 1])
             if (years[i - 1] != y - 1) continue
-            // A year counts as complete only if its last point lies in December and the year is over.
+            // A year is complete once it is over and the data continues past it (or reaches December).
             val lastPt = lastCloseByYear.getValue(y)
-            val partial = y >= today.year || LocalDate.ofEpochDay(lastPt.epochDay).monthValue != 12
+            val partial = y >= today.year ||
+                (i == years.lastIndex && LocalDate.ofEpochDay(lastPt.epochDay).monthValue != 12)
             out += YearReturn(y, lastPt.close / prev.close - 1, partial)
         }
         return out

@@ -55,8 +55,10 @@ object YahooParser {
         return Chart(symbol, currency, name, dedup)
     }
 
-    fun chartUrl(symbol: String, range: String, interval: String): String {
+    fun chartUrl(symbol: String, range: String, interval: String, nowEpochSec: Long = System.currentTimeMillis() / 1000): String {
         val s = java.net.URLEncoder.encode(symbol, "UTF-8")
-        return "https://query1.finance.yahoo.com/v8/finance/chart/$s?range=$range&interval=$interval&events=div%2Csplit&includeAdjustedClose=true"
+        // range=max can silently return quarterly bars for long histories; an explicit period does not.
+        val span = if (range == "max") "period1=-2208988800&period2=$nowEpochSec" else "range=$range"
+        return "https://query1.finance.yahoo.com/v8/finance/chart/$s?$span&interval=$interval&events=div%2Csplit&includeAdjustedClose=true"
     }
 }

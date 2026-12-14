@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -44,6 +45,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +66,11 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
     var showInfo by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     val visible = state.visible
+    val listState = rememberLazyListState()
+    // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
+    LaunchedEffect(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing) {
+        listState.scrollToItem(0)
+    }
 
     Scaffold(
         topBar = {
@@ -88,7 +95,7 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
                 )
             }
             Filters(state, vm)
-            LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
+            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
                 itemsIndexed(visible, key = { _, r -> r.asset.symbol }) { i, r ->
                     AssetRow(rank = if (r.metrics != null) i + 1 else null, row = r, onClick = { onOpen(r.asset.symbol) })
                     HorizontalDivider()
