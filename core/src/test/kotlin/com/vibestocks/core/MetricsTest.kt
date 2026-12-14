@@ -1,0 +1,89 @@
+package com.vibestocks.core
+
+import java.time.LocalDate
+import kotlin.math.pow
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class MetricsTest {
+    private val today = LocalDate.of(2026, 12, 14)
+
+    /** Month-start points from [start], with closes produced by [price] for month index i. */
+    private fun monthly(start: LocalDate, months: Int, price: (Int) -> Double) =
+        (0 until months).map { PricePoint(start.plusMonths(it.toLong()).toEpochDay(), price(it)) }
+
+    private fun history(monthly: List<PricePoint>) = PriceHistory("T", "USD", "Test", monthly, emptyList())
+
+    @Test
+    fun steadyGrowthGetsPerfectConsistency() {
+        // 10 % per year, compounded monthly, 20 years.
+        val g = 1.10.pow(1.0 / 12)
+        val m = MetricsCalculator.compute(history(monthly(LocalDate.of(2006, 1, 1), 240) { 100 * g.pow(it) }), today)!!
+        assertEquals(0.10, m.cagr, 0.003)
+        assertEquals(1.0, m.positiveYears)
+        assertEquals(1.0, m.positiveMonths)
+        assertEquals(1.0, m.positive5y)
+        assertEquals(0.0, m.maxDrawdown)
+        assertEquals(1.0, m.trendR2, 1e-5)
+        assertEquals(0, m.longestRecoveryMonths)
+        val s = Scoring.score(m)
+        // Everything is maxed except growth (10 % of the 15 % cap).
+        assertEquals(30 * (m.cagr / 0.15) + 70, s.total, 0.5)
+    }
+
+    @Test
+    fun crashAndRecoveryIsMeasured() {
+        // Flat 100 for 12 months, drop to 50 for 6 months, back to 100 after that.
+        val pts = monthly(LocalDate.of(2010, 1, 1), 48) { i ->
+            when {
+                i < 12 -> 100.0
+                i < 18 -> 50.0
+                else -> 100.0 + (i - 18)
+            }
+        }
+        val m = MetricsCalculator.compute(history(pts), today)!!
+        assertEquals(-0.5, m.maxDrawdown, 1e-9)
+        // Peak at month 11, recovered (>= peak) at month 18.
+        assertEquals(7, m.longestRecoveryMonths)
+        assertEquals(false, m.stillRecovering)
+        assertEquals(0.0, m.currentDrawdown)
+    }
+
+    @Test
+    fun yearReturnsUseDecemberCloses() {
+        val pts = monthly(LocalDate.of(2020, 1, 1), 36) { i -> if (i < 12) 100.0 else if (i < 24) 110.0 else 99.0 }
+        val yrs = MetricsCalculator.yearReturns(pts, today)
+        assertEquals(listOf(2021, 2022), yrs.map { it.year })
+        assertEquals(0.10, yrs[0].returnPct, 1e-9)
+        assertEquals(-0.1, yrs[1].returnPct, 1e-9)
+        assertTrue(yrs.none { it.partial })
+    }
+
+    @Test
+    fun currentYearIsPartial() {
+        val pts = monthly(LocalDate.of(2024, 1, 1), 36) { 100.0 + it }
+        val yrs = MetricsCalculator.yearReturns(pts, today)
+        assertTrue(yrs.last { it.year == 2026 }.partial)
+    }
+
+    @Test
+    fun decliningAssetHasZeroSteadiness() {
+        val pts = monthly(LocalDate.of(2000, 1, 1), 120) { 100.0 * 0.99.pow(it) }
+        val m = MetricsCalculator.compute(history(pts), today)!!
+        assertEquals(0.0, m.trendR2)
+        assertEquals(0.0, m.positiveYears)
+        assertTrue(m.stillRecovering)
+        assertTrue(Scoring.score(m).total < 15)
+    }
+
+    @Test
+    fun shortHistoryIsRejectedOrHasNoRollingStats() {
+        assertNull(MetricsCalculator.compute(history(monthly(LocalDate.of(2025, 1, 1), 12) { 100.0 }), today))
+        val m = MetricsCalculator.compute(history(monthly(LocalDate.of(2023, 1, 1), 36) { 100.0 + it }), today)
+        assertNotNull(m)
+        assertNull(m.positive5y)
+    }
+}
