@@ -1,0 +1,54 @@
+== P1 time zone of monthly bars (assumption A1: bar stamped at local midnight on the 1st)
+America/New_York: first bar epochDay=2015-01-01 (true month 2015-01); bars=120 monthEnds=120
+   monthlyTable 2020 = [1:+10, 2:+0, 3:+0, 4:+0, 5:+0, 6:+0, 7:+0, 8:+0, 9:+0, 10:+0, 11:+0, 12:+0]
+   yearReturns 2019..2021 = [2019:+10.0%, 2020:+10.0%, 2021:+10.0%]  fullYears=9
+Europe/Berlin: first bar epochDay=2014-12-31 (true month 2015-01); bars=120 monthEnds=120
+   monthlyTable 2020 = [1:+0, 2:+0, 3:+0, 4:+0, 5:+0, 6:+0, 7:+0, 8:+0, 9:+0, 10:+0, 11:+0, 12:+10]
+   yearReturns 2019..2021 = [2019:+10.0%, 2020:+10.0%, 2021:+10.0%]  fullYears=9
+Europe/London: first bar epochDay=2015-01-01 (true month 2015-01); bars=120 monthEnds=110
+   monthlyTable 2020 = [1:+10, 2:+0, 3:+0, 4:+0, 5:+0, 6:+0, 7:+0, 8:+0, 9:+0, 10:-, 11:-, 12:+0]
+   yearReturns 2019..2021 = [2019:+10.0%, 2020:+10.0%, 2021:+10.0%]  fullYears=9
+Asia/Tokyo: first bar epochDay=2014-12-31 (true month 2015-01); bars=120 monthEnds=120
+   monthlyTable 2020 = [1:+0, 2:+0, 3:+0, 4:+0, 5:+0, 6:+0, 7:+0, 8:+0, 9:+0, 10:+0, 11:+0, 12:+10]
+   yearReturns 2019..2021 = [2019:+10.0%, 2020:+10.0%, 2021:+10.0%]  fullYears=9
+== P2 extra 'live' row in the monthly series (assumption A2, documented in MetricsCalculator.toMonthEnds KDoc)
+   as the app calls it (raw history.monthly): steps=180 distinctMonths=179 first=2012-02-01 paid=27000.0 value=74197
+   on month ends:                           steps=180 distinctMonths=180 first=2012-01-01 paid=27000.0 value=74937
+   Metrics points=204 vs raw points used by CrashTest/SavingsPlan/Compare=205 (episodes=0)
+== P3 minimum history (README/D-05: '<2y not scored')
+   23 monthly points -> not scored
+   24 monthly points -> scored: years=1.92 fullYears=1 score=81.1
+   25 monthly points -> scored: years=2.00 fullYears=1 score=81.0
+== P4 gap of 8 months in the monthly series
+   points=112 positiveMonths=1.000 longestRecovery=0 pos5y=1.0 (rolling 60 points span 5.664613278576318 y)
+== P5 format strings copied verbatim from app/ui/Format.kt pct() and MonthlyTable.Cell (cross-check of the same java format calls)
+   v=-4.0E-4 pct(digits=1)='-0.0 %' pct(digits=0)='-0 %' cell='+0' cellColor=red
+   v=4.0E-4 pct(digits=1)='+0.0 %' pct(digits=0)='0 %' cell='+0' cellColor=green
+   v=-0.004 pct(digits=1)='-0.4 %' pct(digits=0)='-0 %' cell='+0' cellColor=red
+   v=9.9996 pct(digits=1)='+1000.0 %' pct(digits=0)='1000 %' cell='+1000' cellColor=green
+   v=10.0 pct(digits=1)='+1,000 %' pct(digits=0)='1,000 %' cell='+1000' cellColor=green
+   v=-0.9999 pct(digits=1)='-100.0 %' pct(digits=0)='-100 %' cell='-100' cellColor=red
+== P6 crash naming by trough month (D-11)
+   peak 1999-12-01 trough 2009-02-01 -> Financial crisis
+   peak 2007-10-01 trough 2008-01-01 -> Financial crisis
+   peak 2021-11-01 trough 2023-10-01 -> Drop of 2023
+   peak 2020-02-01 trough 2020-03-01 -> Covid crash
+   peak 2000-03-01 trough 2000-04-01 -> Dot-com bubble
+== C2 cache file written by v0.1.1-0.1.7 (PricePoint had no 'price') decoded by current code
+   decoded ok: price=null shownPrice=370.1 (adjusted close shown as 'Price' until the file is refetched)
+   unknown field: ok
+   truncated file: throws JsonDecodingException (Repository falls back to refetch)
+   v0.1.1 custom asset [{"symbol":"NVO","name":"NVO","type":"STOCK","brokers":["TR","IBKR_US"],"custom":true}] -> brokers shown now: [TR] (current rules would give 27 brokers)
+== P7 cost of one full recompute for 62 assets (as RankingViewModel.fetch does, per asset, on the main dispatcher)
+   62 x compute+score on JVM: 31 ms (desktop JVM; a phone is ~3-10x slower)
+   62 x cache decode: 162 ms, file size 80 KiB each
+== C4 long-run sim seed=42 tz=America/New_York liveRow=false (2019-01-02 .. 2026-12-31, checks from 2022-01-03)
+   steps=1304 max compute ms/step (parse+metrics+score+crash+plan+table, 1 asset)=12
+   all invariants held
+== C4 long-run sim seed=42 tz=America/New_York liveRow=true (2019-01-02 .. 2026-12-31, checks from 2022-01-03)
+   steps=1304 max compute ms/step (parse+metrics+score+crash+plan+table, 1 asset)=8
+   BREAK I5 savings plan: 60 buys = 60 distinct months, paid = buys x amount -> first at step 1 (2022-01-03): buys=60 distinct=59 paid=6000.0
+== C4 long-run sim seed=42 tz=Europe/Berlin liveRow=false (2019-01-02 .. 2026-12-31, checks from 2022-01-03)
+   steps=1304 max compute ms/step (parse+metrics+score+crash+plan+table, 1 asset)=6
+   BREAK I4 last full year's return = Dec-to-Dec truth -> first at step 1 (2022-01-03): shown=-0.021096295041105106 truth=-0.07557201658114909
+   BREAK I7 newest month-end point is in the current month -> first at step 1 (2022-01-03): last=2021-12-31

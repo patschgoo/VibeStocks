@@ -1,0 +1,797 @@
+{
+  "audit_version": 6,
+  "baseline_commit": "8d483cb",
+  "findings": [
+    {
+      "id": "UX-001",
+      "agent": "A04",
+      "title": "Back from a detail page always puts the ranking back at the top",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "setContent: if (row != null) DetailScreen else Scaffold",
+          "lines": "89-146"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "RankingScreen listState + LaunchedEffect",
+          "lines": "90-94"
+        }
+      ],
+      "evidence": "MainActivity swaps the whole tab Scaffold out for DetailScreen while an asset is open, so RankingScreen leaves composition and its rememberLazyListState is discarded (no SaveableStateHolder). On return, a new LazyListState starts at item 0 and the LaunchedEffect(sort, type, …, refreshing, collection) also runs on entry and calls scrollToItem(0). Same on every tab switch. Rung 5 (Compose semantics; not reproduced on device).",
+      "problem": "Browsing a ranking means open #25, read, go back, scroll again to #25 — every time. This is the main screening loop of the app.",
+      "root_cause": "Screen state is held in composition only; the scroll-to-top effect also fires on first composition, not only on real sort/filter changes (the 0a06cb1 fix for rows moving during load).",
+      "recommendation": "Hoist the LazyListState into MainActivity (or rememberSaveableStateHolder per tab) and skip the scroll-to-top on first composition (track previous keys). Simplest: keep listState in MainActivity and only scroll to top when sort/filter keys actually change.",
+      "expected_benefit": "Users return to where they were in the list.",
+      "effort": "S",
+      "regression_risk": "Must keep the 0a06cb1 behavior (top stays in view while prices load on first launch).",
+      "verification": "Device/emulator: scroll Ranking to row ~20, open it, press back: list is at row 1 today; after fix it stays at row ~20. Also switch tabs and back.",
+      "related": [
+        "UX-006"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-002",
+      "agent": "A04",
+      "title": "A stock or ETF added with 2–5 years of history vanishes from the ranking",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState.minYears default / visible filter",
+          "lines": "66, 99"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AddDialog onAdd",
+          "lines": "160-164"
+        }
+      ],
+      "evidence": "minYears defaults to 5 and visible keeps a row only if metrics == null || metrics.years >= minYears (RankingViewModel.kt:66,99). After Add, the row shows \"loading…\", then disappears as soon as metrics arrive if the history is 2–5 years (common for newer UCITS ETFs). Rows with <2 y stay visible with an error line, so the youngest assets show and the middle band hides. The Add dialog closes without opening the asset or saying where it went. Rung 5.",
+      "problem": "\"Add anything\" (D-12) looks broken for young ETFs: the user adds it and it is gone, with no hint that the History ≥ 5 y filter hid it.",
+      "root_cause": "Default filter applied to user-added assets with no feedback.",
+      "recommendation": "Simplest: after adding, open the new asset's detail page (selected = symbol). Also exempt custom assets from the min-history filter, or show a last row \"N hidden by History ≥ 5 y · Show\". Needs mockup.",
+      "expected_benefit": "Add flow becomes trustworthy.",
+      "effort": "S",
+      "regression_risk": "Ranking order for custom assets; none for curated ones.",
+      "verification": "Add an ETF listed ~2022 (e.g. search a 2022 launch): today it disappears after loading; after fix it is visible/opened.",
+      "related": [
+        "UX-006",
+        "UX-013"
+      ],
+      "mockups": [],
+      "decision_ref": "D-12",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-003",
+      "agent": "A04",
+      "title": "No real error, offline or first-launch state: raw exception text per row, Home stays silent",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "fetch catch",
+          "lines": "156"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/YahooClient.kt",
+          "symbol": "get",
+          "lines": "56-58 (HTTP ${code} from Yahoo Finance)"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AssetRow sub / AddDialog error",
+          "lines": "299, 439"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "HomeScreen",
+          "lines": "38-84"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "m == null branch",
+          "lines": "126-128"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "row == null",
+          "lines": "69-71"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "ready.size < 2",
+          "lines": "92-99"
+        }
+      ],
+      "evidence": "Errors are stored as e.message and shown as each row's subtitle (\"MSFT · HTTP 429 from Yahoo Finance\", or Android's \"Unable to resolve host …\"), ellipsized. There is no screen-level message, no count of failed assets and no retry except the Refresh icon on the Ranking tab. Home (the start tab) has no loading indicator: during the first load (CI waits 150 s, scripts/screenshots.sh:28) collection counts tick up from 0 and the watchlist is empty, with nothing saying prices are loading; offline it stays at 0 forever. A failed refresh silently keeps stale cache (Repository.kt:51-54) — only the detail footer shows the fetch date. Compare shows \"Loading prices…\" forever if a chosen asset errored. Rung 5 (no emulator, no Yahoo access).",
+      "problem": "First launch on a bad connection or under Yahoo rate limiting (realistic with 62 assets × 2 requests, D-01) looks like an empty or broken app with cryptic text.",
+      "root_cause": "Per-row error model with no aggregate state; loading UI only on Ranking.",
+      "recommendation": "Add one status banner (Home + Ranking): \"Loading prices 34 of 62…\" while loading; \"Couldn't load 12 of 62 · showing saved prices from 13 Dec · Retry\" on failure; friendly per-row text (\"No connection\", \"Yahoo is busy, try later\"). Needs mockup.",
+      "expected_benefit": "First impression and trust in the numbers.",
+      "effort": "M",
+      "regression_risk": "Low; display only.",
+      "verification": "Airplane mode on a fresh install: today Home shows 0/0/0/0 with no message. After fix a banner with Retry appears.",
+      "related": [
+        "UX-013"
+      ],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-004",
+      "agent": "A04",
+      "title": "Detail page shows two different growth rates and two total returns for the same asset",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "withDividends default false / header",
+          "lines": "55, 96-105"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "StatTile Growth / yr, Total return",
+          "lines": "133, 195"
+        }
+      ],
+      "evidence": "Seen in app (docs/screenshots/detail.png, MSFT): chart readout \"+451,778 % since Mar 1986 … · +22.9 %/yr\" directly above tile \"Growth / yr +24.4 %\"; Key numbers say \"Total return +745,776 %\" (detail-crash-card.png). The chart defaults to \"Price\" (no dividends) while every metric uses dividend-adjusted closes; the readout does not say \"price only\".",
+      "problem": "A screener user sees contradicting numbers on one screen and cannot tell which is right; undermines trust in the score.",
+      "root_cause": "Chart default (Price) differs from the basis of all metrics (adjusted closes, D-05/README).",
+      "recommendation": "Option B (recommended): default the chart to \"With dividends\" so readout and metrics agree. Option A: keep default, add \"price only\" to the readout. Needs mockup.",
+      "expected_benefit": "One consistent growth number per asset.",
+      "effort": "S",
+      "regression_risk": "None functional; screenshots change.",
+      "verification": "Open MSFT: readout %/yr equals tile Growth / yr (within rounding over the same span).",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-05",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-005",
+      "agent": "A04",
+      "title": "Compare table mixes time windows (and currencies) in one side-by-side table",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "TableCard lines / growthSeries",
+          "lines": "129-138, 204-211"
+        }
+      ],
+      "evidence": "Seen in app (compare.png): \"1,000 became\" uses the common start (2009) but Score, Growth per year, Years up, Max drop, Recovery time, Steadiness use each asset's full history: MSFT shows Max drop -67 % / Recovery 14.6 y (dot-com, 2000–2014) beside EUNL -19 % / 2.0 y (since 2009). Bold \"best\" marks compare unequal periods. \"1,000\" has no currency and mixes EUR (EUNL.DE) and USD (MSFT, V). A footnote explains, in 12 sp grey.",
+      "problem": "The screen's promise (\"side by side\") is broken for the most common case: ETF (10–17 y) vs US stock (40 y). The bold winner can flip if the windows match.",
+      "root_cause": "Metrics are computed once per asset on full history; Compare reuses them.",
+      "recommendation": "Compute the table on the common window (MetricsCalculator.compute on histories cut to the common start), keep Score as full history and label it; show the window in the header (\"Since 2009\"). Currency: label each value or wait for the EUR view (D-06). Needs mockup.",
+      "expected_benefit": "Fair comparisons; fewer wrong conclusions.",
+      "effort": "M",
+      "regression_risk": "Compare only; core function reused.",
+      "verification": "Compare EUNL.DE, MSFT: today MSFT max drop -67 %; on the common window it would be the 2009+ max drop (much smaller).",
+      "related": [
+        "UX-020"
+      ],
+      "mockups": [],
+      "decision_ref": "D-06",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-006",
+      "agent": "A04",
+      "title": "Active filters are hard to see, can be off-screen, and nothing says \"no matches\"",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Filters / Dropdown",
+          "lines": "167-259"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "collection count",
+          "lines": "64"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "members / visible",
+          "lines": "74-114"
+        }
+      ],
+      "evidence": "Seen in app (etfs-trade-republic.png): with a broker set, the label is cut at the screen edge (\"Broker: Trade R\") and the dropdown chips look identical whether set or not (transparent AssistChip, RankingScreen.kt:248). A selected collection chip can be scrolled out of view; filters persist across tabs (a collection picked on Home stays on Ranking with any earlier ETFs/watchlist/broker filters). Home collection counts are computed on all assets (members()), but Ranking also applies History ≥ 5 y and other filters, so \"17\" on Home can show fewer rows. When nothing matches, the list shows only the disclaimer. No \"reset filters\".",
+      "problem": "Users can read a filtered ranking as the full ranking (e.g. \"my stock is missing\").",
+      "root_cause": "Filter state has no summary or visual \"on\" state.",
+      "recommendation": "Draw set dropdowns in the selected chip style (ink fill), put active filters first, add a \"Reset\" chip and a \"N of 62 shown\" line; empty-result text with a reset action. Needs mockup.",
+      "expected_benefit": "Users always know what they are looking at.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Set broker = Trade Republic + collection: check the chips show active state and the count line; search \"zzz\" shows an empty-state message.",
+      "related": [
+        "UX-007",
+        "UX-002"
+      ],
+      "mockups": [],
+      "decision_ref": "D-10",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-007",
+      "agent": "A04",
+      "title": "Ranking header (search + 3 chip rows) takes about a third of a Pixel 6 screen",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Scaffold/Filters",
+          "lines": "96-236"
+        }
+      ],
+      "evidence": "Seen in app (ranking.png): list starts at ~35 % of the screen height; ~5.5 cards visible. The header does not collapse on scroll. At 1.3× text the share grows. The four collection chips duplicate the four Home cards (README says so deliberately).",
+      "problem": "Less of the actual ranking visible; more scrolling.",
+      "root_cause": "All filters permanently visible.",
+      "recommendation": "Collapse the chip rows when scrolling down (keep search), or move type/broker/history into one \"Filters\" sheet. Respect D-10 (collections are the owner's pick; only their placement is in question). Needs mockup.",
+      "expected_benefit": "~2 more rows visible.",
+      "effort": "M",
+      "regression_risk": "Scroll behaviour; interacts with UX-001.",
+      "verification": "Count visible rows on Pixel 6 before/after.",
+      "related": [
+        "UX-006"
+      ],
+      "mockups": [],
+      "decision_ref": "D-10",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-008",
+      "agent": "A04",
+      "title": "Truncated names hide what tells assets apart (iShares Core…, Acc/Dist, US-listed)",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "WatchCard",
+          "lines": "89-96"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AssetRow name",
+          "lines": "292"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "chips use symbol only",
+          "lines": "79-83"
+        }
+      ],
+      "evidence": "Seen in app (home.png): watch card shows \"iShares Cor…\" — EUNL, SXR8, IS3N would all read the same. Measured with the real fonts (evidence/A04/textfit.txt): ranking card name room is ~199 dp at 1.0× and ~185 dp at 1.3×; \"Vanguard FTSE All-World (Acc)\" (208 dp) loses \"(Acc)\", \"Vanguard Dividend Appreciation (US-listed)\" (291 dp) loses \"(US-listed)\" — the suffix that tells an EU user it is likely not buyable. ranking.png shows \"iShares S&P 500 Informati…\".",
+      "problem": "Wrong asset picked/starred; Acc vs Dist and US-listed vs UCITS are decision-relevant.",
+      "root_cause": "Single-line names in fixed-width slots.",
+      "recommendation": "Watch card: name on up to 2 lines, symbol under it. Ranking: allow 2 lines, or move the suffix to a small tag in the subtitle line. Needs mockup.",
+      "expected_benefit": "Assets distinguishable at a glance.",
+      "effort": "S",
+      "regression_risk": "Row heights change; check list density.",
+      "verification": "Star EUNL.DE and SXR8.DE: today both cards read \"iShares Cor…\".",
+      "related": [
+        "UX-018"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-009",
+      "agent": "A04",
+      "title": "Key controls and the score explanation are hard to find",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "actions / SettingsDialog dismissButton",
+          "lines": "105-113, 378"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "ScreenTitle without actions",
+          "lines": "40"
+        },
+        {
+          "path": "README.md",
+          "symbol": "Dark mode bullet",
+          "lines": "\"sun/moon button at the top\""
+        }
+      ],
+      "evidence": "Theme switch, Refresh, Settings and Add exist only in the Ranking top bar; Home (start tab), Compare and Plan have none. \"How the score works\" is reachable only as the dismiss button of the Settings dialog; nothing near the score ring on Detail explains it. README says the sun/moon button is \"at the top\" — true only on Ranking. Settings holds a single option (list style). Rung 5 + screenshots.",
+      "problem": "The core concept (score) is not explained where users look at it; first-time users on Home find no way to add assets or refresh.",
+      "root_cause": "Actions grouped on one tab as the app grew from one screen to four tabs (D-10).",
+      "recommendation": "Add an info icon next to the score ring/\"Rank\" on Detail opening the existing InfoDialog; put theme + settings on every ScreenTitle (or Home); README wording \"at the top of the Ranking tab\". Needs mockup.",
+      "expected_benefit": "Score understood; fewer dead ends.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "From Home, count taps to reach the score explanation: today 3 (Ranking → gear → How the score works).",
+      "related": [
+        "UX-010"
+      ],
+      "mockups": [],
+      "decision_ref": "D-10",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-010",
+      "agent": "A04",
+      "title": "Detail page has no way to Compare or plan this asset",
+      "type": "OPPORTUNITY",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "TopAppBar actions",
+          "lines": "90-96"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "symbol header clickable",
+          "lines": "225"
+        }
+      ],
+      "evidence": "To compare the asset you are reading, you go back, switch to Compare, tap +, search it again; same for Savings plan. The only reverse link (Compare table symbol header → Detail) has no affordance.",
+      "problem": "The natural screener flow (find → check → compare with MSCI World / plan it) costs 5+ taps.",
+      "root_cause": "Tabs were added as separate tools (D-10).",
+      "recommendation": "Add two chips under the Detail header: \"Compare\" (adds to compare list, opens Compare) and \"Savings plan\" (opens Plan with this asset). Needs mockup.",
+      "expected_benefit": "Faster core workflow; Compare and Plan get used.",
+      "effort": "S",
+      "regression_risk": "Navigation state (tab + selected) must be set together.",
+      "verification": "From MSFT detail, reach a Compare of MSFT vs EUNL.DE: today 6+ taps, after 2.",
+      "related": [
+        "UX-009"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-011",
+      "agent": "A04",
+      "title": "Removing an added asset is one tap with no confirm or undo; its star stays behind",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Delete IconButton",
+          "lines": "95"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "removeAsset",
+          "lines": "204-207"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "removeCustom",
+          "lines": "35-39"
+        }
+      ],
+      "evidence": "The trash icon sits next to the star in the Detail top bar; one tap removes the asset, deletes its cache and closes the page. No dialog, no snackbar undo. removeAsset leaves the symbol in the watchlist prefs and in state.compare (both are filtered out on display, so not visible, but re-adding the symbol brings the old star back). Curated assets have no delete, custom ones look identical in the list.",
+      "problem": "Accidental loss of a user-added asset (must search and add again).",
+      "root_cause": "unknown",
+      "recommendation": "Snackbar with Undo (simplest) or a confirm dialog; also drop the symbol from watchlist/compare on remove (flag A12). Needs mockup.",
+      "expected_benefit": "No accidental loss.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Add an asset, star it, delete it, re-add it: today it comes back starred.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-012",
+      "agent": "A04",
+      "title": "\"Rank N\" on the detail page changes with the current filters and sort",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "DetailScreen rank",
+          "lines": "94"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Rank text",
+          "lines": "120"
+        }
+      ],
+      "evidence": "rank = position in state.visible, i.e. after type/broker/watchlist/collection/history filters and the current sort. Under the score ring it reads as the score rank: sorted by \"Longest history\", MSFT may show \"Rank 1\"; with Watchlist filter \"Rank 2\"; filtered out → no rank.",
+      "problem": "Misleading number next to the score.",
+      "root_cause": "Reuses the list position.",
+      "recommendation": "Compute rank by score over all scored assets (\"Rank 28 of 60\"), independent of filters. Needs mockup only if the label changes.",
+      "expected_benefit": "Stable, meaningful rank.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Sort by History, open an asset: rank should not change.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-013",
+      "agent": "A04",
+      "title": "Assets with under 2 years of data open to a red one-liner and no chart",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "m == null branch",
+          "lines": "125-129"
+        }
+      ],
+      "evidence": "When metrics are null, Detail shows header + \"Less than 2 years of data\" in the error color and returns, even though the price history exists (history != null) and the chart, calendar years and monthly table could be shown. A young ETF the user just added looks like an error.",
+      "problem": "A deliberate rule (D-05: <2 y not scored) is shown as a failure; no price info at all for new listings.",
+      "root_cause": "Detail treats \"not scored\" like \"no data\".",
+      "recommendation": "Show the chart and tables whenever history exists; replace the red line with a neutral note \"Not scored: needs 2 years of history\". Needs mockup.",
+      "expected_benefit": "Young assets are still useful to look at.",
+      "effort": "S",
+      "regression_risk": "Null-safety in MetricsGrid-dependent sections.",
+      "verification": "Open an asset with 18 months of data: chart should render.",
+      "related": [
+        "UX-002"
+      ],
+      "mockups": [],
+      "decision_ref": "D-05",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-014",
+      "agent": "A04",
+      "title": "On a non-English phone the app mixes languages and number formats",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "monthYear",
+          "lines": "52"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "dateFmt, monthFmt, money",
+          "lines": "45-46, 84"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "monthYear",
+          "lines": "47"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "DateFormat.getDateTimeInstance",
+          "lines": "160"
+        }
+      ],
+      "evidence": "Month names and the chart price use Locale.getDefault(); all other numbers use Locale.US (Format.kt). On a German phone: \"Okt. 2008 to März 2009\", \"Dez. 2026\", chart \"431,48 USD\" next to \"+451,778 %\" and \"1,000 became 7,337\"; Detail footer \"fetched 14.12.2026, 09:00\". English UI words around German month names. Rung 5.",
+      "problem": "Mixed-language, mixed-separator screens for the (likely German-speaking, UNCONFIRMED) owner.",
+      "root_cause": "No single locale decision.",
+      "recommendation": "Use Locale.US (or Locale.ENGLISH) for every user-visible format while the UI is English-only; one helper in Format.kt. Flag A03 (C5).",
+      "expected_benefit": "Consistent text.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Switch emulator to Deutsch: crash screen dates read \"Oct 2008 to Mar 2009\" after fix.",
+      "related": [
+        "UX-015"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-015",
+      "agent": "A04",
+      "title": "Same concepts carry different names across screens (glossary drift)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "StatTile / MetricsGrid / Breakdown",
+          "lines": "133-135, 193-206, 221-226"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "lines",
+          "lines": "204-211"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "SortKey",
+          "lines": "33-43"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "sortStat",
+          "lines": "262-271"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "Tab.PLAN",
+          "lines": "157"
+        }
+      ],
+      "evidence": "Glossary \"Positive years\" appears as \"Years up\" (Detail tile, Compare), \"yrs up\"/\"years up\" (Ranking), \"% positive years\" (Sort). \"Recovery\" appears as \"Longest time below a high\" (Key numbers), \"Recovery time\" (Compare), \"Fastest recovery\" (Sort), \"Back in\"/\"Time to recover\" (Crash). \"Growth per year\" vs \"Growth / yr\" vs \"Growth\". \"Positive 5-year periods\" vs \"Positive 5-yr periods\" vs \"5y up\". Tab \"Plan\" opens \"Savings plan\". \"Collections\" vs \"ready-made lists\" (Home subtitle).",
+      "problem": "Users cannot be sure two labels mean the same number.",
+      "root_cause": "Labels written per screen.",
+      "recommendation": "Owner picks one short and one long form per glossary term; apply everywhere (string constants in one file). Do not rename glossary terms.",
+      "expected_benefit": "Consistent vocabulary.",
+      "effort": "S",
+      "regression_risk": "Text only; screenshots change.",
+      "verification": "grep labels after change.",
+      "related": [
+        "UX-014"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-016",
+      "agent": "A04",
+      "title": "Screen-reader semantics are thin (selected state, score, charts, slider) and a few targets are small",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Components.kt",
+          "symbol": "Segmented",
+          "lines": "122-145"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Components.kt",
+          "symbol": "ScoreRing",
+          "lines": "51-77"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "Slider",
+          "lines": "92-97"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "See all row",
+          "lines": "112-124"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Format.kt",
+          "symbol": "Positive/Negative",
+          "lines": "24-27"
+        }
+      ],
+      "evidence": "Segmented options are plain clickable Boxes without Role.Tab/selected, so TalkBack does not say which range, plan length or list style is selected. ScoreRing reads a bare number (\"89\") without \"score\". Charts (price, underwater, compare, savings) have no description. The savings Slider announces a percentage, not \"150 USD\". \"See all N crashes\" row is ~36 dp high (<48 dp); Segmented options 40/36 dp. Positive vs Negative differ in hue only (luminance ratio 1.1 light / 1.3 dark, evidence/A04/contrast.txt); signs (+/-) carry the meaning in most texts, but sparklines rely on color alone. Rung 5.",
+      "problem": "Hard to use with TalkBack; small risk for color-blind users on sparklines.",
+      "root_cause": "Custom components without semantics modifiers.",
+      "recommendation": "Add Modifier.selectable(role = Role.Tab) to Segmented, semantics { contentDescription = \"Score 89 of 100\" } on ScoreRing, stateDescription on Slider, minimumInteractiveComponentSize on the See-all row. No visual change, so no mockup needed except for target size.",
+      "expected_benefit": "Accessible to screen-reader users.",
+      "effort": "S",
+      "regression_risk": "None visible.",
+      "verification": "TalkBack walk-through of Detail and Plan.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-017",
+      "agent": "A04",
+      "title": "Some text and chart colors fall below WCAG contrast in light mode",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/MonthlyTable.kt",
+          "symbol": "Cell",
+          "lines": "62-75"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "ClassicRow score box",
+          "lines": "357-366"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "compareColors",
+          "lines": "54-58"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "benchColor",
+          "lines": "141"
+        }
+      ],
+      "evidence": "Computed (tools/a04_contrast.py, evidence/A04/contrast.txt): month cells switch to white 9 sp text at |r| > 5 % while the fill is only 57.5 % opaque → 2.36:1 (green) / 2.60:1 (red) on light; visible in detail-months.png (\"+6\", \"-6\" cells). Classic score box white on #B26A00 4.24:1 and #4F8A10 4.22:1 (15 sp bold is below the \"large text\" size). Compare orange #E08A1E: 2.68:1 as header text and as a line on white. Crash \"MSCI World\" bar #9AA3B2 vs track 2.05:1 (dark 2.39:1). Dark mode text pairs all pass.",
+      "problem": "Hard to read for low-vision users and in sunlight; mostly cosmetic.",
+      "root_cause": "Palette values picked visually.",
+      "recommendation": "Month cells: switch to white text only above ~8 % (or darken fills); darken amber/olive score boxes a step; use a darker orange (e.g. #B86A0A) in Compare; darker benchmark grey. Needs mockup (D-08 palette).",
+      "expected_benefit": "Readable tables in light mode.",
+      "effort": "S",
+      "regression_risk": "Look changes slightly (D-08).",
+      "verification": "Re-run tools/a04_contrast.py with new values; all ≥ 4.5 (text) / 3.0 (graphics).",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-08",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-018",
+      "agent": "A04",
+      "title": "At 1.3× text a few labels clip or wrap",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "BarLine label 84dp",
+          "lines": "241"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "YearBars value 50dp / StatTile",
+          "lines": "258, 185-186"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "label column",
+          "lines": "232"
+        }
+      ],
+      "evidence": "Measured with the real fonts (evidence/A04/textfit.txt; Roboto 2 stands in for the system font, SemiBold approximated by Medium): \"MSCI World\" 88 dp in an 84 dp maxLines=1 slot → clipped; YearBars \"+115 %\" 50.4 dp in 50 dp → wraps to a second line; StatTile value \"+38.2 %\" 97.0 dp in 97.1 dp — at the limit, clips silently (maxLines=1, no ellipsis) at any larger scale; Compare label \"Growth per year\" ellipsized with 4 assets. Everything else fits at 1.3× (top bar 190.6/199 dp, plan tiles, segmented controls, month cells).",
+      "problem": "Minor clipping for users with larger text (owner's own text size UNCONFIRMED).",
+      "root_cause": "Fixed-width slots sized for 1.0×.",
+      "recommendation": "Widen BarLine label to 96 dp or wrap; YearBars value 56 dp; StatTile autoshrink or ellipsis.",
+      "expected_benefit": "Clean layout at large text.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Emulator at font scale 1.3: check crash screen and calendar years.",
+      "related": [
+        "UX-008"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-019",
+      "agent": "A04",
+      "title": "Crash card on MSFT names the 2000–2014 fall \"Financial crisis\" (known weak spot, very visible)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/CrashTest.kt",
+          "symbol": "name",
+          "lines": "79-90"
+        }
+      ],
+      "evidence": "Seen in app (detail-crash-card.png): \"Financial crisis -67 % · back in 14.5 y\" for Microsoft, a fall that began in the dot-com crash (Dec 1999). Logged by the builder as a known weakness of naming by trough date (D-11).",
+      "problem": "You decided to name by trough date. It costs: the most-viewed example in the README carries a wrong crisis name. Keep it or change it?",
+      "root_cause": "Naming by trough date (D-11).",
+      "recommendation": "Name long falls by peak and trough (\"Dot-com → financial crisis\") or by peak when the fall lasts > 3 y. Owner decision.",
+      "expected_benefit": "Credible crash test.",
+      "effort": "S",
+      "regression_risk": "CrashTest tests need updating.",
+      "verification": "MSFT card label after change.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-11",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "UX-020",
+      "agent": "A04",
+      "title": "Biggest product gap for a European long-term screener: amounts in mixed currencies (EUR view)",
+      "type": "OPPORTUNITY",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "money / amount",
+          "lines": "73-74, 90"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "1,000 invested",
+          "lines": "153, 204"
+        }
+      ],
+      "evidence": "Seen in app: Savings plan \"Every month 150 USD\" for Visa (savings-plan.png) — the same slider value becomes 150 EUR when the asset is EUNL.DE; Compare \"1,000 became\" compares EUR and USD results without a unit (compare.png). Currency moves are excluded (D-06, README). Broker list, ISINs and UCITS focus show the target user saves in EUR.",
+      "problem": "Savings plan and Compare answer \"what would my euros have become?\" only for EUR listings; for US stocks the result ignores a factor that moved ±30 % over the periods shown.",
+      "root_cause": "D-06 (no FX).",
+      "recommendation": "Treat the roadmap \"EUR view\" as the next feature after the UX fixes: EUR-converted history for non-EUR assets (ECB reference rates), used by Savings plan and Compare first. Until then, label currencies in Compare. Needs mockup.",
+      "expected_benefit": "Answers the user's real question in their own currency.",
+      "effort": "L",
+      "regression_risk": "Touches data layer and metrics basis.",
+      "verification": "Savings plan for V shows EUR and differs from USD result by the FX move.",
+      "related": [
+        "UX-005"
+      ],
+      "mockups": [],
+      "decision_ref": "D-06",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    }
+  ],
+  "clusters": []
+}

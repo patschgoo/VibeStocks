@@ -1,0 +1,23 @@
+PASS com.vibestocks.core.MetricsTest.brokerRulesUseSegments
+PASS com.vibestocks.core.MetricsTest.crashAndRecoveryIsMeasured
+PASS com.vibestocks.core.MetricsTest.currentYearIsPartial
+PASS com.vibestocks.core.MetricsTest.decliningAssetHasZeroSteadiness
+PASS com.vibestocks.core.MetricsTest.extraRowsInAMonthAreCollapsed
+PASS com.vibestocks.core.MetricsTest.monthlyTableHasOneCellPerMonth
+PASS com.vibestocks.core.MetricsTest.quarterlyBarsStillCountFullYears
+PASS com.vibestocks.core.MetricsTest.shortHistoryIsRejectedOrHasNoRollingStats
+PASS com.vibestocks.core.MetricsTest.steadyGrowthGetsPerfectConsistency
+PASS com.vibestocks.core.MetricsTest.yearReturnsUseDecemberCloses
+PASS com.vibestocks.core.CrashTestTest.anOpenFallHasNoRecoveryDay
+PASS com.vibestocks.core.CrashTestTest.benchmarkFallIsMeasuredInsideTheWindowOnly
+PASS com.vibestocks.core.CrashTestTest.findsARecoveredFallAndIgnoresSmallDips
+PASS com.vibestocks.core.CrashTestTest.namesKnownCrises
+PASS com.vibestocks.core.CrashTestTest.underwaterIsZeroAtHighs
+PASS com.vibestocks.core.SavingsPlanTest.dipThenRecoveryIsCounted
+PASS com.vibestocks.core.SavingsPlanTest.flatPriceReturnsWhatWasPaidIn
+PASS com.vibestocks.core.SavingsPlanTest.tooLittleDataGivesNull
+PASS com.vibestocks.core.SavingsPlanTest.usesOnlyTheLastMonths
+PASS com.vibestocks.core.YahooParserTest.parsesAdjustedClosesAndSkipsNulls
+PASS com.vibestocks.core.YahooParserTest.parsesSearchKeepingStocksAndEtfs
+PASS com.vibestocks.core.YahooParserTest.surfacesYahooErrors
+TOTAL pass=22 fail=0

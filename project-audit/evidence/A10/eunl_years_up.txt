@@ -1,0 +1,25 @@
+A10 cross-check of LOGIC-001 against docs/screenshots/compare.png (CI v0.1.15, real app, live Yahoo data).
+
+Screenshot: Compare, EUNL.DE column, "Years up 88 %".
+Code: positiveYears = count(full calendar years with return > 0) / count(full years) (MetricsCalculator.kt:26-28, 95-112).
+EUNL.DE history starts in 2009 (compare.png header "1,000 invested in 2009"), so full years = 2010..2025 = 16
+(2026 is partial: y >= today.year). 88 % can only be 14/16 (7/8 needs 8 years, 21/24 needs 24).
+
+KNOWLEDGE, NOT OBSERVED HERE (approximate published index figures, MSCI World net total return in EUR):
+  2011 about -2.4 %, 2018 about -4.1 %, 2022 about -12.8 %; every other year 2010-2025 positive
+  (2025 believed positive in EUR; if it were negative the correct share would be even lower).
+=> With correct Dec-to-Dec calendar years EUNL should show 13/16 = 81 %, not 88 %.
+
+If assumption A1 (LOGIC-001) holds, each "year Y" becomes end-Jan(Y) -> end-Jan(Y+1). Rough monthly figures
+(MSCI World EUR, from memory, +-1-2 pt): Jan 2011 ~0 %, Jan 2012 ~+4 %  -> "2011" ~ +1 %  (flips positive)
+                                          Jan 2018 ~+2 %, Jan 2019 ~+7.6 % -> "2018" ~ +1 %  (flips positive)
+                                          Jan 2022 ~-4 %, Jan 2023 ~+5 %   -> "2022" ~ -4.5 % (stays negative)
+                                          Jan 2015 ~+5 %, Jan 2016 ~-6 %   -> "2015" ~ -1 %  (flips negative)
+=> shifted count: 2 negative years (2015, 2022) -> 14/16 = 88 %, exactly what the app shows.
+
+Control (US listing, no shift expected): docs/screenshots/detail-years.png MSFT calendar years
+2013 +44, 2014 +28, 2015 +23, 2016 +15, 2017 +41, 2018 +21, 2019 +58, 2020 +43, 2021 +52, 2022 -28, 2023 +58, 2024 +13
+match MSFT's published calendar-year total returns (from knowledge) -> US alignment is correct.
+
+Conclusion: circumstantial but specific support for A1. Not a proof: it rests on recalled index returns and
+a borderline Feb-Jan 2011/2018 sign. A recorded EUNL.DE 1mo response (timestamp % 86400 == 82800/79200) settles it.

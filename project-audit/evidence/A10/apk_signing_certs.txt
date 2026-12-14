@@ -1,0 +1,10 @@
+# asset id -> release: 880331677=v0.1.13, 880464089=v0.1.14, 881360887=v0.1.15 (gh api repos/patschgoo/VibeStocks/releases/assets/<id>, Accept: application/octet-stream)
+880331677.apk {'0x7109871a': ['fdab9faf3a1573f552232c44c37d71547b35c3962b4e07f837f1902f6062babb']}
+880464089.apk {'0x7109871a': ['ac3cf3579f73e4fd6876aa1af1565594ae1bf17ee55034b3404d6f8a8e0d896a']}
+881360887.apk {'0x7109871a': ['04e2ca119c52a34254f8b4e1d4b7196fd02898f084fc610ed85987568936102b']}
+subject=CN = Android Debug, O = Android, C = US
+notBefore=Dec 14 15:25:44 2026 GMT
+subject=CN = Android Debug, O = Android, C = US
+notBefore=Dec 14 15:56:00 2026 GMT
+subject=CN = Android Debug, O = Android, C = US
+notBefore=Dec 14 19:27:57 2026 GMT

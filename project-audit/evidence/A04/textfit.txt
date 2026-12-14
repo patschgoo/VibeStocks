@@ -1,0 +1,36 @@
+where                                                                    text                                             x1.0    x1.3  avail  result
+DetailScreen.kt:185-186 StatTile value (3 tiles)                         +38.2 %                                          74.6    97.0   97.1  fits
+DetailScreen.kt:185 StatTile label                                       Growth / yr                                      59.1    76.9   97.1  fits
+RankingScreen.kt:101 top bar title (actions 3x48+40+8dp, start inset 16) VibeStocks                                      146.6   190.6  199.4  fits
+RankingScreen.kt:309 card stat under sparkline (col min 60dp)            +38.2 %/yr                                       57.1    74.2   60.0  OVER@1.3
+RankingScreen.kt:309 card stat, sort=POS_5Y                              100 % 5y up                                      64.3    83.6   60.0  OVER@1.0 OVER@1.3
+CrashScreen.kt:109 crash card right text                                 -30 % · not back yet, 1.4 y                     158.4   205.9  347.4  fits
+CrashScreen.kt:241 BarLine label (84dp)                                  MSCI World                                       67.9    88.3   84.0  OVER@1.3
+CrashScreen.kt:245 BarLine value (60dp)                                  -100 %                                           39.2    51.0   60.0  fits
+CrashScreen.kt:245 BarLine value (60dp)                                  14.6 y                                           35.4    46.0   60.0  fits
+CrashScreen.kt:188-191 legend row (no scroll)                            MSFT      MSCI World      Time to recover       214.3   278.5  347.4  fits
+DetailScreen.kt:231 Breakdown label (150dp)                              Positive 5-yr periods                           108.0   140.4  150.0  fits
+DetailScreen.kt:235 Breakdown value (64dp)                               30.0 / 30                                        47.7    62.1   64.0  fits
+DetailScreen.kt:258 YearBars value (50dp)                                +115 %                                           38.8    50.4   50.0  OVER@1.3
+MonthlyTable.kt:69 month cell (22dp)                                     +41                                              15.2    19.8   22.0  fits
+MonthlyTable.kt:69 month cell (22dp)                                     -34                                              12.6    16.4   22.0  fits
+MonthlyTable.kt:48 year-total cell (36dp)                                +115                                             20.4    26.5   36.0  fits
+CompareScreen.kt:234 value col, 4 assets                                 +24.4 %                                          46.1    59.9   63.2  fits
+CompareScreen.kt:234 value col, 4 assets                                 128,209                                          47.9    62.3   63.2  fits
+CompareScreen.kt:234 value col, 3 assets                                 +24.4 %                                          46.1    59.9   77.2  fits
+CompareScreen.kt:232 label col, 4 assets                                 Growth per year                                  91.2   118.6   94.8  OVER@1.3
+SavingsScreen.kt:145 PlanTile value                                      -23 % in Mar 2009                               120.7   156.9  157.7  fits
+SavingsScreen.kt:144 PlanTile label (no ellipsis)                        Months below paid-in                            114.3   148.5  157.7  fits
+SavingsScreen.kt:54 Segmented                                            10 years                                         49.6    64.5   84.9  fits
+PriceChart.kt:131 Segmented 7 ranges                                     Max                                              25.0    32.4   48.5  fits
+PriceChart.kt:247 header readout                                         +451,778 % since Mar 1986 (0.10 USD) · +22.9    321.7   418.2  347.4  OVER@1.3
+HomeScreen.kt:92 WatchCard name (160dp card)                             iShares Core MSCI World                         168.5   219.1   96.0  OVER@1.0 OVER@1.3
+HomeScreen.kt:92 WatchCard name                                          Vanguard FTSE All-World (Acc)                   208.5   271.0   96.0  OVER@1.0 OVER@1.3
+RankingScreen.kt:292 card name @scale1.0 (avail 199)                     Vanguard FTSE All-World (Acc)                   208.5     nan  199.4  OVER@1.0
+RankingScreen.kt:292 card name @scale1.0 (avail 199)                     Vanguard Dividend Appreciation (US-listed)      290.8     nan  199.4  OVER@1.0
+RankingScreen.kt:292 card name @scale1.0 (avail 199)                     iShares Core MSCI World                         168.5     nan  199.4  fits
+RankingScreen.kt:292 card name @scale1.0 (avail 199)                     iShares S&P 500 Information Technology          275.7     nan  199.4  OVER@1.0
+RankingScreen.kt:292 card name @scale1.3 (avail 185)                     Vanguard FTSE All-World (Acc)                     nan   271.0  185.2  OVER@1.3
+RankingScreen.kt:292 card name @scale1.3 (avail 185)                     Vanguard Dividend Appreciation (US-listed)        nan   378.0  185.2  OVER@1.3
+RankingScreen.kt:292 card name @scale1.3 (avail 185)                     iShares Core MSCI World                           nan   219.1  185.2  OVER@1.3
+RankingScreen.kt:292 card name @scale1.3 (avail 185)                     iShares S&P 500 Information Technology            nan   358.4  185.2  OVER@1.3

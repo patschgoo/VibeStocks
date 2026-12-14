@@ -1,0 +1,2293 @@
+{
+  "audit_version": 6,
+  "baseline_commit": "8d483cb",
+  "findings": [
+    {
+      "agent": "A10",
+      "mockups": [],
+      "priority": "P0",
+      "final_status": "CONFIRMED",
+      "status_reason": "Synthesis re-read evidence/A10/apk_signing_certs.txt: v0.1.13/14/15 carry three different 'CN=Android Debug' certificates created during each CI run; app/build.gradle.kts:24-25 signs release with signingConfigs.debug since the first commit and the workflow never restores a keystore, so every release ever published has its own key. Install refusal is standard Android behaviour (not reproduced on a device). Implementation bug inside D-04: the owner chose the debug key 'so it installs without extra setup'; a key that changes every build defeats that intent. Severity kept HIGH (small data set lost, but on every update for every user). Note: Android also refuses backup restore across signing keys, so Auto Backup does not save the watchlist either (platform knowledge, rung 5).",
+      "id": "RED-001",
+      "title": "Every release APK is signed with a different, freshly generated debug key, so no update installs over the previous version",
+      "type": "DEFECT",
+      "severity": "HIGH",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/build.gradle.kts",
+          "symbol": "buildTypes.release.signingConfig",
+          "lines": "24-28"
+        },
+        {
+          "path": ".github/workflows/android.yml",
+          "symbol": "Build APK / Publish GitHub Release",
+          "lines": "26-48"
+        }
+      ],
+      "evidence": "Downloaded the release assets of v0.1.13, v0.1.14 and v0.1.15 (read-only GitHub REST) and read the APK v2 signature block (tools/a10/apk_cert.py). Three different signing certificates: SHA-256 fdab9faf..., ac3cf357..., 04e2ca11...; all 'CN=Android Debug, O=Android, C=US', notBefore 2026-12-14 15:25:44 / 15:56:00 / 19:27:57 UTC, i.e. created during each CI run (evidence/A10/apk_signing_certs.txt). release uses signingConfigs.getByName(\"debug\"); the debug keystore lives in ~/.android on the runner, is not cached or provided by the workflow, so AGP creates a new one on every fresh ubuntu-latest runner. No v1 (JAR) signature, v2 only.",
+      "problem": "Android refuses to install an APK over an installed app signed with a different certificate (INSTALL_FAILED_UPDATE_INCOMPATIBLE / 'App not installed'). Every published update therefore needs an uninstall first, which deletes the watchlist, added assets, theme and list-style choices and the price cache. The process rule 'every push publishes a release' (D-03) makes this hit on every change. D-04 chose the debug key so installs need no setup; a different key per build defeats that intent for every user after the first install.",
+      "root_cause": "The signing key is whatever debug keystore the ephemeral CI runner generates; nothing pins it.",
+      "recommendation": "Keep D-04 (debug-style key, no setup for the owner) but make it stable: generate one keystore once, store it base64-encoded as a repository secret, and decode it in the workflow to ~/.android/debug.keystore (or a dedicated release signingConfig reading env vars) before ./gradlew. Simplest alternative: commit a dedicated keystore to the repo (anyone could then sign look-alike updates; the secret route avoids that). Note: users must uninstall once more when the key changes to the pinned one.",
+      "expected_benefit": "Updates install in place and keep the user's watchlist and added assets.",
+      "effort": "S",
+      "regression_risk": "One last forced uninstall when switching to the pinned key. Losing the secret later would repeat the problem.",
+      "verification": "Confirm: compare certificate digests of two consecutive releases (apksigner verify --print-certs or tools/a10/apk_cert.py). Fix: the next two releases print the same digest; installing v0.1.N+1 over v0.1.N keeps the watchlist.",
+      "related": [
+        "ARC-015",
+        "LOGIC-008",
+        "RC-01"
+      ],
+      "decision_ref": "D-04"
+    },
+    {
+      "id": "ARC-001",
+      "agent": "A01",
+      "title": "Back from a detail page always lands at the top of the ranking; Plan tab choices reset on every tab switch",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "setContent / if (row != null)",
+          "lines": "88-146"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "RankingScreen listState + LaunchedEffect",
+          "lines": "90-94"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "SavingsScreen rememberSaveable",
+          "lines": "56-59"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "showCrash early return",
+          "lines": "73-78"
+        }
+      ],
+      "evidence": "MainActivity.kt:89-103 renders DetailScreen INSTEAD of the Scaffold with the tabs, so RankingScreen leaves composition when a row is opened. Its rememberLazyListState (rememberSaveable-backed) is discarded, and on return the LaunchedEffect at RankingScreen.kt:92 (keys sort,type,broker,minYears,query,refreshing,collection) starts again and calls listState.scrollToItem(0). Same mechanism: tabs are a plain `when (tab)` (MainActivity.kt:126-143) with no SaveableStateHolder, so SavingsScreen's rememberSaveable symbol/amount/years (SavingsScreen.kt:56-58) are dropped on every tab switch; DetailScreen returns early for CrashScreen (DetailScreen.kt:74-77), so detail scroll position and chart range (PriceChart.kt:54-55) reset after the crash test. Static proof (rung 5); not seen on a device.",
+      "problem": "Browsing the ranking (open #30, back, open #31...) forces the user to scroll down again every time. The Plan tab forgets the asset, amount and years as soon as the user looks at another tab. This is the main browse loop of the app.",
+      "root_cause": "Navigation implemented by swapping composables without a SaveableStateHolder; scroll-to-top effect keyed on values that are unchanged on re-entry also fires on re-entry.",
+      "recommendation": "Keep the tab content composed and render Detail on top of it (Box overlay), or wrap each tab and the detail in rememberSaveableStateHolder().SaveableStateProvider(key). Make the scroll-to-top fire only when a filter key really changes (remember the previous keys with rememberSaveable and compare) and not on refreshing=false after the user has scrolled. Simplest: SaveableStateProvider per tab + skip first run of the LaunchedEffect.",
+      "expected_benefit": "Users keep their place in the ranking and their savings-plan setup; less re-scrolling on every detail visit.",
+      "effort": "S",
+      "regression_risk": "Scroll-to-top while prices load (fixed in 0a06cb1, regression watchlist) must keep working; overlay approach keeps two screens composed (memory trivial at 60 rows).",
+      "verification": "On device: scroll ranking to ~#30, open it, press back: today list is at #1; after fix it stays at #30. Plan: pick asset+amount, switch to Home and back: today defaults return.",
+      "related": [
+        "ARC-009",
+        "RC-04"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P1",
+      "final_status": "CONFIRMED",
+      "status_reason": "Synthesis re-read MainActivity.kt:89-146 (Detail replaces the tab Scaffold; tabs are a plain when) and RankingScreen.kt:90-93 (scrollToItem(0) on entry). Proven from Compose semantics, rung 5. Absorbs UX-001."
+    },
+    {
+      "id": "LOGIC-001",
+      "agent": "A03",
+      "title": "Monthly bars of non-US listings are probably filed under the previous month (UTC day, exchange time zone ignored)",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/YahooParser.kt",
+          "symbol": "parseChart",
+          "lines": "37-56"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/MetricsCalculator.kt",
+          "symbol": "toMonthEnds/yearReturns/monthlyTable",
+          "lines": "69-112"
+        }
+      ],
+      "evidence": "parseChart sets epochDay = floorDiv(ts, 86400) (line 53) and ignores meta.gmtoffset/exchangeTimezoneName. ASSUMPTION A1 (not checkable here, Yahoo unreachable): Yahoo stamps 1mo bars at local midnight on the 1st, i.e. 23:00/22:00 UTC of the previous day for CET listings. Probe P1 (real core code, evidence/A03/probes_output.txt): Europe/Berlin and Asia/Tokyo bars land on 2014-12-31 for Jan 2015; a +10 % January move shows in the December column of the month table; Europe/London loses one month per year (110 month-ends from 120 bars, Oct/Nov cells empty). C4 sim seed 42 Europe/Berlin: last full year's return 'shown=-2.1 % truth=-7.6 %' from step 1 (2022-01-03), and the newest month-end is dated last year on 3 Jan. 25 of 62 curated assets are non-US (.DE 17, .PA 3, .SW 2, .L 2, .AS 1, .CO 1), including the MSCI World benchmark EUNL.DE. The parser test fixture uses a UTC-midnight stamp for EUNL.DE (YahooParserTest.kt:12), so the test cannot catch this.",
+      "problem": "If A1 holds, for ~40 % of the universe every month in the monthly table is labelled one month early, calendar-year returns are January-to-January (feeding Positive years, 15 score points, and the year bars), crash peak/trough/recovery dates and crisis names shift a month, savings-plan buy months shift, and London listings drop a month each summer. Nothing crashes, so it would go unnoticed.",
+      "root_cause": "Day bucketing in UTC instead of exchange-local time.",
+      "recommendation": "Bucket by exchange-local date: read meta.exchangeTimezoneName, convert with ZoneId (DST-correct), or at least add meta.gmtoffset before floorDiv. Simplest alternative for monthly bars only: take the month of (ts + 12 h). First confirm A1 by saving one real EUNL.DE and SAP.DE 1mo response as a test fixture from a GitHub Actions runner (it can reach Yahoo). [SYNTHESIS: the '+12 h' shortcut is safe only for 1mo bars; daily bars must not get it. Prefer meta.exchangeTimezoneName with ZoneId (DST-correct, fixes London collisions).]",
+      "expected_benefit": "Correct month/year labels and year statistics for every European/Asian listing and the benchmark.",
+      "effort": "S",
+      "regression_risk": "Cached history files hold already-shifted days: bump a cache version or clear filesDir/history once on upgrade. US listings unaffected.",
+      "verification": "Confirm: fetch a real XETRA 1mo chart in CI and check timestamp % 86400 (82800/79200 = shifted). Fix: run probes.sh P1 and C4 (Europe/Berlin) — I4 and I7 must hold; add a fixture-based parser test.",
+      "related": [
+        "LOGIC-002",
+        "RC-02"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P1",
+      "final_status": "PARTIALLY_CONFIRMED",
+      "status_reason": "Mechanism confirmed in code (YahooParser.kt:53 floors UTC seconds; exchange time zone never read) and by probes on real core classes (rung 3). Trigger (Yahoo stamps 1mo bars at exchange-local midnight) not observed; supported by A10's indirect check (EUNL 'Years up 88 %' in compare.png fits the shifted years, not the true ones) and by synthesis's own knowledge of Yahoo/yfinance behaviour. Type stays SUSPECTED_DEFECT, confidence MEDIUM (the screenshot check rests on recalled index returns). P1 because it is cheap to settle (record one real response in CI) and, if true, mislabels ~40 % of the universe and the benchmark. Fix caveat: the '+12 h' shortcut is only safe for 1mo bars (daily US bars stamped ~13:30 UTC would move to the next day); prefer meta.exchangeTimezoneName + ZoneId."
+    },
+    {
+      "id": "LOGIC-011",
+      "agent": "A03",
+      "title": "Core tests miss the risky parts: no Scoring test, synthetic parser fixture, no test for raw-vs-month-end consumers",
+      "type": "OPPORTUNITY",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/test/kotlin/com/vibestocks/core/YahooParserTest.kt",
+          "symbol": "sample",
+          "lines": "8-15"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Scoring.kt",
+          "symbol": "score",
+          "lines": "26-46"
+        }
+      ],
+      "evidence": "22 tests in 4 files, all pass locally (evidence/A03/core_tests_local_kotlinc.log). Scoring (the 0–100 number the app ranks by) has no test; the Yahoo fixture is hand-made with a UTC-midnight stamp; SavingsPlan/CrashTest are never fed Yahoo-shaped extra rows; Format.kt is untestable because it sits in a Compose file.",
+      "problem": "The two suspected defects above would not be caught by CI, and a weight typo would silently re-rank everything.",
+      "root_cause": "Tests written against idealised inputs.",
+      "recommendation": "Add ScoringTest (bounds, weights sum, history factor at 2/6/10 y); record real chart responses (one US, one XETRA, one LSE, monthly+daily) from a CI runner into test resources; move pct/months/years into core so they can be unit-tested. probes.sh can seed these.",
+      "expected_benefit": "Regression net for the numbers users trust.",
+      "effort": "M",
+      "regression_risk": "None (tests only).",
+      "verification": "CI :core:test count rises; new tests fail on the current code for LOGIC-001/002 if the assumptions hold.",
+      "related": [
+        "LOGIC-001",
+        "LOGIC-002",
+        "RC-02"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P1",
+      "final_status": "CONFIRMED",
+      "status_reason": "Test inventory confirmed (22 tests, 4 files, no Scoring test, synthetic fixture). P1 because recorded real responses are the only way to settle LOGIC-001, LOGIC-002 and RED-002."
+    },
+    {
+      "agent": "A10",
+      "mockups": [],
+      "priority": "P1",
+      "final_status": "PARTIALLY_CONFIRMED",
+      "status_reason": "Code path confirmed (currency copied verbatim, YahooParser.kt:33; plan amount 25-500 in listing currency). That Yahoo reports ULVR.L/AZN.L as 'GBp' is knowledge, not observed here. Implementation gap inside D-06 (no FX is the decision; pence-vs-pounds is unit handling, not FX). P1 as part of the same parser normalisation as LOGIC-001.",
+      "id": "RED-002",
+      "title": "London listings are priced in pence (GBp): the Savings plan then invests 25-500 pence a month and every amount reads like pounds; no guard against Yahoo's 100x unit glitches",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/assets/assets.json",
+          "symbol": "ULVR.L, AZN.L",
+          "lines": null
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/YahooParser.kt",
+          "symbol": "parseChart currency/points",
+          "lines": "33,46-54"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "money/Slider",
+          "lines": "73-74,90-95"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "money",
+          "lines": "82-84"
+        }
+      ],
+      "evidence": "Currency is taken verbatim from meta.currency (YahooParser.kt:33) and printed after the number (SavingsScreen.kt:74 '%,.0f %s', PriceChart.kt:84). The plan amount is a raw number 25..500 in the asset's currency (SavingsScreen.kt:90-95). KNOWLEDGE, not observed here: Yahoo reports LSE equities such as ULVR.L and AZN.L with currency 'GBp' (pence) and prices like 4,500; Yahoo's LSE history is also known for occasional bars stored 100x off (pence vs pounds), which yfinance repairs explicitly. The parser accepts any finite positive value (YahooParser.kt:47).",
+      "problem": "For Unilever and AstraZeneca the Savings plan shows 'Every month 150 GBp' = GBP 1.50, a meaningless plan, and prices like '4,512.00 GBp' that most readers take for pounds. A single 100x bar would create a +9,900 % month and a -99 % max drop, wrecking Score, Max drop, crash test and collections for that asset with no visible cause.",
+      "root_cause": "Minor currency units are treated as currencies; no plausibility check on bar-to-bar jumps.",
+      "recommendation": "Normalise in YahooParser: GBp/GBX -> GBP (/100), ZAc -> ZAR, ILA -> ILS, for prices and closes alike. Add a sanity filter: drop or repair a single bar that jumps by >=50x and reverts. Simplest: the GBp->GBP division alone.",
+      "expected_benefit": "Correct amounts for UK listings (and any user-added LSE/JSE/TASE asset); protection of scores from a known data glitch.",
+      "effort": "S",
+      "regression_risk": "Cached history files keep the old unit until refetched (24 h) - bump a cache version. Ratios (score, returns) are unchanged by the /100.",
+      "verification": "Confirm: capture one AZN.L chart response in CI (meta.currency). Fix: parser unit test with a GBp fixture and one with a 100x spike.",
+      "related": [
+        "UX-020",
+        "LOGIC-011",
+        "RC-02"
+      ],
+      "decision_ref": "D-06"
+    },
+    {
+      "id": "SYN-002",
+      "agent": "SYN",
+      "title": "CI never installs a new build over the previous one, so update breakage cannot be caught",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": ".github/workflows/android.yml",
+          "symbol": "screenshots job",
+          "lines": "50-83"
+        },
+        {
+          "path": "scripts/screenshots.sh",
+          "symbol": "install",
+          "lines": "1-30"
+        }
+      ],
+      "evidence": "The only place the APK runs is the emulator screenshot job, which installs the new APK onto a fresh emulator. No step downloads the previous release and runs 'adb install -r' over it, which is exactly the path RED-001 breaks. The release is already published before that job runs (RED-004).",
+      "problem": "An update that refuses to install (signing, versionCode reset after a workflow rename, minSdk change) ships as 'latest' without any signal.",
+      "root_cause": "RC-01.",
+      "recommendation": "In the emulator job: download the latest published release APK (gh release download), install it, then 'adb install -r' the new APK and fail the job on INSTALL_FAILED_UPDATE_INCOMPATIBLE. Together with RED-004, publish the release only after this passes.",
+      "expected_benefit": "Every future update is proven to install over the previous one.",
+      "effort": "S",
+      "regression_risk": "First run after the key switch must skip the check once (old key differs by design).",
+      "verification": "Temporarily sign with a throw-away key in a branch run: job must fail.",
+      "related": [
+        "RED-001",
+        "RED-004",
+        "ARC-011",
+        "RC-01"
+      ],
+      "mockups": [],
+      "decision_ref": "D-03",
+      "priority": "P1",
+      "final_status": "CONFIRMED",
+      "status_reason": "Synthesis finding; workflow read in full."
+    },
+    {
+      "id": "UX-002",
+      "agent": "A04",
+      "title": "A stock or ETF added with 2–5 years of history vanishes from the ranking",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState.minYears default / visible filter",
+          "lines": "66, 99"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AddDialog onAdd",
+          "lines": "160-164"
+        }
+      ],
+      "evidence": "minYears defaults to 5 and visible keeps a row only if metrics == null || metrics.years >= minYears (RankingViewModel.kt:66,99). After Add, the row shows \"loading…\", then disappears as soon as metrics arrive if the history is 2–5 years (common for newer UCITS ETFs). Rows with <2 y stay visible with an error line, so the youngest assets show and the middle band hides. The Add dialog closes without opening the asset or saying where it went. Rung 5.",
+      "problem": "\"Add anything\" (D-12) looks broken for young ETFs: the user adds it and it is gone, with no hint that the History ≥ 5 y filter hid it.",
+      "root_cause": "Default filter applied to user-added assets with no feedback.",
+      "recommendation": "Simplest: after adding, open the new asset's detail page (selected = symbol). Also exempt custom assets from the min-history filter, or show a last row \"N hidden by History ≥ 5 y · Show\". Needs mockup.",
+      "expected_benefit": "Add flow becomes trustworthy.",
+      "effort": "S",
+      "regression_risk": "Ranking order for custom assets; none for curated ones.",
+      "verification": "Add an ETF listed ~2022 (e.g. search a 2022 launch): today it disappears after loading; after fix it is visible/opened.",
+      "related": [
+        "UX-006",
+        "UX-013",
+        "RC-04",
+        "RC-05"
+      ],
+      "mockups": [],
+      "decision_ref": "D-12",
+      "priority": "P1",
+      "final_status": "CONFIRMED",
+      "status_reason": "RankingViewModel.kt:66,99 confirmed: minYears=5 hides metrics.years<5 rows, search included; the added asset is unreachable without changing the History filter. Implementation bug inside D-12, not against it."
+    },
+    {
+      "id": "UX-003",
+      "agent": "A04",
+      "title": "No real error, offline or first-launch state: raw exception text per row, Home stays silent",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "fetch catch",
+          "lines": "156"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/YahooClient.kt",
+          "symbol": "get",
+          "lines": "56-58 (HTTP ${code} from Yahoo Finance)"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AssetRow sub / AddDialog error",
+          "lines": "299, 439"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "HomeScreen",
+          "lines": "38-84"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "m == null branch",
+          "lines": "126-128"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "row == null",
+          "lines": "69-71"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "ready.size < 2",
+          "lines": "92-99"
+        }
+      ],
+      "evidence": "Errors are stored as e.message and shown as each row's subtitle (\"MSFT · HTTP 429 from Yahoo Finance\", or Android's \"Unable to resolve host …\"), ellipsized. There is no screen-level message, no count of failed assets and no retry except the Refresh icon on the Ranking tab. Home (the start tab) has no loading indicator: during the first load (CI waits 150 s, scripts/screenshots.sh:28) collection counts tick up from 0 and the watchlist is empty, with nothing saying prices are loading; offline it stays at 0 forever. A failed refresh silently keeps stale cache (Repository.kt:51-54) — only the detail footer shows the fetch date. Compare shows \"Loading prices…\" forever if a chosen asset errored. Rung 5 (no emulator, no Yahoo access).",
+      "problem": "First launch on a bad connection or under Yahoo rate limiting (realistic with 62 assets × 2 requests, D-01) looks like an empty or broken app with cryptic text.",
+      "root_cause": "Per-row error model with no aggregate state; loading UI only on Ranking.",
+      "recommendation": "Add one status banner (Home + Ranking): \"Loading prices 34 of 62…\" while loading; \"Couldn't load 12 of 62 · showing saved prices from 13 Dec · Retry\" on failure; friendly per-row text (\"No connection\", \"Yahoo is busy, try later\"). Needs mockup. (From ARC-008: map exceptions in Repository to a small sealed type: Offline, RateLimited, NotFound, SourceChanged. From LOGIC-007: carry 'stale since <date>' into Row.)",
+      "expected_benefit": "First impression and trust in the numbers.",
+      "effort": "M",
+      "regression_risk": "Low; display only.",
+      "verification": "Airplane mode on a fresh install: today Home shows 0/0/0/0 with no message. After fix a banner with Retry appears.",
+      "related": [
+        "UX-013",
+        "RC-03"
+      ],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": "P1",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed from code: Row.error = e.message (RankingViewModel.kt:156), no screen-level state. Absorbs ARC-008 (sealed error type, crumb risk) and the 'stale since' flag from LOGIC-007. Stays DESIGN_ISSUE with D-01: the data source is the owner's; the missing failure state is not. Preventive in owner text (rung 5)."
+    },
+    {
+      "id": "UX-004",
+      "agent": "A04",
+      "title": "Detail page shows two different growth rates and two total returns for the same asset",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "withDividends default false / header",
+          "lines": "55, 96-105"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "StatTile Growth / yr, Total return",
+          "lines": "133, 195"
+        }
+      ],
+      "evidence": "Seen in app (docs/screenshots/detail.png, MSFT): chart readout \"+451,778 % since Mar 1986 … · +22.9 %/yr\" directly above tile \"Growth / yr +24.4 %\"; Key numbers say \"Total return +745,776 %\" (detail-crash-card.png). The chart defaults to \"Price\" (no dividends) while every metric uses dividend-adjusted closes; the readout does not say \"price only\".",
+      "problem": "A screener user sees contradicting numbers on one screen and cannot tell which is right; undermines trust in the score.",
+      "root_cause": "Chart default (Price) differs from the basis of all metrics (adjusted closes, D-05/README).",
+      "recommendation": "Option B (recommended): default the chart to \"With dividends\" so readout and metrics agree. Option A: keep default, add \"price only\" to the readout. Needs mockup.",
+      "expected_benefit": "One consistent growth number per asset.",
+      "effort": "S",
+      "regression_risk": "None functional; screenshots change.",
+      "verification": "Open MSFT: readout %/yr equals tile Growth / yr (within rounding over the same span).",
+      "related": [
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P1",
+      "final_status": "CONFIRMED",
+      "status_reason": "Seen in docs/screenshots/detail.png (+22.9 %/yr above Growth / yr +24.4 %). Both numbers are right by their own definition, so DESIGN_ISSUE, not 'really broken'. decision_ref cleared: D-05 is the score formula and is not touched. Absorbs LOGIC-010."
+    },
+    {
+      "id": "ARC-002",
+      "agent": "A01",
+      "title": "Adding a symbol that is already in the curated list replaces the curated entry for the session; its Delete button then removes the curated asset",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "addAsset / removeAsset",
+          "lines": "186-207"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "loadUniverse / addCustom / removeCustom",
+          "lines": "198-219"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Delete action",
+          "lines": "95"
+        }
+      ],
+      "evidence": "AddDialog (RankingScreen.kt:427-482) never checks whether the symbol is already listed. addAsset() (RankingViewModel.kt:191) filters out the existing curated Row and appends Row(Asset(custom=true, isin=null, brokers=[], region guessed from '.')). DetailScreen shows Delete when a.custom (line 95); removeAsset() calls repo.removeCustom(), which deletes the symbol's history cache file (Repository.kt:218), and drops the row from state. On next launch loadUniverse() filters the duplicate out (Repository.kt:201-202) so the curated entry returns, but the custom entry stays in prefs forever.",
+      "problem": "For the rest of the session the curated asset loses its ISIN (ISIN search stops finding it), its curated name/type and, for ETFs, its segment (isin null -> always ETF_UCITS in BrokerRules.segment), so broker estimates can change. Deleting it makes a curated asset vanish until restart and leaves an orphan prefs entry.",
+      "root_cause": "No duplicate check between user-added and curated universes; 'custom' flag is set on the replacement row.",
+      "recommendation": "In addAsset: if the symbol (case-insensitive) is already in rows, just open/star it and do not write a custom entry (or show 'already in the list'). Simplest: return early and open the existing detail.",
+      "expected_benefit": "Curated metadata stays correct; no accidental removal of curated assets.",
+      "effort": "S",
+      "regression_risk": "Low; add flow only.",
+      "verification": "Add 'MSFT' via 'Add as symbol': today the detail loses the ISIN and shows a Delete icon. After fix: no duplicate row, no Delete.",
+      "related": [
+        "RC-05"
+      ],
+      "mockups": [],
+      "decision_ref": "D-12",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed in RankingViewModel.kt:186-191 and Repository.kt:22."
+    },
+    {
+      "id": "ARC-004",
+      "agent": "A01",
+      "title": "Refresh can be tapped repeatedly and each tap queues a full re-download of every asset; duplicate fetches write the same cache file concurrently",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "load / fetch",
+          "lines": "132-163"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Refresh button",
+          "lines": "109"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "history",
+          "lines": "222-236"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/YahooClient.kt",
+          "symbol": "get",
+          "lines": "298-317"
+        }
+      ],
+      "evidence": "load(force=true) launches one coroutine per asset (~60) with no handle to cancel the previous batch and no guard while state.refreshing; the Refresh button stays enabled. Each fetch makes 2 HTTP calls (monthly max + daily 5y). Concurrency is capped by Semaphore(4) (RankingViewModel.kt:125), so it is 4 at a time, not 60, but three taps queue ~360 requests. Two jobs for the same symbol can write filesDir/history/<sym>.json at the same time with non-atomic File.writeText (Repository.kt:229). The progress bar is driven by Row.loading, which the first finishing job clears, so it disappears while the second batch is still downloading. 429 retries (3x, 1.5/3/4.5 s) hold a semaphore permit and ignore Retry-After.",
+      "problem": "More rate-limiting from Yahoo (D-01, unofficial endpoint), wasted mobile data, and a small chance of a corrupted cache file (recovered by re-download, but if offline the stale fallback also fails -> error row).",
+      "root_cause": "No single owner/Job for a load; cache writes not atomic.",
+      "recommendation": "Keep the load Job and ignore (or cancel and restart) while one is running; disable Refresh while refreshing; write cache via temp file + renameTo; optionally honor Retry-After.",
+      "expected_benefit": "Fewer requests, no duplicate downloads, safe cache.",
+      "effort": "S",
+      "regression_risk": "Refresh after a failed load must still work.",
+      "verification": "Instrument request count (OkHttp interceptor log) and tap Refresh 3x quickly: today ~6x the requests of one load; after fix 2 per asset.",
+      "related": [
+        "ARC-008",
+        "RC-03"
+      ],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed: load() has no job handle or refreshing guard; Repository.kt:49 writeText is not atomic. Absorbs LOGIC-007."
+    },
+    {
+      "id": "ARC-005",
+      "agent": "A01",
+      "title": "The detail page's 'Rank N' depends on whatever filters are set on the Ranking tab, even when the page is opened from Home or Compare",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "DetailScreen rank argument",
+          "lines": "94"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState.visible",
+          "lines": "88-114"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Rank label",
+          "lines": "120"
+        }
+      ],
+      "evidence": "rank = state.visible.indexOfFirst{...}+1 (MainActivity.kt:94). visible applies the search query, watchlist-only, collection, type, broker and minYears filters (RankingViewModel.kt:90-100). Examples from the code: search 'microsoft' -> Microsoft shows 'Rank 1'; tap a collection on Home (sets state.collection) then open a watchlist card -> rank within that collection; an asset filtered out (e.g. history < minYears, or not at the chosen broker) shows no rank at all. The label just says 'Rank N' with no context. CI screenshot detail.png shows 'Rank 28' (default filters).",
+      "problem": "The headline number next to the score changes meaning silently depending on hidden state from another tab; users can read 'Rank 1' as 'best overall'.",
+      "root_cause": "Rank is derived from a view-filtered list instead of from the scored universe.",
+      "recommendation": "Compute rank among all scored assets (same minYears rule or none) for the detail page, or keep filtered rank but say so ('#3 in this list'). Needs mockup if the label changes.",
+      "expected_benefit": "A rank that means the same thing everywhere.",
+      "effort": "S",
+      "regression_risk": "Ranking list numbers (filtered position) stay as they are unless the owner wants otherwise.",
+      "verification": "Search 'microsoft' on Ranking, open it: today 'Rank 1'; after fix the same rank as with no filter.",
+      "related": [
+        "RC-04"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed at MainActivity.kt:94. Severity lowered MEDIUM->LOW (A10): it misleads but nothing breaks. Recommended fix keeps the 'Rank N' label and computes it over all scored assets, so no mockup is needed. Absorbs UX-012."
+    },
+    {
+      "id": "ARC-011",
+      "agent": "A01",
+      "title": "README screenshot job relies on fixed sleeps, fixed pixel taps and live Yahoo data, and commits whatever it captured",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "scripts/screenshots.sh",
+          "symbol": "whole script",
+          "lines": "26-85"
+        },
+        {
+          "path": ".github/workflows/android.yml",
+          "symbol": "screenshots job / Commit screenshots",
+          "lines": "50-83"
+        }
+      ],
+      "evidence": "Fixed waits (sleep 150 for first load, 12-15 s per launch), taps at fixed pixels for the star (1005 212) and chart points (330/900 1160), swipes by pixel distance to reach sections. Nothing checks that the captured state is the intended one; any layout change, slow Yahoo response or 429 produces wrong screenshots that are committed to README automatically. The commit step does `git pull --rebase` then push; a concurrent push still fails (run 12, owner profile).",
+      "problem": "README can silently show error rows or the wrong section after a UI change; occasional red CI runs from the push race.",
+      "root_cause": "Screenshot automation without assertions.",
+      "recommendation": "Drive states with launch extras instead of taps (e.g. --es watch EUNL.DE,V, --es scrollTo years), check a UI dump (adb shell uiautomator dump | grep expected text) before each shot and fail the job if absent; retry the push 3x with re-rebase.",
+      "expected_benefit": "Trustworthy README screenshots; fewer flaky runs.",
+      "effort": "S",
+      "regression_risk": "CI only.",
+      "verification": "Change detail layout spacing and rerun: today shots shift silently.",
+      "related": [
+        "RC-01"
+      ],
+      "mockups": [],
+      "decision_ref": "D-03",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed in scripts/screenshots.sh and workflow; same cluster as RED-001 (CI never checks what it ships)."
+    },
+    {
+      "id": "LOGIC-002",
+      "agent": "A03",
+      "title": "Savings plan, crash test, Compare and sparklines use the raw monthly series; metrics use one-point-per-month — the two can disagree",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "SavingsPlan.simulate(row.history!!.monthly …)",
+          "lines": "102"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "CrashTest.episodes(monthly)",
+          "lines": "90,133"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "growthSeries",
+          "lines": "130-138"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/SavingsPlan.kt",
+          "symbol": "simulate takeLast(months)",
+          "lines": "25"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/MetricsCalculator.kt",
+          "symbol": "toMonthEnds",
+          "lines": "69-73"
+        }
+      ],
+      "evidence": "MetricsCalculator collapses history.monthly with toMonthEnds because 'Yahoo's monthly series can contain extra rows (e.g. the current day, or dividend dates)' (its own KDoc, commit 0a06cb1). SavingsPlan, CrashTest, Compare growthSeries, Sparkline and CrashScreen lastDay read the raw list. Probe P2 (real code, assumption A2 = one extra live row): '15 years' plan buys 180 times over 179 distinct months, starts Feb 2012 not Jan 2012, buys twice in Dec 2026 (value 74,197 vs 74,937 on month ends). C4 sim with live row: invariant I5 breaks at step 1 (2022-01-03). Also toMonthEnds keeps the latest-dated row of a month (pinned by test extraRowsInAMonthAreCollapsed), so a mid-month dividend-date row would replace the real month close (LOW confidence: depends on Yahoo).",
+      "problem": "'Months below paid-in N of 180' and the plan start can be off by a month; crash-test depths/durations and the Max drop tile come from different series; buys/months counts are row counts, not months.",
+      "root_cause": "PriceHistory.monthly is not normalised at one place; each consumer decides.",
+      "recommendation": "Normalise once: have Repository/YahooClient store month-ends (or expose history.monthEnds) and make every consumer use it; for a month with several rows prefer the bar dated on the 1st unless it is the current month. Simplest: call MetricsCalculator.toMonthEnds in SavingsPlan.simulate and CrashTest.usable.",
+      "expected_benefit": "One consistent monthly series: plan amounts, crash test and stats agree.",
+      "effort": "S",
+      "regression_risk": "Changes savings-plan and crash-test numbers slightly; update the 2 related tests.",
+      "verification": "Probe P2 and C4 run with liveRow=true: I5 must hold after the fix.",
+      "related": [
+        "LOGIC-001",
+        "RC-02"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P2",
+      "final_status": "PARTIALLY_CONFIRMED",
+      "status_reason": "Inconsistency confirmed in code (SavingsPlan.kt:25, CrashTest raw rows vs toMonthEnds). Size of the effect depends on Yahoo's extra 'live' row (A2, not observed; the builder's own KDoc says extra rows occur). Fix only after LOGIC-001 (A10: under A1 the 'prefer bar on the 1st' rule fails)."
+    },
+    {
+      "id": "LOGIC-005",
+      "agent": "A03",
+      "title": "Small negative values show as '+0' in red month cells and as '-0 %' elsewhere",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/MonthlyTable.kt",
+          "symbol": "Cell",
+          "lines": "60-72"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Format.kt",
+          "symbol": "pct",
+          "lines": "8-13"
+        }
+      ],
+      "evidence": "Probe P5 with the same format calls: month -0.4 % -> cell text '+0' on a red cell (roundToInt then %+d); pct(-0.004, 0) -> '-0 %'; pct(-0.0004) -> '-0.0 %'. Positive tiny values show '+0' on green.",
+      "problem": "Sign and color contradict; '-0 %' reads like a glitch (e.g. 'Now below high by -0 %').",
+      "root_cause": "Rounding after choosing the color; no zero rule.",
+      "recommendation": "Pick color and sign from the rounded value; render rounded zero as '0' (neutral). Tiny visual change — show the owner before/after.",
+      "expected_benefit": "Consistent signs and colors.",
+      "effort": "S",
+      "regression_risk": "None beyond these cells.",
+      "verification": "Unit test for a pure formatting helper with -0.004, 0, 0.004.",
+      "related": [
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed by probe P5 with the real format calls. Text-only fix that restores the intended sign/colour; no layout change."
+    },
+    {
+      "id": "LOGIC-006",
+      "agent": "A03",
+      "title": "Chart header computes the change backwards when dragging left of a pinned point",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "InteractivePriceChart",
+          "lines": "87-101"
+        }
+      ],
+      "evidence": "hover != null -> a = pinA ?: 0, b = hover (line 88) with no min/max, unlike the two-pin case (line 89). With hover left of pinA the text reads '<change> since <later date>', change = v(earlier)/v(later)-1, and yrs<0 hides '/yr'. Static trace (rung 5).",
+      "problem": "Wrong sign and wrong reference date while reading the chart.",
+      "root_cause": "Missing ordering in the hover branch.",
+      "recommendation": "Use minOf/maxOf for (pinA, hover) as in the two-pin branch.",
+      "expected_benefit": "Correct reading while dragging.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Pin a point, drag left of it: header must show the earlier date as 'since'.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed in PriceChart.kt:88 (no min/max in the hover branch). One-line fix."
+    },
+    {
+      "agent": "A10",
+      "mockups": [],
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Workflow confirmed: release (make_latest) in the build job, no concurrency group; runs 11/12 overlapped per A10's runs list.",
+      "id": "RED-004",
+      "title": "CI marks a build 'latest' before anything has launched it, and overlapping runs are not serialised",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": ".github/workflows/android.yml",
+          "symbol": "build -> Publish GitHub Release; screenshots needs: build",
+          "lines": "36-48,50-53"
+        }
+      ],
+      "evidence": "The release step (make_latest: true) runs inside the build job; the emulator job, the only place the APK is ever started, runs afterwards and cannot block or retract the release. No `concurrency:` group: runs 11 (15:16-15:23 UTC) and 12 (15:18-15:26) overlapped on 14 Dec (GitHub REST actions/runs), which is also how run 12's screenshot push failed. Any push without [skip ci] (e.g. a README-only edit) publishes a new release with a new version code - and, today, a new signing key (RED-001).",
+      "problem": "An APK that crashes on start is published as the latest release; the owner installs from 'latest'. If an older run finishes its release after a newer one, the older APK becomes 'latest'. Docs-only pushes produce releases with no app change.",
+      "root_cause": "Release placed before the smoke step; no concurrency control; release on every non-skip push by design (D-03).",
+      "recommendation": "Add `concurrency: { group: release-${{ github.ref }}, cancel-in-progress: false }`; move the release to a job that `needs: screenshots` and only after the screenshot script confirms the app is running (e.g. `adb shell pidof com.vibestocks.app`). Simplest: concurrency group + a `paths-ignore: ['README.md','docs/**']` filter.",
+      "expected_benefit": "'Latest' is always the newest build that at least launched.",
+      "effort": "S",
+      "regression_risk": "Releases appear ~8 minutes later; an emulator flake would delay a release (allow manual re-run).",
+      "verification": "Push two commits within a minute; the second run waits; break app start on a branch and check no release is created.",
+      "related": [
+        "ARC-011",
+        "RED-001",
+        "RC-01"
+      ],
+      "decision_ref": "D-03"
+    },
+    {
+      "agent": "A10",
+      "mockups": [],
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed: daily series read only by positiveDays and the detail chart's short ranges (YahooClient.kt:27-28, MetricsCalculator.kt:30-34). Halves first-launch requests; reduces rate-limit exposure under D-01.",
+      "id": "RED-005",
+      "title": "Half of all network requests download 5 years of daily prices that the ranking never uses",
+      "type": "OPPORTUNITY",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/YahooClient.kt",
+          "symbol": "fetchHistory",
+          "lines": "26-35"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/MetricsCalculator.kt",
+          "symbol": "positiveDays",
+          "lines": "30-34"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "points",
+          "lines": "63"
+        }
+      ],
+      "evidence": "fetchHistory makes two sequential calls per asset (1mo max + 1d 5y). history.daily is read only by MetricsCalculator.positiveDays (shown once in the detail grid, used by no score part, sort key or collection) and by the detail chart for ranges 1M-5Y. Ranking, Home, Compare, Plan and Crash test use monthly only. Cache files are ~80 KiB each, mostly daily rows (A03 P7).",
+      "problem": "First launch and every refresh send ~124 requests instead of ~62 to an unofficial endpoint that rate-limits (D-01), doubling the 429 risk and the time until the ranking is complete; storage and memory hold ~1,260 daily rows x 62 assets that most sessions never look at.",
+      "root_cause": "Detail-page data is fetched eagerly as part of the ranking load.",
+      "recommendation": "Fetch the daily series lazily when a detail page opens (own cache file, same 24 h TTL); compute 'Positive days' there. Simplest: drop the daily request from the bulk load and let the chart use monthly until daily arrives.",
+      "expected_benefit": "Half the requests on first launch/refresh, faster complete ranking, fewer 429s.",
+      "effort": "M",
+      "regression_risk": "Detail page needs a short loading state for 1M-5Y ranges (needs mockup if visible).",
+      "verification": "Count requests in a fake client for load(): 62 instead of 124; detail chart 1Y still shows daily points after open.",
+      "related": [
+        "ARC-004",
+        "LOGIC-007",
+        "UX-003",
+        "RC-03"
+      ],
+      "decision_ref": "D-01"
+    },
+    {
+      "id": "SYN-001",
+      "agent": "SYN",
+      "title": "No way to carry the watchlist and added assets across a reinstall, and the RED-001 fix itself needs one last uninstall",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "watchlist / customAssets",
+          "lines": "26-66"
+        },
+        {
+          "path": "app/src/main/AndroidManifest.xml",
+          "symbol": "allowBackup",
+          "lines": "7"
+        }
+      ],
+      "evidence": "There is no export/import (C3). Auto Backup is on, but Android refuses to restore data into an app signed with a different key, and every release so far has its own key (RED-001). The old debug keystores lived on throw-away CI runners and are gone, so a stable key cannot match any installed copy: every current user must uninstall once more when the stable key ships.",
+      "problem": "Users lose their watchlist and added assets on every update today, and once more on the fix release. Nothing in the release notes warns them.",
+      "root_cause": "RC-01: release identity was never designed; the app persists user data but has no way out.",
+      "recommendation": "Ship the stable key (RED-001) soon, while the user base is tiny, and say in that release's notes: 'Last time: uninstall the old version first; your watchlist will need re-adding.' Optional later: a 'Copy watchlist' / 'Paste watchlist' text pair in Settings (needs mockup).",
+      "expected_benefit": "Users know what will happen; after the switch, updates keep their data.",
+      "effort": "S",
+      "regression_risk": "None (release-notes text); export feature would need its own tests.",
+      "verification": "After the stable-key release, install vN, star two assets, install vN+1 over it: stars kept.",
+      "related": [
+        "RED-001",
+        "LOGIC-008",
+        "RC-01"
+      ],
+      "mockups": [],
+      "decision_ref": "D-04",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Synthesis finding; no export exists (C3), restore across keys refused (platform knowledge, rung 5)."
+    },
+    {
+      "id": "UX-005",
+      "agent": "A04",
+      "title": "Compare table mixes time windows (and currencies) in one side-by-side table",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "TableCard lines / growthSeries",
+          "lines": "129-138, 204-211"
+        }
+      ],
+      "evidence": "Seen in app (compare.png): \"1,000 became\" uses the common start (2009) but Score, Growth per year, Years up, Max drop, Recovery time, Steadiness use each asset's full history: MSFT shows Max drop -67 % / Recovery 14.6 y (dot-com, 2000–2014) beside EUNL -19 % / 2.0 y (since 2009). Bold \"best\" marks compare unequal periods. \"1,000\" has no currency and mixes EUR (EUNL.DE) and USD (MSFT, V). A footnote explains, in 12 sp grey.",
+      "problem": "The screen's promise (\"side by side\") is broken for the most common case: ETF (10–17 y) vs US stock (40 y). The bold winner can flip if the windows match.",
+      "root_cause": "Metrics are computed once per asset on full history; Compare reuses them.",
+      "recommendation": "Compute the table on the common window (MetricsCalculator.compute on histories cut to the common start), keep Score as full history and label it; show the window in the header (\"Since 2009\"). Currency: label each value or wait for the EUR view (D-06). Needs mockup.",
+      "expected_benefit": "Fair comparisons; fewer wrong conclusions.",
+      "effort": "M",
+      "regression_risk": "Compare only; core function reused.",
+      "verification": "Compare EUNL.DE, MSFT: today MSFT max drop -67 %; on the common window it would be the 2009+ max drop (much smaller).",
+      "related": [
+        "UX-020"
+      ],
+      "mockups": [],
+      "decision_ref": "D-06",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Seen in compare.png (MSFT -67 % since 1986 beside EUNL -19 % since 2009, bold 'best' marks). DESIGN_ISSUE; the currency half is D-06 and is only labelled, not converted."
+    },
+    {
+      "id": "UX-006",
+      "agent": "A04",
+      "title": "Active filters are hard to see, can be off-screen, and nothing says \"no matches\"",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Filters / Dropdown",
+          "lines": "167-259"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "collection count",
+          "lines": "64"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "members / visible",
+          "lines": "74-114"
+        }
+      ],
+      "evidence": "Seen in app (etfs-trade-republic.png): with a broker set, the label is cut at the screen edge (\"Broker: Trade R\") and the dropdown chips look identical whether set or not (transparent AssistChip, RankingScreen.kt:248). A selected collection chip can be scrolled out of view; filters persist across tabs (a collection picked on Home stays on Ranking with any earlier ETFs/watchlist/broker filters). Home collection counts are computed on all assets (members()), but Ranking also applies History ≥ 5 y and other filters, so \"17\" on Home can show fewer rows. When nothing matches, the list shows only the disclaimer. No \"reset filters\".",
+      "problem": "Users can read a filtered ranking as the full ranking (e.g. \"my stock is missing\").",
+      "root_cause": "Filter state has no summary or visual \"on\" state.",
+      "recommendation": "Draw set dropdowns in the selected chip style (ink fill), put active filters first, add a \"Reset\" chip and a \"N of 62 shown\" line; empty-result text with a reset action. Needs mockup.",
+      "expected_benefit": "Users always know what they are looking at.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Set broker = Trade Republic + collection: check the chips show active state and the count line; search \"zzz\" shows an empty-state message.",
+      "related": [
+        "UX-007",
+        "UX-002",
+        "RC-04"
+      ],
+      "mockups": [],
+      "decision_ref": "D-10",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Seen in etfs-trade-republic.png ('Broker: Trade R' cut at the edge; set dropdowns look unset). DESIGN_ISSUE, D-10 kept."
+    },
+    {
+      "id": "UX-008",
+      "agent": "A04",
+      "title": "Truncated names hide what tells assets apart (iShares Core…, Acc/Dist, US-listed)",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "WatchCard",
+          "lines": "89-96"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AssetRow name",
+          "lines": "292"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "chips use symbol only",
+          "lines": "79-83"
+        }
+      ],
+      "evidence": "Seen in app (home.png): watch card shows \"iShares Cor…\" — EUNL, SXR8, IS3N would all read the same. Measured with the real fonts (evidence/A04/textfit.txt): ranking card name room is ~199 dp at 1.0× and ~185 dp at 1.3×; \"Vanguard FTSE All-World (Acc)\" (208 dp) loses \"(Acc)\", \"Vanguard Dividend Appreciation (US-listed)\" (291 dp) loses \"(US-listed)\" — the suffix that tells an EU user it is likely not buyable. ranking.png shows \"iShares S&P 500 Informati…\".",
+      "problem": "Wrong asset picked/starred; Acc vs Dist and US-listed vs UCITS are decision-relevant.",
+      "root_cause": "Single-line names in fixed-width slots.",
+      "recommendation": "Watch card: name on up to 2 lines, symbol under it. Ranking: allow 2 lines, or move the suffix to a small tag in the subtitle line. Needs mockup.",
+      "expected_benefit": "Assets distinguishable at a glance.",
+      "effort": "S",
+      "regression_risk": "Row heights change; check list density.",
+      "verification": "Star EUNL.DE and SXR8.DE: today both cards read \"iShares Cor…\".",
+      "related": [
+        "UX-018"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Seen in home.png and ranking screenshots; widths measured with real fonts (rung 3t)."
+    },
+    {
+      "id": "UX-013",
+      "agent": "A04",
+      "title": "Assets with under 2 years of data open to a red one-liner and no chart",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "m == null branch",
+          "lines": "125-129"
+        }
+      ],
+      "evidence": "When metrics are null, Detail shows header + \"Less than 2 years of data\" in the error color and returns, even though the price history exists (history != null) and the chart, calendar years and monthly table could be shown. A young ETF the user just added looks like an error.",
+      "problem": "A deliberate rule (D-05: <2 y not scored) is shown as a failure; no price info at all for new listings.",
+      "root_cause": "Detail treats \"not scored\" like \"no data\".",
+      "recommendation": "Show the chart and tables whenever history exists; replace the red line with a neutral note \"Not scored: needs 2 years of history\". Needs mockup.",
+      "expected_benefit": "Young assets are still useful to look at.",
+      "effort": "S",
+      "regression_risk": "Null-safety in MetricsGrid-dependent sections.",
+      "verification": "Open an asset with 18 months of data: chart should render.",
+      "related": [
+        "UX-002",
+        "RC-05"
+      ],
+      "mockups": [],
+      "decision_ref": "D-05",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed at DetailScreen.kt:125-129; goes with UX-002 on decision item 2."
+    },
+    {
+      "id": "UX-014",
+      "agent": "A04",
+      "title": "On a non-English phone the app mixes languages and number formats",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "monthYear",
+          "lines": "52"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "dateFmt, monthFmt, money",
+          "lines": "45-46, 84"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "monthYear",
+          "lines": "47"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "DateFormat.getDateTimeInstance",
+          "lines": "160"
+        }
+      ],
+      "evidence": "Month names and the chart price use Locale.getDefault(); all other numbers use Locale.US (Format.kt). On a German phone: \"Okt. 2008 to März 2009\", \"Dez. 2026\", chart \"431,48 USD\" next to \"+451,778 %\" and \"1,000 became 7,337\"; Detail footer \"fetched 14.12.2026, 09:00\". English UI words around German month names. Rung 5.",
+      "problem": "Mixed-language, mixed-separator screens for the (likely German-speaking, UNCONFIRMED) owner.",
+      "root_cause": "No single locale decision.",
+      "recommendation": "Use Locale.US (or Locale.ENGLISH) for every user-visible format while the UI is English-only; one helper in Format.kt. Flag A03 (C5).",
+      "expected_benefit": "Consistent text.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Switch emulator to Deutsch: crash screen dates read \"Oct 2008 to Mar 2009\" after fix.",
+      "related": [
+        "UX-015",
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed from code: Locale.getDefault in PriceChart.kt:84, CrashScreen/SavingsScreen month names vs Locale.US elsewhere. Owner may read German (profile, UNCONFIRMED), which would make this visible to him. Text-only fix."
+    },
+    {
+      "id": "UX-020",
+      "agent": "A04",
+      "title": "Biggest product gap for a European long-term screener: amounts in mixed currencies (EUR view)",
+      "type": "OPPORTUNITY",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "money / amount",
+          "lines": "73-74, 90"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "1,000 invested",
+          "lines": "153, 204"
+        }
+      ],
+      "evidence": "Seen in app: Savings plan \"Every month 150 USD\" for Visa (savings-plan.png) — the same slider value becomes 150 EUR when the asset is EUNL.DE; Compare \"1,000 became\" compares EUR and USD results without a unit (compare.png). Currency moves are excluded (D-06, README). Broker list, ISINs and UCITS focus show the target user saves in EUR.",
+      "problem": "Savings plan and Compare answer \"what would my euros have become?\" only for EUR listings; for US stocks the result ignores a factor that moved ±30 % over the periods shown.",
+      "root_cause": "D-06 (no FX).",
+      "recommendation": "Treat the roadmap \"EUR view\" as the next feature after the UX fixes: EUR-converted history for non-EUR assets (ECB reference rates), used by Savings plan and Compare first. Until then, label currencies in Compare. Needs mockup.",
+      "expected_benefit": "Answers the user's real question in their own currency.",
+      "effort": "L",
+      "regression_risk": "Touches data layer and metrics basis.",
+      "verification": "Savings plan for V shows EUR and differs from USD result by the FX move.",
+      "related": [
+        "UX-005"
+      ],
+      "mockups": [],
+      "decision_ref": "D-06",
+      "priority": "P2",
+      "final_status": "CONFIRMED",
+      "status_reason": "Roadmap item (EUR view), not a new direction. Large effort; P2 because the UX fixes and data correctness come first."
+    },
+    {
+      "id": "ARC-003",
+      "agent": "A01",
+      "title": "Search in the Add dialog can show a stale 'Search failed: ... was cancelled' message",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "search",
+          "lines": "184"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AddDialog LaunchedEffect(query)",
+          "lines": "433-441"
+        }
+      ],
+      "evidence": "vm.search wraps a suspend call in runCatching, which also catches CancellationException. When the user keeps typing while a request is in flight, the old LaunchedEffect is cancelled; withContext(IO) throws CancellationException on return, runCatching turns it into Result.failure, and the cancelled coroutine still runs .onFailure { error = \"Search failed: ${it.message}\" } and searching = false. If the new query is shorter than 2 chars (effect returns early with error=null) the stale message stays. Reasoned from kotlinx.coroutines semantics; not reproduced.",
+      "problem": "Confusing 'Search failed' text and a spinner that turns off while the newer search still runs.",
+      "root_cause": "runCatching around a suspend call (swallows cancellation).",
+      "recommendation": "In search(): catch Exception but rethrow CancellationException (or use a small suspendRunCatching helper). Same pattern in fetch()/Repository.history is harmless but worth the same helper.",
+      "expected_benefit": "Correct search feedback.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Type 'app', wait ~0.5 s, then delete to 'a' while the request is in flight: message should stay empty.",
+      "related": [
+        "RC-03"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "PARTIALLY_CONFIRMED",
+      "status_reason": "runCatching catching CancellationException is established coroutine behaviour; the stale message itself was not reproduced."
+    },
+    {
+      "id": "ARC-006",
+      "agent": "A01",
+      "title": "Removing an added asset leaves it in the compare list (and watchlist); with four compared, the + button then adds nothing",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "setCompare / addCompare / removeAsset",
+          "lines": "173-175,204-207"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "chosen / add button",
+          "lines": "181,203-204"
+        }
+      ],
+      "evidence": "removeAsset() only drops the row; state.compare keeps the symbol. CompareScreen counts chosen = compare.mapNotNull{row} (line 181), so with [A,B,C,X] and X removed it shows 3 chips and the + button (line 203). Picking D calls setCompare((compare + D).distinct().take(4)) = [A,B,C,X]: D is silently dropped and the picker closes. The watchlist prefs also keep the removed symbol (re-adding it later shows it starred).",
+      "problem": "A dead + button in this edge case; orphan symbols in prefs.",
+      "root_cause": "Derived lists not cleaned when an asset is removed.",
+      "recommendation": "In removeAsset also remove the symbol from compare (and decide with the owner whether to unstar it). Or make addCompare count only symbols that still have rows.",
+      "expected_benefit": "Compare always accepts a new pick when it shows +.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Add custom X, compare A,B,C,X, delete X, press + and pick D: today nothing happens.",
+      "related": [
+        "RC-05"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed in RankingViewModel.kt:173-175, 204-207."
+    },
+    {
+      "id": "ARC-007",
+      "agent": "A01",
+      "title": "Window background ignores the dark mode choice: light grey flash at start in dark mode",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/res/values/colors.xml",
+          "symbol": "window_bg",
+          "lines": "2"
+        },
+        {
+          "path": "app/src/main/res/values-night/themes.xml",
+          "symbol": "Theme.VibeStocks",
+          "lines": "2-4"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "themeMode",
+          "lines": "54-63"
+        }
+      ],
+      "evidence": "window_bg is #F3F5F9 and is defined only in values/ (no values-night/colors.xml), so both the light and the night XML theme paint a light grey window. The in-app choice (prefs 'ui'/'theme') only reaches Compose, not the window theme. With dark mode chosen (pure black, D-09) the window shows light grey until the first Compose frame on every cold start, and under edge-to-edge during any frame Compose has not drawn. Duration not measured (no device). [SYNTHESIS CORRECTION: values-night/colors.xml exists with window_bg #000000, so the flash happens only when the in-app theme differs from the phone's setting.]",
+      "problem": "A white flash on every launch for dark-mode users, which the pure-black theme was meant to avoid.",
+      "root_cause": "Theme choice stored in app prefs and applied only inside Compose.",
+      "recommendation": "Add values-night/colors.xml with window_bg #000000 (covers 'follow phone'), and for an explicit in-app choice call AppCompatDelegate/UiModeManager.setApplicationNightMode (API 31+) or set window.setBackgroundDrawable before setContent based on prefs.",
+      "expected_benefit": "No flash at launch in dark mode.",
+      "effort": "S",
+      "regression_risk": "Light mode must stay unchanged.",
+      "verification": "Cold-start with dark chosen on a light phone, record screen: today a light frame appears first.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-09",
+      "priority": "P3",
+      "final_status": "PARTIALLY_CONFIRMED",
+      "status_reason": "Evidence corrected by synthesis: app/src/main/res/values-night/colors.xml DOES exist (window_bg #000000), so 'follow phone' dark mode is fine. The flash remains only when the in-app choice differs from the phone setting (dark in app + light phone -> grey flash; light in app + dark phone -> black flash). Scope narrower; still LOW."
+    },
+    {
+      "id": "ARC-009",
+      "agent": "A01",
+      "title": "User choices are stored in two places by two owners, and several are not remembered at all (broker, sort, history filter, compare list)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "prefs 'ui'",
+          "lines": "50,65-70,138"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "prefs 'vibestocks'",
+          "lines": "195,240-246"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState",
+          "lines": "55-72"
+        }
+      ],
+      "evidence": "Theme and list style are read/written directly by MainActivity in prefs 'ui'; watchlist and custom assets by Repository in prefs 'vibestocks'. Sort, type, broker, minYears, collection and the compare list live only in the ViewModel and reset on every app start; Savings picks reset even on tab switch (ARC-001). A user of one broker (the README pitches broker filtering, D-02) must re-pick it each launch.",
+      "problem": "Inconsistent 'what is remembered' and persistence logic spread across Activity and Repository (harder to back up/migrate, see C2/C3 with Behavior).",
+      "root_cause": "Settings added feature by feature without a settings owner.",
+      "recommendation": "Move theme/list style into Repository (one settings API), and ask the owner which filters should be remembered (at least broker and compare list are good candidates).",
+      "expected_benefit": "One place for persisted state; less re-picking.",
+      "effort": "S",
+      "regression_risk": "Upgrade must keep existing 'ui' prefs keys.",
+      "verification": "Restart the app after choosing a broker: today 'Broker: Any'.",
+      "related": [
+        "ARC-001",
+        "RC-04"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed; what to remember is an owner question."
+    },
+    {
+      "id": "ARC-010",
+      "agent": "A01",
+      "title": "Gradle 'skip :app without SDK' check is duplicated in two files and skips silently",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "settings.gradle.kts",
+          "symbol": "hasAndroidSdk",
+          "lines": "31-36"
+        },
+        {
+          "path": "build.gradle.kts",
+          "symbol": "buildscript hasAndroidSdk",
+          "lines": "1-16"
+        }
+      ],
+      "evidence": "The same three-way SDK detection is copy-pasted in settings.gradle.kts and build.gradle.kts; if they diverge, :app is included without AGP on the classpath (plugin not found) or vice versa. Without an SDK, `./gradlew build` succeeds having built only :core, with no message. Verified here: `./gradlew :core:test` ran without SDK (BUILD SUCCESSFUL, 22 tests). The check tests only that ANDROID_HOME is set, not that it is valid.",
+      "problem": "Low cost today (works in CI and here); a future edit to one copy breaks builds confusingly, and a green local build can mean 'app not built'.",
+      "root_cause": "Workaround for AGP needing the root classloader.",
+      "recommendation": "Keep the trick, but log a clear line when :app is skipped (logger.lifecycle in settings) and put the detection in one place (e.g. set a gradle.extra in settings and read it in build.gradle.kts).",
+      "expected_benefit": "Fewer surprises for whoever builds locally.",
+      "effort": "S",
+      "regression_risk": "Build config only; verify CI still builds.",
+      "verification": "Run ./gradlew projects with and without ANDROID_HOME.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed (settings.gradle.kts and build.gradle.kts:5-7 duplicate the check)."
+    },
+    {
+      "id": "ARC-012",
+      "agent": "A01",
+      "title": "Duplicated UI constants and small dead code across screens",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Format.kt",
+          "symbol": "Positive/Negative/scoreColor literals",
+          "lines": "15-34"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "Mint, money(), monthYear",
+          "lines": "47-48,74"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "monthYear, 0xFFFF8A7A",
+          "lines": "52,176"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "EUNL.DE",
+          "lines": "100"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "EUNL.DE",
+          "lines": "61"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "unused Info import",
+          "lines": "29"
+        },
+        {
+          "path": "app/build.gradle.kts",
+          "symbol": "ui-tooling-preview",
+          "lines": "43"
+        }
+      ],
+      "evidence": "Brand colors are re-declared as literals outside Theme.kt (Format.kt 6x, SavingsScreen private Mint, CrashScreen 0xFFFF8A7A); the benchmark symbol 'EUNL.DE' is hard-coded in two files; 'ETF'/'Stock' labelling repeated 5x; the disclaimer string 4x; MMM yyyy formatter twice; the 'dark result card' styling twice (Savings/Crash). Number formatting mixes Locale.US (pct, Compare, Savings money) with Locale.getDefault (PriceChart.kt:84 money, month names in Crash/Savings/PriceChart) - flagged to Behavior for C5. Dead: unused Info import; ui-tooling-preview with no @Preview; per-asset Asset.brokers lists supported by BrokerRules.offers but unused in assets.json and always empty from addAsset.",
+      "problem": "A palette or benchmark change needs edits in several files; easy to miss one. Low severity at ~3,500 lines.",
+      "root_cause": "Fast feature-by-feature growth.",
+      "recommendation": "Add a small Brand/Benchmark object (colors, BENCHMARK_SYMBOL, typeLabel(), DISCLAIMER) and use it; remove unused import/dependency. No visual change.",
+      "expected_benefit": "Easier consistent changes.",
+      "effort": "S",
+      "regression_risk": "Visual regressions if a literal is mapped to the wrong token; compare CI screenshots.",
+      "verification": "grep for 0xFF literals outside Theme.kt and for EUNL.DE.",
+      "related": [
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed; housekeeping."
+    },
+    {
+      "id": "ARC-013",
+      "agent": "A01",
+      "title": "Domain rules that decide what users see live in UI code and are untested (collections, sort, compare growth)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState.members / visible",
+          "lines": "74-114"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "growthSeries",
+          "lines": "245-253"
+        }
+      ],
+      "evidence": "core is clean (pure Kotlin, 22 passing tests, no Android types) but the collection rules (e.g. 'Never lost over 5 years' = positive5y >= 0.999, 'Smoothest' = top 10 by R² with cagr > 0), ranking sort/tie-break rules and the Compare '1,000 became' series are in app/ui, where no tests run. visible/members are getters recomputed on every access (Home calls members() per collection per recomposition) - cheap at 60 rows.",
+      "problem": "The rules behind owner-facing numbers can regress without any test failing (CI runs only :core:test).",
+      "root_cause": "Boundary drawn by file location rather than by 'is this a rule'.",
+      "recommendation": "Move Preset membership, sort comparators and growthSeries into core (pure functions over Metrics/PricePoint) and add a few tests. No behavior change.",
+      "expected_benefit": "Rules become testable in CI.",
+      "effort": "S",
+      "regression_risk": "Pure refactor; screenshots unchanged.",
+      "verification": "After move, :core:test covers the collections.",
+      "related": [
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed; do together with LOGIC-011."
+    },
+    {
+      "id": "ARC-014",
+      "agent": "A01",
+      "title": "Small main-thread I/O: universe/prefs load on refresh and a file stat in every recomposition of the detail page",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "init / load",
+          "lines": "127-143"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "init, loadUniverse, lastUpdated",
+          "lines": "195-204,248"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "lastUpdated argument",
+          "lines": "95"
+        }
+      ],
+      "evidence": "Repository construction (mkdirs, SharedPreferences), loadUniverse (reads and parses assets.json, ~720 lines) run on the main thread in ViewModel init and on every Refresh tap. vm.lastUpdated() does File.exists()/lastModified() inside composition, re-run on each state emission (about 60 while prices load).",
+      "problem": "Tiny today; StrictMode would flag it, and it grows with the planned bigger universe (roadmap).",
+      "root_cause": "Convenience.",
+      "recommendation": "Load the universe in viewModelScope on Dispatchers.IO; keep lastUpdated in Row (set when history is loaded).",
+      "expected_benefit": "Smoother start on slow phones.",
+      "effort": "S",
+      "regression_risk": "Initial empty state must render while loading.",
+      "verification": "Enable StrictMode in a debug build and open the app.",
+      "related": [
+        "RC-03"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed; tiny today."
+    },
+    {
+      "id": "ARC-015",
+      "agent": "A01",
+      "title": "Toolchain and libraries about two years old, no automated update checks; release built without R8",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/build.gradle.kts",
+          "symbol": "dependencies",
+          "lines": "37-55"
+        },
+        {
+          "path": "build.gradle.kts",
+          "symbol": "AGP/Kotlin versions",
+          "lines": "14-21"
+        },
+        {
+          "path": ".github/workflows/android.yml",
+          "symbol": "actions by major tag, contents: write",
+          "lines": "9-10,18-24,38,67"
+        }
+      ],
+      "evidence": "Kotlin 2.1.0, AGP 8.7.3, Compose BOM 2024.12.01, coroutines 1.9.0, OkHttp 4.12.0, kotlinx.serialization 1.7.3, targetSdk 35 (audit date Dec 2026). No Dependabot/Renovate config in .github. Third-party actions are pinned by major tag while the workflow has contents: write. material-icons-extended is shipped unminified (isMinifyEnabled=false, D-04), which makes the APK much larger than needed (size not measured; no build here).",
+      "problem": "Not broken (CI run 15 green). Drift makes later upgrades bigger and misses fixes; APK size cost of D-04.",
+      "root_cause": "No maintenance automation.",
+      "recommendation": "Add .github/dependabot.yml for gradle and github-actions (weekly). Optionally enable R8 with shrinkResources for release (owner decision D-04: ask), or replace extended icons with the few vectors used.",
+      "expected_benefit": "Smaller upgrade steps; smaller download.",
+      "effort": "S",
+      "regression_risk": "Library upgrades need a CI build + screenshot check.",
+      "verification": "Check APK size in the v0.1.15 release; run dependency updates report.",
+      "related": [
+        "RC-01"
+      ],
+      "mockups": [],
+      "decision_ref": "D-04",
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed; R8 part touches D-04 and is an owner question."
+    },
+    {
+      "id": "LOGIC-003",
+      "agent": "A03",
+      "title": "Short histories: 24 points (1.9 years) are scored, and the 5-year component is filled from one positive calendar year",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/MetricsCalculator.kt",
+          "symbol": "MIN_MONTHS",
+          "lines": "11-15"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Scoring.kt",
+          "symbol": "score",
+          "lines": "26-36"
+        }
+      ],
+      "evidence": "Probe P3: 23 points -> not scored; 24 points -> years=1.92, fullYears=1, score 81.1. pos5 falls back to positiveYears (Scoring.kt:30), so one up year earns 15/15 for 'Positive 5-year periods'. The x0.85 factor is the only penalty.",
+      "problem": "You decided short histories are scaled down and <2 y not scored (D-05). It costs: a 2-year riser can outrank decades-long steady assets on Home/Compare/Savings (the ranking hides <5 y by default). Keep it or change it?",
+      "root_cause": "Owner formula.",
+      "recommendation": "Owner choice. Options: require 24 month-to-month returns (25 points); give the 5-year component 0 or a neutral 0.5 without 5 y of data.",
+      "expected_benefit": "Scores of young assets mean what the README says.",
+      "effort": "S",
+      "regression_risk": "Changes scores of assets with <5 y history only.",
+      "verification": "Re-run probe P3.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-05",
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Behaviour confirmed by probe P3; it follows D-05, so it is a cost question for the owner, not a defect."
+    },
+    {
+      "id": "LOGIC-004",
+      "agent": "A03",
+      "title": "Crash names depend only on the trough month, so long or late-bottoming falls get the wrong crisis",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/CrashTest.kt",
+          "symbol": "name",
+          "lines": "79-92"
+        }
+      ],
+      "evidence": "Probe P6: peak 1999-12 / trough 2009-02 -> 'Financial crisis' (the logged MSFT case); peak 2021-11 / trough 2023-10 -> 'Drop of 2023' although it is the 2022 rate shock; trough 2008-01 after a 2007-10 peak -> 'Financial crisis'.",
+      "problem": "You decided crashes are named by trough date (D-11). It costs mislabels for falls that span crises or bottom just outside a window. Keep it or change it?",
+      "root_cause": "Owner choice.",
+      "recommendation": "Name by the crisis window that overlaps the peak-to-trough span most; fall back to 'Drop of <peak year>'. Shown text changes, so needs mockup.",
+      "expected_benefit": "Familiar names that match what users remember.",
+      "effort": "S",
+      "regression_risk": "Names change for some episodes; update namesKnownCrises test.",
+      "verification": "Probe P6 table.",
+      "related": [
+        "LOGIC-001"
+      ],
+      "mockups": [],
+      "decision_ref": "D-11",
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed by probe P6 and seen in detail-crash-card.png (MSFT 1999-2014 fall named 'Financial crisis'). Logged weak spot of D-11; owner question. Absorbs UX-019."
+    },
+    {
+      "id": "LOGIC-008",
+      "agent": "A03",
+      "title": "Auto Backup copies the price cache; on restore it looks freshly downloaded for 24 h",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/AndroidManifest.xml",
+          "symbol": "android:allowBackup",
+          "lines": "7"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "cacheDir/lastUpdated",
+          "lines": "16,44,68"
+        }
+      ],
+      "evidence": "allowBackup=true, no fullBackupContent/dataExtractionRules; history cache lives in filesDir/history (~80 KiB per asset in probe P7, ~5 MB for 62) and freshness = file mtime. Restored files get the restore time as mtime (standard file restore), so old prices pass the 24 h check and 'Last updated' shows the restore time. Static (rung 5).",
+      "problem": "After moving to a new phone, rankings can show weeks-old data labelled as fresh for a day; backup quota spent on re-downloadable data.",
+      "root_cause": "Re-downloadable cache stored in backed-up storage, freshness from mtime.",
+      "recommendation": "Store the cache in context.cacheDir (excluded from backup) or exclude 'history/' in backup rules; or store fetchedAt inside the JSON. Prefs (watchlist, custom assets, theme) should stay backed up.",
+      "expected_benefit": "Correct freshness after restore; smaller backups.",
+      "effort": "S",
+      "regression_risk": "First launch after the change refetches everything once.",
+      "verification": "adb backup/restore (bmgr) on emulator, then check lastUpdated.",
+      "related": [
+        "RC-01"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "PARTIALLY_CONFIRMED",
+      "status_reason": "Manifest confirmed (allowBackup=true, no rules). Today restore never happens because every release has a new signing key and Android refuses restore across keys (RED-001); becomes real once RED-001 is fixed. Restore not exercised."
+    },
+    {
+      "agent": "A10",
+      "mockups": [],
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed in Models.kt:59-63 and RankingScreen.kt:162. Implementation of D-02 for added assets ('estimated' label stays).",
+      "id": "RED-003",
+      "title": "Added assets get guessed broker segments: US-listed ETFs show as available at every EU broker, and Tokyo/Toronto/HK stocks count as European",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Models.kt",
+          "symbol": "BrokerRules.segment",
+          "lines": "59-63"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AddDialog onAdd",
+          "lines": "160-163"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "addAsset",
+          "lines": "186-191"
+        }
+      ],
+      "evidence": "Added assets never get an ISIN (addAsset builds Asset(isin=null)), so segment() returns ETF_UCITS for every added ETF (ETF_US needs isin startsWith 'US'). Region is 'US' if the symbol has no '.', else 'EU' (RankingScreen.kt:162), so 7203.T, SHOP.TO, 0700.HK become STOCK_EU. A01 noted the ETF half in its report prose (A01_STRUCTURE.md:83) but did not file it.",
+      "problem": "Adding VOO/SPY-type ETFs shows Trade Republic, Scalable, ING etc. as places to buy them, while EU retail investors generally cannot buy US-domiciled ETFs (no KID/PRIIPs); the 'US brokers' line is missing. Asian/Canadian stocks are shown at all EU brokers as if they were EU listings. The detail page says 'estimated', but the estimate is systematically wrong for these cases, and the broker filter in the ranking follows it.",
+      "root_cause": "Segment rule depends on ISIN, which added assets never have; region guessed from the symbol suffix only.",
+      "recommendation": "For added assets: treat an ETF without a dot suffix (US exchange) as ETF_US, and map suffixes to regions explicitly (.DE .PA .AS .MI .MC .SW .L .CO ... = EU; no suffix = US; anything else = 'other' with no broker estimate). Simplest: ETF + no '.' => ETF_US.",
+      "expected_benefit": "Fewer misleading 'available at your broker' lines for added assets.",
+      "effort": "S",
+      "regression_risk": "Existing custom assets keep their saved region until re-added (compute the segment from the symbol at read time instead).",
+      "verification": "Unit-test BrokerRules with Asset('VOO', type=ETF, region='US', isin=null) -> ETF_US; '7203.T' -> no EU segment.",
+      "related": [
+        "ARC-002",
+        "LOGIC-009",
+        "RC-05"
+      ],
+      "decision_ref": "D-02"
+    },
+    {
+      "agent": "A10",
+      "mockups": [],
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed in Scoring.kt:36-44 vs DetailScreen breakdown; follows D-05; display only.",
+      "id": "RED-006",
+      "title": "Score breakdown does not add up to the score for histories under 10 years, and nothing says why",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Breakdown",
+          "lines": "219-238"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Scoring.kt",
+          "symbol": "score",
+          "lines": "24-44"
+        }
+      ],
+      "evidence": "Breakdown shows the unscaled parts (W x component); total = raw x historyFactor (0.85-1.0). For a 4-year ETF the factor is 0.8875: parts summing to 84 show next to a score of 75. The detail page has no line for the factor; the only mention is in the Ranking info dialog (RankingScreen.kt:413) and README. For MSFT (40 y) the parts add up exactly (detail-years.png: 30+17.8+11.5+13.3+4+0 = 76.6 -> 76), so the mismatch appears only for young assets, typically UCITS ETFs.",
+      "problem": "Users who check the breakdown against the score find a 5-15 % gap with no explanation, which undermines trust in the main number.",
+      "root_cause": "History factor (D-05) applied after the parts, not shown with them.",
+      "recommendation": "Add a 7th line 'Short history x0.89 (-9)' under the bars when the factor is < 1. Needs mockup. Alternative: show scaled parts.",
+      "expected_benefit": "The score explains itself.",
+      "effort": "S",
+      "regression_risk": "None beyond layout.",
+      "verification": "Open a <10 y asset: bars + factor line equal the score.",
+      "related": [
+        "LOGIC-003",
+        "LOGIC-011"
+      ],
+      "decision_ref": "D-05"
+    },
+    {
+      "id": "UX-007",
+      "agent": "A04",
+      "title": "Ranking header (search + 3 chip rows) takes about a third of a Pixel 6 screen",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Scaffold/Filters",
+          "lines": "96-236"
+        }
+      ],
+      "evidence": "Seen in app (ranking.png): list starts at ~35 % of the screen height; ~5.5 cards visible. The header does not collapse on scroll. At 1.3× text the share grows. The four collection chips duplicate the four Home cards (README says so deliberately).",
+      "problem": "Less of the actual ranking visible; more scrolling.",
+      "root_cause": "All filters permanently visible.",
+      "recommendation": "Collapse the chip rows when scrolling down (keep search), or move type/broker/history into one \"Filters\" sheet. Respect D-10 (collections are the owner's pick; only their placement is in question). Needs mockup.",
+      "expected_benefit": "~2 more rows visible.",
+      "effort": "M",
+      "regression_risk": "Scroll behaviour; interacts with UX-001.",
+      "verification": "Count visible rows on Pixel 6 before/after.",
+      "related": [
+        "UX-006",
+        "RC-04"
+      ],
+      "mockups": [],
+      "decision_ref": "D-10",
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Seen in ranking.png; placement only, D-10 kept. On decision item 4."
+    },
+    {
+      "id": "UX-009",
+      "agent": "A04",
+      "title": "Key controls and the score explanation are hard to find",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "actions / SettingsDialog dismissButton",
+          "lines": "105-113, 378"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/HomeScreen.kt",
+          "symbol": "ScreenTitle without actions",
+          "lines": "40"
+        },
+        {
+          "path": "README.md",
+          "symbol": "Dark mode bullet",
+          "lines": "\"sun/moon button at the top\""
+        }
+      ],
+      "evidence": "Theme switch, Refresh, Settings and Add exist only in the Ranking top bar; Home (start tab), Compare and Plan have none. \"How the score works\" is reachable only as the dismiss button of the Settings dialog; nothing near the score ring on Detail explains it. README says the sun/moon button is \"at the top\" — true only on Ranking. Settings holds a single option (list style). Rung 5 + screenshots.",
+      "problem": "The core concept (score) is not explained where users look at it; first-time users on Home find no way to add assets or refresh.",
+      "root_cause": "Actions grouped on one tab as the app grew from one screen to four tabs (D-10).",
+      "recommendation": "Add an info icon next to the score ring/\"Rank\" on Detail opening the existing InfoDialog; put theme + settings on every ScreenTitle (or Home); README wording \"at the top of the Ranking tab\". Needs mockup.",
+      "expected_benefit": "Score understood; fewer dead ends.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "From Home, count taps to reach the score explanation: today 3 (Ranking → gear → How the score works).",
+      "related": [
+        "UX-010"
+      ],
+      "mockups": [],
+      "decision_ref": "D-10",
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed from code; candidate for a later decision page."
+    },
+    {
+      "id": "UX-010",
+      "agent": "A04",
+      "title": "Detail page has no way to Compare or plan this asset",
+      "type": "OPPORTUNITY",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "TopAppBar actions",
+          "lines": "90-96"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "symbol header clickable",
+          "lines": "225"
+        }
+      ],
+      "evidence": "To compare the asset you are reading, you go back, switch to Compare, tap +, search it again; same for Savings plan. The only reverse link (Compare table symbol header → Detail) has no affordance.",
+      "problem": "The natural screener flow (find → check → compare with MSCI World / plan it) costs 5+ taps.",
+      "root_cause": "Tabs were added as separate tools (D-10).",
+      "recommendation": "Add two chips under the Detail header: \"Compare\" (adds to compare list, opens Compare) and \"Savings plan\" (opens Plan with this asset). Needs mockup.",
+      "expected_benefit": "Faster core workflow; Compare and Plan get used.",
+      "effort": "S",
+      "regression_risk": "Navigation state (tab + selected) must be set together.",
+      "verification": "From MSFT detail, reach a Compare of MSFT vs EUNL.DE: today 6+ taps, after 2.",
+      "related": [
+        "UX-009"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Opportunity; later decision page with UX-009."
+    },
+    {
+      "id": "UX-011",
+      "agent": "A04",
+      "title": "Removing an added asset is one tap with no confirm or undo; its star stays behind",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Delete IconButton",
+          "lines": "95"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "removeAsset",
+          "lines": "204-207"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "removeCustom",
+          "lines": "35-39"
+        }
+      ],
+      "evidence": "The trash icon sits next to the star in the Detail top bar; one tap removes the asset, deletes its cache and closes the page. No dialog, no snackbar undo. removeAsset leaves the symbol in the watchlist prefs and in state.compare (both are filtered out on display, so not visible, but re-adding the symbol brings the old star back). Curated assets have no delete, custom ones look identical in the list.",
+      "problem": "Accidental loss of a user-added asset (must search and add again).",
+      "root_cause": "unknown",
+      "recommendation": "Snackbar with Undo (simplest) or a confirm dialog; also drop the symbol from watchlist/compare on remove (flag A12). Needs mockup.",
+      "expected_benefit": "No accidental loss.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Add an asset, star it, delete it, re-add it: today it comes back starred.",
+      "related": [
+        "RC-05"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed; the undo snackbar rides on decision item 2."
+    },
+    {
+      "id": "UX-015",
+      "agent": "A04",
+      "title": "Same concepts carry different names across screens (glossary drift)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "StatTile / MetricsGrid / Breakdown",
+          "lines": "133-135, 193-206, 221-226"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "lines",
+          "lines": "204-211"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "SortKey",
+          "lines": "33-43"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "sortStat",
+          "lines": "262-271"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "Tab.PLAN",
+          "lines": "157"
+        }
+      ],
+      "evidence": "Glossary \"Positive years\" appears as \"Years up\" (Detail tile, Compare), \"yrs up\"/\"years up\" (Ranking), \"% positive years\" (Sort). \"Recovery\" appears as \"Longest time below a high\" (Key numbers), \"Recovery time\" (Compare), \"Fastest recovery\" (Sort), \"Back in\"/\"Time to recover\" (Crash). \"Growth per year\" vs \"Growth / yr\" vs \"Growth\". \"Positive 5-year periods\" vs \"Positive 5-yr periods\" vs \"5y up\". Tab \"Plan\" opens \"Savings plan\". \"Collections\" vs \"ready-made lists\" (Home subtitle).",
+      "problem": "Users cannot be sure two labels mean the same number.",
+      "root_cause": "Labels written per screen.",
+      "recommendation": "Owner picks one short and one long form per glossary term; apply everywhere (string constants in one file). Do not rename glossary terms.",
+      "expected_benefit": "Consistent vocabulary.",
+      "effort": "S",
+      "regression_risk": "Text only; screenshots change.",
+      "verification": "grep labels after change.",
+      "related": [
+        "UX-014",
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed; owner picks one short/long form per term."
+    },
+    {
+      "id": "UX-016",
+      "agent": "A04",
+      "title": "Screen-reader semantics are thin (selected state, score, charts, slider) and a few targets are small",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Components.kt",
+          "symbol": "Segmented",
+          "lines": "122-145"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Components.kt",
+          "symbol": "ScoreRing",
+          "lines": "51-77"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "Slider",
+          "lines": "92-97"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "See all row",
+          "lines": "112-124"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Format.kt",
+          "symbol": "Positive/Negative",
+          "lines": "24-27"
+        }
+      ],
+      "evidence": "Segmented options are plain clickable Boxes without Role.Tab/selected, so TalkBack does not say which range, plan length or list style is selected. ScoreRing reads a bare number (\"89\") without \"score\". Charts (price, underwater, compare, savings) have no description. The savings Slider announces a percentage, not \"150 USD\". \"See all N crashes\" row is ~36 dp high (<48 dp); Segmented options 40/36 dp. Positive vs Negative differ in hue only (luminance ratio 1.1 light / 1.3 dark, evidence/A04/contrast.txt); signs (+/-) carry the meaning in most texts, but sparklines rely on color alone. Rung 5.",
+      "problem": "Hard to use with TalkBack; small risk for color-blind users on sparklines.",
+      "root_cause": "Custom components without semantics modifiers.",
+      "recommendation": "Add Modifier.selectable(role = Role.Tab) to Segmented, semantics { contentDescription = \"Score 89 of 100\" } on ScoreRing, stateDescription on Slider, minimumInteractiveComponentSize on the See-all row. No visual change, so no mockup needed except for target size.",
+      "expected_benefit": "Accessible to screen-reader users.",
+      "effort": "S",
+      "regression_risk": "None visible.",
+      "verification": "TalkBack walk-through of Detail and Plan.",
+      "related": [
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Confirmed from code; no visual change except target size."
+    },
+    {
+      "id": "UX-017",
+      "agent": "A04",
+      "title": "Some text and chart colors fall below WCAG contrast in light mode",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/MonthlyTable.kt",
+          "symbol": "Cell",
+          "lines": "62-75"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "ClassicRow score box",
+          "lines": "357-366"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "compareColors",
+          "lines": "54-58"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "benchColor",
+          "lines": "141"
+        }
+      ],
+      "evidence": "Computed (tools/a04_contrast.py, evidence/A04/contrast.txt): month cells switch to white 9 sp text at |r| > 5 % while the fill is only 57.5 % opaque → 2.36:1 (green) / 2.60:1 (red) on light; visible in detail-months.png (\"+6\", \"-6\" cells). Classic score box white on #B26A00 4.24:1 and #4F8A10 4.22:1 (15 sp bold is below the \"large text\" size). Compare orange #E08A1E: 2.68:1 as header text and as a line on white. Crash \"MSCI World\" bar #9AA3B2 vs track 2.05:1 (dark 2.39:1). Dark mode text pairs all pass.",
+      "problem": "Hard to read for low-vision users and in sunlight; mostly cosmetic.",
+      "root_cause": "Palette values picked visually.",
+      "recommendation": "Month cells: switch to white text only above ~8 % (or darken fills); darken amber/olive score boxes a step; use a darker orange (e.g. #B86A0A) in Compare; darker benchmark grey. Needs mockup (D-08 palette).",
+      "expected_benefit": "Readable tables in light mode.",
+      "effort": "S",
+      "regression_risk": "Look changes slightly (D-08).",
+      "verification": "Re-run tools/a04_contrast.py with new values; all ≥ 4.5 (text) / 3.0 (graphics).",
+      "related": [
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": "D-08",
+      "priority": "P3",
+      "final_status": "CONFIRMED",
+      "status_reason": "Contrast computed from source colours; D-08 palette is the owner's, so only small steps are proposed."
+    },
+    {
+      "id": "UX-018",
+      "agent": "A04",
+      "title": "At 1.3× text a few labels clip or wrap",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "BarLine label 84dp",
+          "lines": "241"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "YearBars value 50dp / StatTile",
+          "lines": "258, 185-186"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "label column",
+          "lines": "232"
+        }
+      ],
+      "evidence": "Measured with the real fonts (evidence/A04/textfit.txt; Roboto 2 stands in for the system font, SemiBold approximated by Medium): \"MSCI World\" 88 dp in an 84 dp maxLines=1 slot → clipped; YearBars \"+115 %\" 50.4 dp in 50 dp → wraps to a second line; StatTile value \"+38.2 %\" 97.0 dp in 97.1 dp — at the limit, clips silently (maxLines=1, no ellipsis) at any larger scale; Compare label \"Growth per year\" ellipsized with 4 assets. Everything else fits at 1.3× (top bar 190.6/199 dp, plan tiles, segmented controls, month cells).",
+      "problem": "Minor clipping for users with larger text (owner's own text size UNCONFIRMED).",
+      "root_cause": "Fixed-width slots sized for 1.0×.",
+      "recommendation": "Widen BarLine label to 96 dp or wrap; YearBars value 56 dp; StatTile autoshrink or ellipsis.",
+      "expected_benefit": "Clean layout at large text.",
+      "effort": "S",
+      "regression_risk": "Low.",
+      "verification": "Emulator at font scale 1.3: check crash screen and calendar years.",
+      "related": [
+        "UX-008",
+        "RC-06"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": "P3",
+      "final_status": "PARTIALLY_CONFIRMED",
+      "status_reason": "Measured with real Space Grotesk and Roboto 2 as a stand-in for the system font; not rendered on a device."
+    },
+    {
+      "id": "ARC-008",
+      "agent": "A01",
+      "title": "Single unofficial data source with no app-level failure state: every row shows raw exception text when Yahoo blocks or the phone is offline",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/YahooClient.kt",
+          "symbol": "get",
+          "lines": "298-317"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "fetch catch",
+          "lines": "155-157"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "row subtitle",
+          "lines": "299,351"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "error text",
+          "lines": "127"
+        }
+      ],
+      "evidence": "Errors travel as Exception.message into Row.error and are printed as is: e.g. 'HTTP 401 from Yahoo Finance', OkHttp's 'Unable to resolve host \"query1.finance.yahoo.com\"...', or a kotlinx.serialization message if Yahoo returns an HTML consent page. Nothing detects 'all assets failed' or distinguishes offline / rate-limited / endpoint changed. The client sends a spoofed Chrome User-Agent (YahooClient.kt:304); if Yahoo starts requiring cookie+crumb for v8 chart (as it did for v7 quote), first-install users see ~60 error rows and existing users silently stay on stale cache with only 'fetched <date>' at the bottom of the detail page as a hint.",
+      "problem": "Owner decided on Yahoo (D-01). The cost: the app's failure mode is invisible or cryptic. Keep the decision; make the failure visible.",
+      "root_cause": "No error model between data layer and UI.",
+      "recommendation": "Map exceptions in Repository to a small sealed type (Offline, RateLimited, NotFound, SourceChanged) and show one banner on the Ranking/Home when most rows fail or data is stale > N days; show short text per row. Needs mockup for the banner.",
+      "expected_benefit": "Users understand what is wrong; the owner learns quickly when Yahoo changes.",
+      "effort": "M",
+      "regression_risk": "Row error texts change; screenshots.",
+      "verification": "Airplane mode on a fresh install: today every row shows a host-resolution message.",
+      "related": [
+        "ARC-004",
+        "RC-03",
+        "UX-003"
+      ],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": null,
+      "final_status": "MERGED",
+      "status_reason": "Merged into UX-003: same missing error model; UX-003 holds the user-visible evidence. Its sealed-error type and crumb-risk text are carried into UX-003's recommendation.",
+      "merged_into": "UX-003"
+    },
+    {
+      "id": "LOGIC-007",
+      "agent": "A03",
+      "title": "Refresh can be stacked: each tap re-downloads all ~124 responses, overlapping writes, silent stale fallback",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "load/fetch",
+          "lines": "132-163"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "history",
+          "lines": "42-56"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Refresh IconButton",
+          "lines": "109"
+        }
+      ],
+      "evidence": "load(force=true) launches a new fetch per asset without cancelling running ones or checking refreshing; force uses maxAge 0 (2 requests/asset). Semaphore(4) and 3 retries on 429 (YahooClient.kt:56) limit parallelism, but failures fall back to any stale file with no age limit and no flag in the row; f.writeText is not atomic (two jobs can write the same file).",
+      "problem": "Free unofficial endpoint (D-01) rate-limits; repeated taps raise the chance of 429, and users then see old prices without knowing.",
+      "root_cause": "No in-flight guard; no 'stale' state in Row.",
+      "recommendation": "Ignore refresh while refreshing (or cancel the previous jobs); write to a temp file and rename; carry a 'stale since <date>' flag into Row (any visible indicator needs mockup).",
+      "expected_benefit": "Fewer requests, honest freshness.",
+      "effort": "S",
+      "regression_risk": "Refresh behavior; low.",
+      "verification": "Unit-test Repository with a fake client that throws; check flag.",
+      "related": [
+        "RC-03",
+        "ARC-004"
+      ],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": null,
+      "final_status": "MERGED",
+      "status_reason": "Merged into ARC-004 (refresh stacking, non-atomic write). Its 'stale since' flag moved to UX-003.",
+      "merged_into": "ARC-004"
+    },
+    {
+      "id": "LOGIC-009",
+      "agent": "A03",
+      "title": "Custom assets saved by v0.1.1–v0.1.7 keep the old 3-broker list after upgrade",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Models.kt",
+          "symbol": "BrokerRules.offers",
+          "lines": "66-67"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "customAssets",
+          "lines": "26-28"
+        }
+      ],
+      "evidence": "1dedb72 saved custom assets with brokers picked from TR/SC/IBKR_US and name=symbol; since 748ef8f new ones are saved with brokers=[] and region set. Explicit lists win in BrokerRules.offers. Probe C2: old saved asset {brokers:[TR,IBKR_US]} -> shown at [TR] only; current rules give 27. Its name also stays the symbol (renaming only happens on add).",
+      "problem": "Wrong broker availability and a bare symbol as name for anything added in the first versions (likely only the owner's own phone).",
+      "root_cause": "No migration of saved custom assets; no version marker in prefs.",
+      "recommendation": "On load, clear explicit broker lists of custom assets and fill region from the symbol (as the add dialog does); optionally refresh the name from the fetched history. Add a prefs version key.",
+      "expected_benefit": "Upgraded installs behave like fresh ones.",
+      "effort": "S",
+      "regression_risk": "None for curated assets.",
+      "verification": "Probe C2 shows 27 brokers after the fix.",
+      "related": [
+        "RC-05"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": "REJECTED",
+      "status_reason": "Rejected as unreachable: old custom-asset data can only reach the current code through an in-place upgrade, and no in-place upgrade has ever been possible because every release is signed with a new key (RED-001; build config unchanged since 1dedb72, no keystore restored in CI); backup restore across keys is also refused. Once RED-001 is fixed, users start from a fresh install. The lesson (no prefs version marker) is kept in RC-05 and C2."
+    },
+    {
+      "id": "LOGIC-010",
+      "agent": "A03",
+      "title": "Detail page shows two different 'per year' growth numbers (+22.9 %/yr vs +24.4 %)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "header",
+          "lines": "93-101"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "StatTile Growth / yr",
+          "lines": "133"
+        }
+      ],
+      "evidence": "Seen in the app (docs/screenshots/detail.png, CI v0.1.15, MSFT): chart header '+22.9 %/yr' (default 'Price' mode, no dividends) directly above the tile 'Growth / yr +24.4 %' (dividends reinvested). Both correct by their definitions.",
+      "problem": "Same label, two values on one screen; users can't tell which is the asset's growth.",
+      "root_cause": "Chart defaults to price-only while every metric is total return.",
+      "recommendation": "Options: default the chart to 'With dividends' so the numbers match, or label the header '/yr price only'. Needs mockup.",
+      "expected_benefit": "One consistent growth figure.",
+      "effort": "S",
+      "regression_risk": "Chart default changes.",
+      "verification": "Compare chart header and tile for MSFT at Max.",
+      "related": [
+        "RC-06",
+        "UX-004"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": "MERGED",
+      "status_reason": "Merged into UX-004: same two growth numbers; UX-004 also covers the total-return mismatch.",
+      "merged_into": "UX-004"
+    },
+    {
+      "id": "UX-001",
+      "agent": "A04",
+      "title": "Back from a detail page always puts the ranking back at the top",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "setContent: if (row != null) DetailScreen else Scaffold",
+          "lines": "89-146"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "RankingScreen listState + LaunchedEffect",
+          "lines": "90-94"
+        }
+      ],
+      "evidence": "MainActivity swaps the whole tab Scaffold out for DetailScreen while an asset is open, so RankingScreen leaves composition and its rememberLazyListState is discarded (no SaveableStateHolder). On return, a new LazyListState starts at item 0 and the LaunchedEffect(sort, type, …, refreshing, collection) also runs on entry and calls scrollToItem(0). Same on every tab switch. Rung 5 (Compose semantics; not reproduced on device).",
+      "problem": "Browsing a ranking means open #25, read, go back, scroll again to #25 — every time. This is the main screening loop of the app.",
+      "root_cause": "Screen state is held in composition only; the scroll-to-top effect also fires on first composition, not only on real sort/filter changes (the 0a06cb1 fix for rows moving during load).",
+      "recommendation": "Hoist the LazyListState into MainActivity (or rememberSaveableStateHolder per tab) and skip the scroll-to-top on first composition (track previous keys). Simplest: keep listState in MainActivity and only scroll to top when sort/filter keys actually change.",
+      "expected_benefit": "Users return to where they were in the list.",
+      "effort": "S",
+      "regression_risk": "Must keep the 0a06cb1 behavior (top stays in view while prices load on first launch).",
+      "verification": "Device/emulator: scroll Ranking to row ~20, open it, press back: list is at row 1 today; after fix it stays at row ~20. Also switch tabs and back.",
+      "related": [
+        "UX-006",
+        "RC-04",
+        "ARC-001"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": "MERGED",
+      "status_reason": "Merged into ARC-001: same mechanism (Detail replaces the Scaffold + scroll-to-top on entry); ARC-001 also covers the Plan tab and detail state.",
+      "merged_into": "ARC-001"
+    },
+    {
+      "id": "UX-012",
+      "agent": "A04",
+      "title": "\"Rank N\" on the detail page changes with the current filters and sort",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "DetailScreen rank",
+          "lines": "94"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Rank text",
+          "lines": "120"
+        }
+      ],
+      "evidence": "rank = position in state.visible, i.e. after type/broker/watchlist/collection/history filters and the current sort. Under the score ring it reads as the score rank: sorted by \"Longest history\", MSFT may show \"Rank 1\"; with Watchlist filter \"Rank 2\"; filtered out → no rank.",
+      "problem": "Misleading number next to the score.",
+      "root_cause": "Reuses the list position.",
+      "recommendation": "Compute rank by score over all scored assets (\"Rank 28 of 60\"), independent of filters. Needs mockup only if the label changes.",
+      "expected_benefit": "Stable, meaningful rank.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Sort by History, open an asset: rank should not change.",
+      "related": [
+        "RC-04",
+        "ARC-005"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": "MERGED",
+      "status_reason": "Merged into ARC-005: same code line MainActivity.kt:94.",
+      "merged_into": "ARC-005"
+    },
+    {
+      "id": "UX-019",
+      "agent": "A04",
+      "title": "Crash card on MSFT names the 2000–2014 fall \"Financial crisis\" (known weak spot, very visible)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/CrashTest.kt",
+          "symbol": "name",
+          "lines": "79-90"
+        }
+      ],
+      "evidence": "Seen in app (detail-crash-card.png): \"Financial crisis -67 % · back in 14.5 y\" for Microsoft, a fall that began in the dot-com crash (Dec 1999). Logged by the builder as a known weakness of naming by trough date (D-11).",
+      "problem": "You decided to name by trough date. It costs: the most-viewed example in the README carries a wrong crisis name. Keep it or change it?",
+      "root_cause": "Naming by trough date (D-11).",
+      "recommendation": "Name long falls by peak and trough (\"Dot-com → financial crisis\") or by peak when the fall lasts > 3 y. Owner decision.",
+      "expected_benefit": "Credible crash test.",
+      "effort": "S",
+      "regression_risk": "CrashTest tests need updating.",
+      "verification": "MSFT card label after change.",
+      "related": [
+        "LOGIC-004"
+      ],
+      "mockups": [],
+      "decision_ref": "D-11",
+      "priority": null,
+      "final_status": "MERGED",
+      "status_reason": "Merged into LOGIC-004 (synthesis): same function CrashTest.name and same decision D-11; UX-019 is the visible MSFT example.",
+      "merged_into": "LOGIC-004"
+    }
+  ],
+  "clusters": [
+    {
+      "id": "RC-01",
+      "title": "Release identity and the update path were never designed",
+      "finding_ids": [
+        "RED-001",
+        "SYN-001",
+        "SYN-002",
+        "RED-004",
+        "ARC-011",
+        "LOGIC-008",
+        "ARC-015"
+      ],
+      "fundamental_fix": "One stable signing key stored as a repo secret; CI proves the new APK installs over the previous release and launches before the release is marked latest; one concurrency group.",
+      "fixes_made_unnecessary": [
+        "Per-release uninstall instructions",
+        "Any export feature built only to survive updates (SYN-001 export becomes optional)"
+      ]
+    },
+    {
+      "id": "RC-02",
+      "title": "Yahoo data is not normalised at the boundary",
+      "finding_ids": [
+        "LOGIC-001",
+        "LOGIC-002",
+        "RED-002",
+        "LOGIC-011"
+      ],
+      "fundamental_fix": "One normalisation step in YahooParser/Repository: exchange-local dates, one point per month, major currency units (GBp->GBP), outlier guard; checked against real responses recorded from a CI runner.",
+      "fixes_made_unnecessary": [
+        "Separate toMonthEnds calls in SavingsPlan/CrashTest/Compare/Sparkline",
+        "A03's 'prefer the bar dated on the 1st' heuristic",
+        "Per-screen currency workarounds for London listings"
+      ]
+    },
+    {
+      "id": "RC-03",
+      "title": "No load and error model between network and screens",
+      "finding_ids": [
+        "UX-003",
+        "ARC-008",
+        "ARC-004",
+        "LOGIC-007",
+        "ARC-003",
+        "RED-005",
+        "ARC-014"
+      ],
+      "fundamental_fix": "A small load controller in the ViewModel: one running job, typed errors, counts (loaded/failed/stale), data age; daily series fetched lazily for the detail page.",
+      "fixes_made_unnecessary": [
+        "Per-row raw error strings",
+        "Separate refresh-guard and progress-bar patches",
+        "Ad-hoc cancellation fixes in search"
+      ]
+    },
+    {
+      "id": "RC-04",
+      "title": "Navigation by swapping composables, with Ranking filters as hidden global state",
+      "finding_ids": [
+        "ARC-001",
+        "UX-001",
+        "ARC-005",
+        "UX-012",
+        "ARC-009",
+        "UX-006",
+        "UX-007",
+        "UX-002"
+      ],
+      "fundamental_fix": "Keep tabs alive with a SaveableStateHolder (Detail drawn over them); rank computed independently of filters; filters visible and resettable on the Ranking tab only; decide which filters persist.",
+      "fixes_made_unnecessary": [
+        "Separate scroll-restore hacks",
+        "Relabelling the rank",
+        "Plan tab state workarounds"
+      ]
+    },
+    {
+      "id": "RC-05",
+      "title": "User-added assets are a second-class copy of the curated model",
+      "finding_ids": [
+        "ARC-002",
+        "ARC-006",
+        "UX-002",
+        "UX-011",
+        "UX-013",
+        "RED-003",
+        "LOGIC-009"
+      ],
+      "fundamental_fix": "One add/remove use case: dedupe against curated symbols, derive region/segment from the exchange suffix, open the new asset, clean watchlist/compare on remove (with undo), add a prefs version key.",
+      "fixes_made_unnecessary": [
+        "Separate dedupe, compare-cleanup and broker-segment patches"
+      ]
+    },
+    {
+      "id": "RC-06",
+      "title": "No single place for wording, number formats and brand constants",
+      "finding_ids": [
+        "UX-004",
+        "LOGIC-010",
+        "UX-014",
+        "UX-015",
+        "LOGIC-005",
+        "ARC-012",
+        "ARC-013",
+        "UX-017",
+        "UX-018",
+        "UX-016"
+      ],
+      "fundamental_fix": "One Format/Glossary/Brand module (formatting in core so it is unit-tested; Locale.US everywhere while the UI is English; one string per glossary term; colours from Theme only).",
+      "fixes_made_unnecessary": [
+        "Screen-by-screen locale and sign fixes",
+        "Duplicate colour literals and disclaimer strings"
+      ]
+    }
+  ]
+}

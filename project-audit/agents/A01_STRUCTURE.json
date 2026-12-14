@@ -1,0 +1,610 @@
+{
+  "audit_version": 6,
+  "baseline_commit": "8d483cb",
+  "findings": [
+    {
+      "id": "ARC-001",
+      "agent": "A01",
+      "title": "Back from a detail page always lands at the top of the ranking; Plan tab choices reset on every tab switch",
+      "type": "DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "setContent / if (row != null)",
+          "lines": "88-146"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "RankingScreen listState + LaunchedEffect",
+          "lines": "90-94"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "SavingsScreen rememberSaveable",
+          "lines": "56-59"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "showCrash early return",
+          "lines": "73-78"
+        }
+      ],
+      "evidence": "MainActivity.kt:89-103 renders DetailScreen INSTEAD of the Scaffold with the tabs, so RankingScreen leaves composition when a row is opened. Its rememberLazyListState (rememberSaveable-backed) is discarded, and on return the LaunchedEffect at RankingScreen.kt:92 (keys sort,type,broker,minYears,query,refreshing,collection) starts again and calls listState.scrollToItem(0). Same mechanism: tabs are a plain `when (tab)` (MainActivity.kt:126-143) with no SaveableStateHolder, so SavingsScreen's rememberSaveable symbol/amount/years (SavingsScreen.kt:56-58) are dropped on every tab switch; DetailScreen returns early for CrashScreen (DetailScreen.kt:74-77), so detail scroll position and chart range (PriceChart.kt:54-55) reset after the crash test. Static proof (rung 5); not seen on a device.",
+      "problem": "Browsing the ranking (open #30, back, open #31...) forces the user to scroll down again every time. The Plan tab forgets the asset, amount and years as soon as the user looks at another tab. This is the main browse loop of the app.",
+      "root_cause": "Navigation implemented by swapping composables without a SaveableStateHolder; scroll-to-top effect keyed on values that are unchanged on re-entry also fires on re-entry.",
+      "recommendation": "Keep the tab content composed and render Detail on top of it (Box overlay), or wrap each tab and the detail in rememberSaveableStateHolder().SaveableStateProvider(key). Make the scroll-to-top fire only when a filter key really changes (remember the previous keys with rememberSaveable and compare) and not on refreshing=false after the user has scrolled. Simplest: SaveableStateProvider per tab + skip first run of the LaunchedEffect.",
+      "expected_benefit": "Users keep their place in the ranking and their savings-plan setup; less re-scrolling on every detail visit.",
+      "effort": "S",
+      "regression_risk": "Scroll-to-top while prices load (fixed in 0a06cb1, regression watchlist) must keep working; overlay approach keeps two screens composed (memory trivial at 60 rows).",
+      "verification": "On device: scroll ranking to ~#30, open it, press back: today list is at #1; after fix it stays at #30. Plan: pick asset+amount, switch to Home and back: today defaults return.",
+      "related": [
+        "ARC-009"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-002",
+      "agent": "A01",
+      "title": "Adding a symbol that is already in the curated list replaces the curated entry for the session; its Delete button then removes the curated asset",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "addAsset / removeAsset",
+          "lines": "186-207"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "loadUniverse / addCustom / removeCustom",
+          "lines": "198-219"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Delete action",
+          "lines": "95"
+        }
+      ],
+      "evidence": "AddDialog (RankingScreen.kt:427-482) never checks whether the symbol is already listed. addAsset() (RankingViewModel.kt:191) filters out the existing curated Row and appends Row(Asset(custom=true, isin=null, brokers=[], region guessed from '.')). DetailScreen shows Delete when a.custom (line 95); removeAsset() calls repo.removeCustom(), which deletes the symbol's history cache file (Repository.kt:218), and drops the row from state. On next launch loadUniverse() filters the duplicate out (Repository.kt:201-202) so the curated entry returns, but the custom entry stays in prefs forever.",
+      "problem": "For the rest of the session the curated asset loses its ISIN (ISIN search stops finding it), its curated name/type and, for ETFs, its segment (isin null -> always ETF_UCITS in BrokerRules.segment), so broker estimates can change. Deleting it makes a curated asset vanish until restart and leaves an orphan prefs entry.",
+      "root_cause": "No duplicate check between user-added and curated universes; 'custom' flag is set on the replacement row.",
+      "recommendation": "In addAsset: if the symbol (case-insensitive) is already in rows, just open/star it and do not write a custom entry (or show 'already in the list'). Simplest: return early and open the existing detail.",
+      "expected_benefit": "Curated metadata stays correct; no accidental removal of curated assets.",
+      "effort": "S",
+      "regression_risk": "Low; add flow only.",
+      "verification": "Add 'MSFT' via 'Add as symbol': today the detail loses the ISIN and shows a Delete icon. After fix: no duplicate row, no Delete.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-12",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-003",
+      "agent": "A01",
+      "title": "Search in the Add dialog can show a stale 'Search failed: ... was cancelled' message",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "search",
+          "lines": "184"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "AddDialog LaunchedEffect(query)",
+          "lines": "433-441"
+        }
+      ],
+      "evidence": "vm.search wraps a suspend call in runCatching, which also catches CancellationException. When the user keeps typing while a request is in flight, the old LaunchedEffect is cancelled; withContext(IO) throws CancellationException on return, runCatching turns it into Result.failure, and the cancelled coroutine still runs .onFailure { error = \"Search failed: ${it.message}\" } and searching = false. If the new query is shorter than 2 chars (effect returns early with error=null) the stale message stays. Reasoned from kotlinx.coroutines semantics; not reproduced.",
+      "problem": "Confusing 'Search failed' text and a spinner that turns off while the newer search still runs.",
+      "root_cause": "runCatching around a suspend call (swallows cancellation).",
+      "recommendation": "In search(): catch Exception but rethrow CancellationException (or use a small suspendRunCatching helper). Same pattern in fetch()/Repository.history is harmless but worth the same helper.",
+      "expected_benefit": "Correct search feedback.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Type 'app', wait ~0.5 s, then delete to 'a' while the request is in flight: message should stay empty.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-004",
+      "agent": "A01",
+      "title": "Refresh can be tapped repeatedly and each tap queues a full re-download of every asset; duplicate fetches write the same cache file concurrently",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "load / fetch",
+          "lines": "132-163"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Refresh button",
+          "lines": "109"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "history",
+          "lines": "222-236"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/YahooClient.kt",
+          "symbol": "get",
+          "lines": "298-317"
+        }
+      ],
+      "evidence": "load(force=true) launches one coroutine per asset (~60) with no handle to cancel the previous batch and no guard while state.refreshing; the Refresh button stays enabled. Each fetch makes 2 HTTP calls (monthly max + daily 5y). Concurrency is capped by Semaphore(4) (RankingViewModel.kt:125), so it is 4 at a time, not 60, but three taps queue ~360 requests. Two jobs for the same symbol can write filesDir/history/<sym>.json at the same time with non-atomic File.writeText (Repository.kt:229). The progress bar is driven by Row.loading, which the first finishing job clears, so it disappears while the second batch is still downloading. 429 retries (3x, 1.5/3/4.5 s) hold a semaphore permit and ignore Retry-After.",
+      "problem": "More rate-limiting from Yahoo (D-01, unofficial endpoint), wasted mobile data, and a small chance of a corrupted cache file (recovered by re-download, but if offline the stale fallback also fails -> error row).",
+      "root_cause": "No single owner/Job for a load; cache writes not atomic.",
+      "recommendation": "Keep the load Job and ignore (or cancel and restart) while one is running; disable Refresh while refreshing; write cache via temp file + renameTo; optionally honor Retry-After.",
+      "expected_benefit": "Fewer requests, no duplicate downloads, safe cache.",
+      "effort": "S",
+      "regression_risk": "Refresh after a failed load must still work.",
+      "verification": "Instrument request count (OkHttp interceptor log) and tap Refresh 3x quickly: today ~6x the requests of one load; after fix 2 per asset.",
+      "related": [
+        "ARC-008"
+      ],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-005",
+      "agent": "A01",
+      "title": "The detail page's 'Rank N' depends on whatever filters are set on the Ranking tab, even when the page is opened from Home or Compare",
+      "type": "DESIGN_ISSUE",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "DetailScreen rank argument",
+          "lines": "94"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState.visible",
+          "lines": "88-114"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "Rank label",
+          "lines": "120"
+        }
+      ],
+      "evidence": "rank = state.visible.indexOfFirst{...}+1 (MainActivity.kt:94). visible applies the search query, watchlist-only, collection, type, broker and minYears filters (RankingViewModel.kt:90-100). Examples from the code: search 'microsoft' -> Microsoft shows 'Rank 1'; tap a collection on Home (sets state.collection) then open a watchlist card -> rank within that collection; an asset filtered out (e.g. history < minYears, or not at the chosen broker) shows no rank at all. The label just says 'Rank N' with no context. CI screenshot detail.png shows 'Rank 28' (default filters).",
+      "problem": "The headline number next to the score changes meaning silently depending on hidden state from another tab; users can read 'Rank 1' as 'best overall'.",
+      "root_cause": "Rank is derived from a view-filtered list instead of from the scored universe.",
+      "recommendation": "Compute rank among all scored assets (same minYears rule or none) for the detail page, or keep filtered rank but say so ('#3 in this list'). Needs mockup if the label changes.",
+      "expected_benefit": "A rank that means the same thing everywhere.",
+      "effort": "S",
+      "regression_risk": "Ranking list numbers (filtered position) stay as they are unless the owner wants otherwise.",
+      "verification": "Search 'microsoft' on Ranking, open it: today 'Rank 1'; after fix the same rank as with no filter.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-006",
+      "agent": "A01",
+      "title": "Removing an added asset leaves it in the compare list (and watchlist); with four compared, the + button then adds nothing",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "setCompare / addCompare / removeAsset",
+          "lines": "173-175,204-207"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "chosen / add button",
+          "lines": "181,203-204"
+        }
+      ],
+      "evidence": "removeAsset() only drops the row; state.compare keeps the symbol. CompareScreen counts chosen = compare.mapNotNull{row} (line 181), so with [A,B,C,X] and X removed it shows 3 chips and the + button (line 203). Picking D calls setCompare((compare + D).distinct().take(4)) = [A,B,C,X]: D is silently dropped and the picker closes. The watchlist prefs also keep the removed symbol (re-adding it later shows it starred).",
+      "problem": "A dead + button in this edge case; orphan symbols in prefs.",
+      "root_cause": "Derived lists not cleaned when an asset is removed.",
+      "recommendation": "In removeAsset also remove the symbol from compare (and decide with the owner whether to unstar it). Or make addCompare count only symbols that still have rows.",
+      "expected_benefit": "Compare always accepts a new pick when it shows +.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Add custom X, compare A,B,C,X, delete X, press + and pick D: today nothing happens.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-007",
+      "agent": "A01",
+      "title": "Window background ignores the dark mode choice: light grey flash at start in dark mode",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/res/values/colors.xml",
+          "symbol": "window_bg",
+          "lines": "2"
+        },
+        {
+          "path": "app/src/main/res/values-night/themes.xml",
+          "symbol": "Theme.VibeStocks",
+          "lines": "2-4"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "themeMode",
+          "lines": "54-63"
+        }
+      ],
+      "evidence": "window_bg is #F3F5F9 and is defined only in values/ (no values-night/colors.xml), so both the light and the night XML theme paint a light grey window. The in-app choice (prefs 'ui'/'theme') only reaches Compose, not the window theme. With dark mode chosen (pure black, D-09) the window shows light grey until the first Compose frame on every cold start, and under edge-to-edge during any frame Compose has not drawn. Duration not measured (no device).",
+      "problem": "A white flash on every launch for dark-mode users, which the pure-black theme was meant to avoid.",
+      "root_cause": "Theme choice stored in app prefs and applied only inside Compose.",
+      "recommendation": "Add values-night/colors.xml with window_bg #000000 (covers 'follow phone'), and for an explicit in-app choice call AppCompatDelegate/UiModeManager.setApplicationNightMode (API 31+) or set window.setBackgroundDrawable before setContent based on prefs.",
+      "expected_benefit": "No flash at launch in dark mode.",
+      "effort": "S",
+      "regression_risk": "Light mode must stay unchanged.",
+      "verification": "Cold-start with dark chosen on a light phone, record screen: today a light frame appears first.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-09",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-008",
+      "agent": "A01",
+      "title": "Single unofficial data source with no app-level failure state: every row shows raw exception text when Yahoo blocks or the phone is offline",
+      "type": "RISK",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/YahooClient.kt",
+          "symbol": "get",
+          "lines": "298-317"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "fetch catch",
+          "lines": "155-157"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "row subtitle",
+          "lines": "299,351"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "error text",
+          "lines": "127"
+        }
+      ],
+      "evidence": "Errors travel as Exception.message into Row.error and are printed as is: e.g. 'HTTP 401 from Yahoo Finance', OkHttp's 'Unable to resolve host \"query1.finance.yahoo.com\"...', or a kotlinx.serialization message if Yahoo returns an HTML consent page. Nothing detects 'all assets failed' or distinguishes offline / rate-limited / endpoint changed. The client sends a spoofed Chrome User-Agent (YahooClient.kt:304); if Yahoo starts requiring cookie+crumb for v8 chart (as it did for v7 quote), first-install users see ~60 error rows and existing users silently stay on stale cache with only 'fetched <date>' at the bottom of the detail page as a hint.",
+      "problem": "Owner decided on Yahoo (D-01). The cost: the app's failure mode is invisible or cryptic. Keep the decision; make the failure visible.",
+      "root_cause": "No error model between data layer and UI.",
+      "recommendation": "Map exceptions in Repository to a small sealed type (Offline, RateLimited, NotFound, SourceChanged) and show one banner on the Ranking/Home when most rows fail or data is stale > N days; show short text per row. Needs mockup for the banner.",
+      "expected_benefit": "Users understand what is wrong; the owner learns quickly when Yahoo changes.",
+      "effort": "M",
+      "regression_risk": "Row error texts change; screenshots.",
+      "verification": "Airplane mode on a fresh install: today every row shows a host-resolution message.",
+      "related": [
+        "ARC-004"
+      ],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-009",
+      "agent": "A01",
+      "title": "User choices are stored in two places by two owners, and several are not remembered at all (broker, sort, history filter, compare list)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "prefs 'ui'",
+          "lines": "50,65-70,138"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "prefs 'vibestocks'",
+          "lines": "195,240-246"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState",
+          "lines": "55-72"
+        }
+      ],
+      "evidence": "Theme and list style are read/written directly by MainActivity in prefs 'ui'; watchlist and custom assets by Repository in prefs 'vibestocks'. Sort, type, broker, minYears, collection and the compare list live only in the ViewModel and reset on every app start; Savings picks reset even on tab switch (ARC-001). A user of one broker (the README pitches broker filtering, D-02) must re-pick it each launch.",
+      "problem": "Inconsistent 'what is remembered' and persistence logic spread across Activity and Repository (harder to back up/migrate, see C2/C3 with Behavior).",
+      "root_cause": "Settings added feature by feature without a settings owner.",
+      "recommendation": "Move theme/list style into Repository (one settings API), and ask the owner which filters should be remembered (at least broker and compare list are good candidates).",
+      "expected_benefit": "One place for persisted state; less re-picking.",
+      "effort": "S",
+      "regression_risk": "Upgrade must keep existing 'ui' prefs keys.",
+      "verification": "Restart the app after choosing a broker: today 'Broker: Any'.",
+      "related": [
+        "ARC-001"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-010",
+      "agent": "A01",
+      "title": "Gradle 'skip :app without SDK' check is duplicated in two files and skips silently",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "settings.gradle.kts",
+          "symbol": "hasAndroidSdk",
+          "lines": "31-36"
+        },
+        {
+          "path": "build.gradle.kts",
+          "symbol": "buildscript hasAndroidSdk",
+          "lines": "1-16"
+        }
+      ],
+      "evidence": "The same three-way SDK detection is copy-pasted in settings.gradle.kts and build.gradle.kts; if they diverge, :app is included without AGP on the classpath (plugin not found) or vice versa. Without an SDK, `./gradlew build` succeeds having built only :core, with no message. Verified here: `./gradlew :core:test` ran without SDK (BUILD SUCCESSFUL, 22 tests). The check tests only that ANDROID_HOME is set, not that it is valid.",
+      "problem": "Low cost today (works in CI and here); a future edit to one copy breaks builds confusingly, and a green local build can mean 'app not built'.",
+      "root_cause": "Workaround for AGP needing the root classloader.",
+      "recommendation": "Keep the trick, but log a clear line when :app is skipped (logger.lifecycle in settings) and put the detection in one place (e.g. set a gradle.extra in settings and read it in build.gradle.kts).",
+      "expected_benefit": "Fewer surprises for whoever builds locally.",
+      "effort": "S",
+      "regression_risk": "Build config only; verify CI still builds.",
+      "verification": "Run ./gradlew projects with and without ANDROID_HOME.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-011",
+      "agent": "A01",
+      "title": "README screenshot job relies on fixed sleeps, fixed pixel taps and live Yahoo data, and commits whatever it captured",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "scripts/screenshots.sh",
+          "symbol": "whole script",
+          "lines": "26-85"
+        },
+        {
+          "path": ".github/workflows/android.yml",
+          "symbol": "screenshots job / Commit screenshots",
+          "lines": "50-83"
+        }
+      ],
+      "evidence": "Fixed waits (sleep 150 for first load, 12-15 s per launch), taps at fixed pixels for the star (1005 212) and chart points (330/900 1160), swipes by pixel distance to reach sections. Nothing checks that the captured state is the intended one; any layout change, slow Yahoo response or 429 produces wrong screenshots that are committed to README automatically. The commit step does `git pull --rebase` then push; a concurrent push still fails (run 12, owner profile).",
+      "problem": "README can silently show error rows or the wrong section after a UI change; occasional red CI runs from the push race.",
+      "root_cause": "Screenshot automation without assertions.",
+      "recommendation": "Drive states with launch extras instead of taps (e.g. --es watch EUNL.DE,V, --es scrollTo years), check a UI dump (adb shell uiautomator dump | grep expected text) before each shot and fail the job if absent; retry the push 3x with re-rebase.",
+      "expected_benefit": "Trustworthy README screenshots; fewer flaky runs.",
+      "effort": "S",
+      "regression_risk": "CI only.",
+      "verification": "Change detail layout spacing and rerun: today shots shift silently.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-03",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-012",
+      "agent": "A01",
+      "title": "Duplicated UI constants and small dead code across screens",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Format.kt",
+          "symbol": "Positive/Negative/scoreColor literals",
+          "lines": "15-34"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "Mint, money(), monthYear",
+          "lines": "47-48,74"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "monthYear, 0xFFFF8A7A",
+          "lines": "52,176"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "EUNL.DE",
+          "lines": "100"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "EUNL.DE",
+          "lines": "61"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "unused Info import",
+          "lines": "29"
+        },
+        {
+          "path": "app/build.gradle.kts",
+          "symbol": "ui-tooling-preview",
+          "lines": "43"
+        }
+      ],
+      "evidence": "Brand colors are re-declared as literals outside Theme.kt (Format.kt 6x, SavingsScreen private Mint, CrashScreen 0xFFFF8A7A); the benchmark symbol 'EUNL.DE' is hard-coded in two files; 'ETF'/'Stock' labelling repeated 5x; the disclaimer string 4x; MMM yyyy formatter twice; the 'dark result card' styling twice (Savings/Crash). Number formatting mixes Locale.US (pct, Compare, Savings money) with Locale.getDefault (PriceChart.kt:84 money, month names in Crash/Savings/PriceChart) - flagged to Behavior for C5. Dead: unused Info import; ui-tooling-preview with no @Preview; per-asset Asset.brokers lists supported by BrokerRules.offers but unused in assets.json and always empty from addAsset.",
+      "problem": "A palette or benchmark change needs edits in several files; easy to miss one. Low severity at ~3,500 lines.",
+      "root_cause": "Fast feature-by-feature growth.",
+      "recommendation": "Add a small Brand/Benchmark object (colors, BENCHMARK_SYMBOL, typeLabel(), DISCLAIMER) and use it; remove unused import/dependency. No visual change.",
+      "expected_benefit": "Easier consistent changes.",
+      "effort": "S",
+      "regression_risk": "Visual regressions if a literal is mapped to the wrong token; compare CI screenshots.",
+      "verification": "grep for 0xFF literals outside Theme.kt and for EUNL.DE.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-013",
+      "agent": "A01",
+      "title": "Domain rules that decide what users see live in UI code and are untested (collections, sort, compare growth)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "UiState.members / visible",
+          "lines": "74-114"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "growthSeries",
+          "lines": "245-253"
+        }
+      ],
+      "evidence": "core is clean (pure Kotlin, 22 passing tests, no Android types) but the collection rules (e.g. 'Never lost over 5 years' = positive5y >= 0.999, 'Smoothest' = top 10 by R\u00b2 with cagr > 0), ranking sort/tie-break rules and the Compare '1,000 became' series are in app/ui, where no tests run. visible/members are getters recomputed on every access (Home calls members() per collection per recomposition) - cheap at 60 rows.",
+      "problem": "The rules behind owner-facing numbers can regress without any test failing (CI runs only :core:test).",
+      "root_cause": "Boundary drawn by file location rather than by 'is this a rule'.",
+      "recommendation": "Move Preset membership, sort comparators and growthSeries into core (pure functions over Metrics/PricePoint) and add a few tests. No behavior change.",
+      "expected_benefit": "Rules become testable in CI.",
+      "effort": "S",
+      "regression_risk": "Pure refactor; screenshots unchanged.",
+      "verification": "After move, :core:test covers the collections.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-014",
+      "agent": "A01",
+      "title": "Small main-thread I/O: universe/prefs load on refresh and a file stat in every recomposition of the detail page",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "init / load",
+          "lines": "127-143"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "init, loadUniverse, lastUpdated",
+          "lines": "195-204,248"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/MainActivity.kt",
+          "symbol": "lastUpdated argument",
+          "lines": "95"
+        }
+      ],
+      "evidence": "Repository construction (mkdirs, SharedPreferences), loadUniverse (reads and parses assets.json, ~720 lines) run on the main thread in ViewModel init and on every Refresh tap. vm.lastUpdated() does File.exists()/lastModified() inside composition, re-run on each state emission (about 60 while prices load).",
+      "problem": "Tiny today; StrictMode would flag it, and it grows with the planned bigger universe (roadmap).",
+      "root_cause": "Convenience.",
+      "recommendation": "Load the universe in viewModelScope on Dispatchers.IO; keep lastUpdated in Row (set when history is loaded).",
+      "expected_benefit": "Smoother start on slow phones.",
+      "effort": "S",
+      "regression_risk": "Initial empty state must render while loading.",
+      "verification": "Enable StrictMode in a debug build and open the app.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "ARC-015",
+      "agent": "A01",
+      "title": "Toolchain and libraries about two years old, no automated update checks; release built without R8",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/build.gradle.kts",
+          "symbol": "dependencies",
+          "lines": "37-55"
+        },
+        {
+          "path": "build.gradle.kts",
+          "symbol": "AGP/Kotlin versions",
+          "lines": "14-21"
+        },
+        {
+          "path": ".github/workflows/android.yml",
+          "symbol": "actions by major tag, contents: write",
+          "lines": "9-10,18-24,38,67"
+        }
+      ],
+      "evidence": "Kotlin 2.1.0, AGP 8.7.3, Compose BOM 2024.12.01, coroutines 1.9.0, OkHttp 4.12.0, kotlinx.serialization 1.7.3, targetSdk 35 (audit date Dec 2026). No Dependabot/Renovate config in .github. Third-party actions are pinned by major tag while the workflow has contents: write. material-icons-extended is shipped unminified (isMinifyEnabled=false, D-04), which makes the APK much larger than needed (size not measured; no build here).",
+      "problem": "Not broken (CI run 15 green). Drift makes later upgrades bigger and misses fixes; APK size cost of D-04.",
+      "root_cause": "No maintenance automation.",
+      "recommendation": "Add .github/dependabot.yml for gradle and github-actions (weekly). Optionally enable R8 with shrinkResources for release (owner decision D-04: ask), or replace extended icons with the few vectors used.",
+      "expected_benefit": "Smaller upgrade steps; smaller download.",
+      "effort": "S",
+      "regression_risk": "Library upgrades need a CI build + screenshot check.",
+      "verification": "Check APK size in the v0.1.15 release; run dependency updates report.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-04",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    }
+  ],
+  "clusters": []
+}

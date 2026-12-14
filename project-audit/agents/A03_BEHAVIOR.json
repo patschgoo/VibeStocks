@@ -1,0 +1,401 @@
+{
+  "audit_version": 6,
+  "baseline_commit": "8d483cb",
+  "findings": [
+    {
+      "id": "LOGIC-001",
+      "agent": "A03",
+      "title": "Monthly bars of non-US listings are probably filed under the previous month (UTC day, exchange time zone ignored)",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/YahooParser.kt",
+          "symbol": "parseChart",
+          "lines": "37-56"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/MetricsCalculator.kt",
+          "symbol": "toMonthEnds/yearReturns/monthlyTable",
+          "lines": "69-112"
+        }
+      ],
+      "evidence": "parseChart sets epochDay = floorDiv(ts, 86400) (line 53) and ignores meta.gmtoffset/exchangeTimezoneName. ASSUMPTION A1 (not checkable here, Yahoo unreachable): Yahoo stamps 1mo bars at local midnight on the 1st, i.e. 23:00/22:00 UTC of the previous day for CET listings. Probe P1 (real core code, evidence/A03/probes_output.txt): Europe/Berlin and Asia/Tokyo bars land on 2014-12-31 for Jan 2015; a +10 % January move shows in the December column of the month table; Europe/London loses one month per year (110 month-ends from 120 bars, Oct/Nov cells empty). C4 sim seed 42 Europe/Berlin: last full year's return 'shown=-2.1 % truth=-7.6 %' from step 1 (2022-01-03), and the newest month-end is dated last year on 3 Jan. 25 of 62 curated assets are non-US (.DE 17, .PA 3, .SW 2, .L 2, .AS 1, .CO 1), including the MSCI World benchmark EUNL.DE. The parser test fixture uses a UTC-midnight stamp for EUNL.DE (YahooParserTest.kt:12), so the test cannot catch this.",
+      "problem": "If A1 holds, for ~40 % of the universe every month in the monthly table is labelled one month early, calendar-year returns are January-to-January (feeding Positive years, 15 score points, and the year bars), crash peak/trough/recovery dates and crisis names shift a month, savings-plan buy months shift, and London listings drop a month each summer. Nothing crashes, so it would go unnoticed.",
+      "root_cause": "Day bucketing in UTC instead of exchange-local time.",
+      "recommendation": "Bucket by exchange-local date: read meta.exchangeTimezoneName, convert with ZoneId (DST-correct), or at least add meta.gmtoffset before floorDiv. Simplest alternative for monthly bars only: take the month of (ts + 12 h). First confirm A1 by saving one real EUNL.DE and SAP.DE 1mo response as a test fixture from a GitHub Actions runner (it can reach Yahoo).",
+      "expected_benefit": "Correct month/year labels and year statistics for every European/Asian listing and the benchmark.",
+      "effort": "S",
+      "regression_risk": "Cached history files hold already-shifted days: bump a cache version or clear filesDir/history once on upgrade. US listings unaffected.",
+      "verification": "Confirm: fetch a real XETRA 1mo chart in CI and check timestamp % 86400 (82800/79200 = shifted). Fix: run probes.sh P1 and C4 (Europe/Berlin) \u2014 I4 and I7 must hold; add a fixture-based parser test.",
+      "related": [
+        "LOGIC-002",
+        "LOGIC-012"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-002",
+      "agent": "A03",
+      "title": "Savings plan, crash test, Compare and sparklines use the raw monthly series; metrics use one-point-per-month \u2014 the two can disagree",
+      "type": "SUSPECTED_DEFECT",
+      "severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/SavingsScreen.kt",
+          "symbol": "SavingsPlan.simulate(row.history!!.monthly \u2026)",
+          "lines": "102"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CrashScreen.kt",
+          "symbol": "CrashTest.episodes(monthly)",
+          "lines": "90,133"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/CompareScreen.kt",
+          "symbol": "growthSeries",
+          "lines": "130-138"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/SavingsPlan.kt",
+          "symbol": "simulate takeLast(months)",
+          "lines": "25"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/MetricsCalculator.kt",
+          "symbol": "toMonthEnds",
+          "lines": "69-73"
+        }
+      ],
+      "evidence": "MetricsCalculator collapses history.monthly with toMonthEnds because 'Yahoo's monthly series can contain extra rows (e.g. the current day, or dividend dates)' (its own KDoc, commit 0a06cb1). SavingsPlan, CrashTest, Compare growthSeries, Sparkline and CrashScreen lastDay read the raw list. Probe P2 (real code, assumption A2 = one extra live row): '15 years' plan buys 180 times over 179 distinct months, starts Feb 2012 not Jan 2012, buys twice in Dec 2026 (value 74,197 vs 74,937 on month ends). C4 sim with live row: invariant I5 breaks at step 1 (2022-01-03). Also toMonthEnds keeps the latest-dated row of a month (pinned by test extraRowsInAMonthAreCollapsed), so a mid-month dividend-date row would replace the real month close (LOW confidence: depends on Yahoo).",
+      "problem": "'Months below paid-in N of 180' and the plan start can be off by a month; crash-test depths/durations and the Max drop tile come from different series; buys/months counts are row counts, not months.",
+      "root_cause": "PriceHistory.monthly is not normalised at one place; each consumer decides.",
+      "recommendation": "Normalise once: have Repository/YahooClient store month-ends (or expose history.monthEnds) and make every consumer use it; for a month with several rows prefer the bar dated on the 1st unless it is the current month. Simplest: call MetricsCalculator.toMonthEnds in SavingsPlan.simulate and CrashTest.usable.",
+      "expected_benefit": "One consistent monthly series: plan amounts, crash test and stats agree.",
+      "effort": "S",
+      "regression_risk": "Changes savings-plan and crash-test numbers slightly; update the 2 related tests.",
+      "verification": "Probe P2 and C4 run with liveRow=true: I5 must hold after the fix.",
+      "related": [
+        "LOGIC-001"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-003",
+      "agent": "A03",
+      "title": "Short histories: 24 points (1.9 years) are scored, and the 5-year component is filled from one positive calendar year",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/MetricsCalculator.kt",
+          "symbol": "MIN_MONTHS",
+          "lines": "11-15"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Scoring.kt",
+          "symbol": "score",
+          "lines": "26-36"
+        }
+      ],
+      "evidence": "Probe P3: 23 points -> not scored; 24 points -> years=1.92, fullYears=1, score 81.1. pos5 falls back to positiveYears (Scoring.kt:30), so one up year earns 15/15 for 'Positive 5-year periods'. The x0.85 factor is the only penalty.",
+      "problem": "You decided short histories are scaled down and <2 y not scored (D-05). It costs: a 2-year riser can outrank decades-long steady assets on Home/Compare/Savings (the ranking hides <5 y by default). Keep it or change it?",
+      "root_cause": "Owner formula.",
+      "recommendation": "Owner choice. Options: require 24 month-to-month returns (25 points); give the 5-year component 0 or a neutral 0.5 without 5 y of data.",
+      "expected_benefit": "Scores of young assets mean what the README says.",
+      "effort": "S",
+      "regression_risk": "Changes scores of assets with <5 y history only.",
+      "verification": "Re-run probe P3.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-05",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-004",
+      "agent": "A03",
+      "title": "Crash names depend only on the trough month, so long or late-bottoming falls get the wrong crisis",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/CrashTest.kt",
+          "symbol": "name",
+          "lines": "79-92"
+        }
+      ],
+      "evidence": "Probe P6: peak 1999-12 / trough 2009-02 -> 'Financial crisis' (the logged MSFT case); peak 2021-11 / trough 2023-10 -> 'Drop of 2023' although it is the 2022 rate shock; trough 2008-01 after a 2007-10 peak -> 'Financial crisis'.",
+      "problem": "You decided crashes are named by trough date (D-11). It costs mislabels for falls that span crises or bottom just outside a window. Keep it or change it?",
+      "root_cause": "Owner choice.",
+      "recommendation": "Name by the crisis window that overlaps the peak-to-trough span most; fall back to 'Drop of <peak year>'. Shown text changes, so needs mockup.",
+      "expected_benefit": "Familiar names that match what users remember.",
+      "effort": "S",
+      "regression_risk": "Names change for some episodes; update namesKnownCrises test.",
+      "verification": "Probe P6 table.",
+      "related": [
+        "LOGIC-001"
+      ],
+      "mockups": [],
+      "decision_ref": "D-11",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-005",
+      "agent": "A03",
+      "title": "Small negative values show as '+0' in red month cells and as '-0 %' elsewhere",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/MonthlyTable.kt",
+          "symbol": "Cell",
+          "lines": "60-72"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/Format.kt",
+          "symbol": "pct",
+          "lines": "8-13"
+        }
+      ],
+      "evidence": "Probe P5 with the same format calls: month -0.4 % -> cell text '+0' on a red cell (roundToInt then %+d); pct(-0.004, 0) -> '-0 %'; pct(-0.0004) -> '-0.0 %'. Positive tiny values show '+0' on green.",
+      "problem": "Sign and color contradict; '-0 %' reads like a glitch (e.g. 'Now below high by -0 %').",
+      "root_cause": "Rounding after choosing the color; no zero rule.",
+      "recommendation": "Pick color and sign from the rounded value; render rounded zero as '0' (neutral). Tiny visual change \u2014 show the owner before/after.",
+      "expected_benefit": "Consistent signs and colors.",
+      "effort": "S",
+      "regression_risk": "None beyond these cells.",
+      "verification": "Unit test for a pure formatting helper with -0.004, 0, 0.004.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-006",
+      "agent": "A03",
+      "title": "Chart header computes the change backwards when dragging left of a pinned point",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "InteractivePriceChart",
+          "lines": "87-101"
+        }
+      ],
+      "evidence": "hover != null -> a = pinA ?: 0, b = hover (line 88) with no min/max, unlike the two-pin case (line 89). With hover left of pinA the text reads '<change> since <later date>', change = v(earlier)/v(later)-1, and yrs<0 hides '/yr'. Static trace (rung 5).",
+      "problem": "Wrong sign and wrong reference date while reading the chart.",
+      "root_cause": "Missing ordering in the hover branch.",
+      "recommendation": "Use minOf/maxOf for (pinA, hover) as in the two-pin branch.",
+      "expected_benefit": "Correct reading while dragging.",
+      "effort": "S",
+      "regression_risk": "None.",
+      "verification": "Pin a point, drag left of it: header must show the earlier date as 'since'.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-007",
+      "agent": "A03",
+      "title": "Refresh can be stacked: each tap re-downloads all ~124 responses, overlapping writes, silent stale fallback",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingViewModel.kt",
+          "symbol": "load/fetch",
+          "lines": "132-163"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "history",
+          "lines": "42-56"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/RankingScreen.kt",
+          "symbol": "Refresh IconButton",
+          "lines": "109"
+        }
+      ],
+      "evidence": "load(force=true) launches a new fetch per asset without cancelling running ones or checking refreshing; force uses maxAge 0 (2 requests/asset). Semaphore(4) and 3 retries on 429 (YahooClient.kt:56) limit parallelism, but failures fall back to any stale file with no age limit and no flag in the row; f.writeText is not atomic (two jobs can write the same file).",
+      "problem": "Free unofficial endpoint (D-01) rate-limits; repeated taps raise the chance of 429, and users then see old prices without knowing.",
+      "root_cause": "No in-flight guard; no 'stale' state in Row.",
+      "recommendation": "Ignore refresh while refreshing (or cancel the previous jobs); write to a temp file and rename; carry a 'stale since <date>' flag into Row (any visible indicator needs mockup).",
+      "expected_benefit": "Fewer requests, honest freshness.",
+      "effort": "S",
+      "regression_risk": "Refresh behavior; low.",
+      "verification": "Unit-test Repository with a fake client that throws; check flag.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": "D-01",
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-008",
+      "agent": "A03",
+      "title": "Auto Backup copies the price cache; on restore it looks freshly downloaded for 24 h",
+      "type": "RISK",
+      "severity": "LOW",
+      "confidence": "MEDIUM",
+      "locations": [
+        {
+          "path": "app/src/main/AndroidManifest.xml",
+          "symbol": "android:allowBackup",
+          "lines": "7"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "cacheDir/lastUpdated",
+          "lines": "16,44,68"
+        }
+      ],
+      "evidence": "allowBackup=true, no fullBackupContent/dataExtractionRules; history cache lives in filesDir/history (~80 KiB per asset in probe P7, ~5 MB for 62) and freshness = file mtime. Restored files get the restore time as mtime (standard file restore), so old prices pass the 24 h check and 'Last updated' shows the restore time. Static (rung 5).",
+      "problem": "After moving to a new phone, rankings can show weeks-old data labelled as fresh for a day; backup quota spent on re-downloadable data.",
+      "root_cause": "Re-downloadable cache stored in backed-up storage, freshness from mtime.",
+      "recommendation": "Store the cache in context.cacheDir (excluded from backup) or exclude 'history/' in backup rules; or store fetchedAt inside the JSON. Prefs (watchlist, custom assets, theme) should stay backed up.",
+      "expected_benefit": "Correct freshness after restore; smaller backups.",
+      "effort": "S",
+      "regression_risk": "First launch after the change refetches everything once.",
+      "verification": "adb backup/restore (bmgr) on emulator, then check lastUpdated.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-009",
+      "agent": "A03",
+      "title": "Custom assets saved by v0.1.1\u2013v0.1.7 keep the old 3-broker list after upgrade",
+      "type": "DEFECT",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Models.kt",
+          "symbol": "BrokerRules.offers",
+          "lines": "66-67"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/data/Repository.kt",
+          "symbol": "customAssets",
+          "lines": "26-28"
+        }
+      ],
+      "evidence": "1dedb72 saved custom assets with brokers picked from TR/SC/IBKR_US and name=symbol; since 748ef8f new ones are saved with brokers=[] and region set. Explicit lists win in BrokerRules.offers. Probe C2: old saved asset {brokers:[TR,IBKR_US]} -> shown at [TR] only; current rules give 27. Its name also stays the symbol (renaming only happens on add).",
+      "problem": "Wrong broker availability and a bare symbol as name for anything added in the first versions (likely only the owner's own phone).",
+      "root_cause": "No migration of saved custom assets; no version marker in prefs.",
+      "recommendation": "On load, clear explicit broker lists of custom assets and fill region from the symbol (as the add dialog does); optionally refresh the name from the fetched history. Add a prefs version key.",
+      "expected_benefit": "Upgraded installs behave like fresh ones.",
+      "effort": "S",
+      "regression_risk": "None for curated assets.",
+      "verification": "Probe C2 shows 27 brokers after the fix.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-010",
+      "agent": "A03",
+      "title": "Detail page shows two different 'per year' growth numbers (+22.9 %/yr vs +24.4 %)",
+      "type": "DESIGN_ISSUE",
+      "severity": "LOW",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/PriceChart.kt",
+          "symbol": "header",
+          "lines": "93-101"
+        },
+        {
+          "path": "app/src/main/java/com/vibestocks/app/ui/DetailScreen.kt",
+          "symbol": "StatTile Growth / yr",
+          "lines": "133"
+        }
+      ],
+      "evidence": "Seen in the app (docs/screenshots/detail.png, CI v0.1.15, MSFT): chart header '+22.9 %/yr' (default 'Price' mode, no dividends) directly above the tile 'Growth / yr +24.4 %' (dividends reinvested). Both correct by their definitions.",
+      "problem": "Same label, two values on one screen; users can't tell which is the asset's growth.",
+      "root_cause": "Chart defaults to price-only while every metric is total return.",
+      "recommendation": "Options: default the chart to 'With dividends' so the numbers match, or label the header '/yr price only'. Needs mockup.",
+      "expected_benefit": "One consistent growth figure.",
+      "effort": "S",
+      "regression_risk": "Chart default changes.",
+      "verification": "Compare chart header and tile for MSFT at Max.",
+      "related": [],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    },
+    {
+      "id": "LOGIC-011",
+      "agent": "A03",
+      "title": "Core tests miss the risky parts: no Scoring test, synthetic parser fixture, no test for raw-vs-month-end consumers",
+      "type": "OPPORTUNITY",
+      "severity": "MEDIUM",
+      "confidence": "HIGH",
+      "locations": [
+        {
+          "path": "core/src/test/kotlin/com/vibestocks/core/YahooParserTest.kt",
+          "symbol": "sample",
+          "lines": "8-15"
+        },
+        {
+          "path": "core/src/main/kotlin/com/vibestocks/core/Scoring.kt",
+          "symbol": "score",
+          "lines": "26-46"
+        }
+      ],
+      "evidence": "22 tests in 4 files, all pass locally (evidence/A03/core_tests_local_kotlinc.log). Scoring (the 0\u2013100 number the app ranks by) has no test; the Yahoo fixture is hand-made with a UTC-midnight stamp; SavingsPlan/CrashTest are never fed Yahoo-shaped extra rows; Format.kt is untestable because it sits in a Compose file.",
+      "problem": "The two suspected defects above would not be caught by CI, and a weight typo would silently re-rank everything.",
+      "root_cause": "Tests written against idealised inputs.",
+      "recommendation": "Add ScoringTest (bounds, weights sum, history factor at 2/6/10 y); record real chart responses (one US, one XETRA, one LSE, monthly+daily) from a CI runner into test resources; move pct/months/years into core so they can be unit-tested. probes.sh can seed these.",
+      "expected_benefit": "Regression net for the numbers users trust.",
+      "effort": "M",
+      "regression_risk": "None (tests only).",
+      "verification": "CI :core:test count rises; new tests fail on the current code for LOGIC-001/002 if the assumptions hold.",
+      "related": [
+        "LOGIC-001",
+        "LOGIC-002"
+      ],
+      "mockups": [],
+      "decision_ref": null,
+      "priority": null,
+      "final_status": null,
+      "status_reason": null
+    }
+  ],
+  "clusters": []
+}

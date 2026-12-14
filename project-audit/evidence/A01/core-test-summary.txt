@@ -1,0 +1,4 @@
+name="com.vibestocks.core.CrashTestTest" tests="5" failures="0" errors="0" name="vm" 
+name="com.vibestocks.core.MetricsTest" tests="10" failures="0" errors="0" name="vm" 
+name="com.vibestocks.core.SavingsPlanTest" tests="4" failures="0" errors="0" name="vm" 
+name="com.vibestocks.core.YahooParserTest" tests="3" failures="0" errors="0" name="vm" 
