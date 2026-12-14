@@ -8,6 +8,13 @@ PKG=com.vibestocks.app/.MainActivity
 mkdir -p "$OUT"
 
 adb install -r "$APK"
+# Never let a system "isn't responding" dialog (the emulator's launcher is slow) land in a screenshot.
+adb shell settings put global hide_error_dialogs 1
+shot() {
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
+  sleep 1
+  adb exec-out screencap -p > "$OUT/$1.png"
+}
 # Clean status bar (fixed clock, full battery, no notifications).
 adb shell settings put global sysui_demo_allowed 1
 adb shell am broadcast -a com.android.systemui.demo -e command enter
@@ -18,39 +25,39 @@ adb shell am broadcast -a com.android.systemui.demo -e command notifications -e 
 # First launch downloads all prices; give it time, then capture the ranking.
 adb shell am start -W -n $PKG
 sleep 150
-adb exec-out screencap -p > "$OUT/ranking.png"
+shot ranking
 
 # Later launches read the 24 h cache, so they are quick.
 adb shell am start -S -W -n $PKG --es type ETF --es broker TR
 sleep 15
-adb exec-out screencap -p > "$OUT/etfs-trade-republic.png"
+shot etfs-trade-republic
 
 adb shell am start -S -W -n $PKG --es symbol MSFT
 sleep 15
-adb exec-out screencap -p > "$OUT/detail.png"
+shot detail
 
 # Tap two dates on the chart to show the comparison readout.
 adb shell input tap 330 1160
 sleep 1
 adb shell input tap 900 1160
 sleep 2
-adb exec-out screencap -p > "$OUT/detail-compare.png"
+shot detail-compare
 adb shell input swipe 540 1900 540 300 400
 sleep 2
 adb shell input swipe 540 1900 540 300 400
 sleep 2
-adb exec-out screencap -p > "$OUT/detail-years.png"
+shot detail-years
 adb shell input swipe 540 1900 540 300 400
 sleep 2
 adb shell input swipe 540 1900 540 300 400
 sleep 2
-adb exec-out screencap -p > "$OUT/detail-months.png"
+shot detail-months
 
 # Dark mode (forced with a launch extra, so it does not depend on the emulator's setting).
 adb shell am start -S -W -n $PKG --es theme dark
 sleep 15
-adb exec-out screencap -p > "$OUT/ranking-dark.png"
+shot ranking-dark
 adb shell am start -S -W -n $PKG --es symbol MSFT --es theme dark
 sleep 15
-adb exec-out screencap -p > "$OUT/detail-dark.png"
+shot detail-dark
 ls -la "$OUT"
