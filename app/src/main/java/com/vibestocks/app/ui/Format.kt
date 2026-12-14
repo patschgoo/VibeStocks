@@ -1,6 +1,5 @@
 package com.vibestocks.app.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import java.util.Locale
@@ -23,9 +22,9 @@ fun months(m: Int): String = when {
 
 /** Gains and losses as text or lines: readable on both the light and the dark background. */
 val Positive: Color
-    @Composable get() = if (isSystemInDarkTheme()) Color(0xFF3DDC97) else Color(0xFF0A7F5F)
+    @Composable get() = if (LocalDark.current) Color(0xFF3DDC97) else Color(0xFF0A7F5F)
 val Negative: Color
-    @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFF8A7A) else Color(0xFFC0362C)
+    @Composable get() = if (LocalDark.current) Color(0xFFFF8A7A) else Color(0xFFC0362C)
 
 /** Solid fills that carry white text (bars, table cells), the same in both themes. */
 val PositiveFill = Color(0xFF0A7F5F)
@@ -33,7 +32,7 @@ val NegativeFill = Color(0xFFC0362C)
 
 @Composable
 fun scoreColor(score: Double): Color {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDark.current
     return when {
         score >= 75 -> if (dark) Color(0xFF3DDC97) else Color(0xFF0A7F5F)
         score >= 60 -> if (dark) Color(0xFF9BD84A) else Color(0xFF4F8A10)

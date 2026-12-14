@@ -25,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
@@ -71,7 +73,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RankingScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit) {
+fun RankingScreen(state: UiState, vm: RankingViewModel, dark: Boolean, onToggleTheme: () -> Unit, onOpen: (String) -> Unit) {
     var showInfo by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     val visible = state.visible
@@ -91,6 +93,9 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
                     }
                 },
                 actions = {
+                    IconButton(onClick = onToggleTheme) {
+                        Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) "Switch to light mode" else "Switch to dark mode")
+                    }
                     IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, "Refresh prices") }
                     IconButton(onClick = { showInfo = true }) { Icon(Icons.Default.Info, "How the score works") }
                     FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }

@@ -45,4 +45,12 @@ sleep 2
 adb shell input swipe 540 1900 540 300 400
 sleep 2
 adb exec-out screencap -p > "$OUT/detail-months.png"
+
+# Dark mode (forced with a launch extra, so it does not depend on the emulator's setting).
+adb shell am start -S -W -n $PKG --es theme dark
+sleep 15
+adb exec-out screencap -p > "$OUT/ranking-dark.png"
+adb shell am start -S -W -n $PKG --es symbol MSFT --es theme dark
+sleep 15
+adb exec-out screencap -p > "$OUT/detail-dark.png"
 ls -la "$OUT"

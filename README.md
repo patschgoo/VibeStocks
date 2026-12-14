@@ -12,9 +12,9 @@ crises and how long they took to recover.
 | --- | --- | --- | --- |
 | ![Ranking](docs/screenshots/ranking.png) | ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Detail](docs/screenshots/detail.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) |
 
-| Calendar years | Every month |
-| --- | --- |
-| ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) |
+| Calendar years | Every month | Dark mode | Dark detail |
+| --- | --- | --- | --- |
+| ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
 
 _Screenshots are taken automatically in an emulator with live data for every release._
 
@@ -34,7 +34,7 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   - a bar for every calendar year and a month-by-month table (every month of every year, color-coded)
   - where to buy it (estimated)
 - **Watchlist**: star any asset, then filter the ranking to your stars.
-- **Light and dark look** that follows your phone's setting, with its own app icon.
+- **Dark mode**: follows your phone's setting, or switch it yourself with the sun/moon button at the top. The app remembers your choice.
 - **Add anything**: search Yahoo Finance by name, symbol or ISIN and add the stock or ETF to the ranking.
 
 ## How the score works
