@@ -29,9 +29,12 @@ adb shell am start -S -W -n $PKG --es symbol MSFT
 sleep 15
 adb exec-out screencap -p > "$OUT/detail.png"
 
-# Drag along the chart to show the price readout.
-adb shell input swipe 300 1000 800 1000 1500
+# Tap two dates on the chart to show the comparison readout.
+adb shell input tap 330 1450
 sleep 1
+adb shell input tap 900 1450
+sleep 2
+adb exec-out screencap -p > "$OUT/detail-compare.png"
 adb shell input swipe 540 1900 540 300 400
 sleep 2
 adb shell input swipe 540 1900 540 300 400

@@ -2,10 +2,12 @@ package com.vibestocks.app.ui
 
 import androidx.compose.ui.graphics.Color
 import java.util.Locale
+import kotlin.math.abs
 
 fun pct(v: Double?, digits: Int = 1, signed: Boolean = false): String {
     if (v == null) return "–"
-    val s = String.format(Locale.US, "%.${digits}f %%", v * 100)
+    // Huge totals (e.g. +460606.3 %) read better without decimals and with separators.
+    val s = if (abs(v) >= 10) String.format(Locale.US, "%,.0f %%", v * 100) else String.format(Locale.US, "%.${digits}f %%", v * 100)
     return if (signed && v > 0) "+$s" else s
 }
 

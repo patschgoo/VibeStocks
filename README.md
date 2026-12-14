@@ -8,9 +8,13 @@ crises and how long they took to recover.
 
 **[Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
 
-| Ranking | ETFs at Trade Republic | Detail | Calendar years |
+| Ranking | ETFs at Trade Republic | Detail | Compare two dates |
 | --- | --- | --- | --- |
-| ![Ranking](docs/screenshots/ranking.png) | ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Detail](docs/screenshots/detail.png) | ![Calendar years](docs/screenshots/detail-years.png) |
+| ![Ranking](docs/screenshots/ranking.png) | ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Detail](docs/screenshots/detail.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) |
+
+| Calendar years | Every month |
+| --- | --- |
+| ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) |
 
 _Screenshots are taken automatically in an emulator with live data for every release._
 
@@ -20,11 +24,16 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   US-listed ETFs for comparison), with a 0–100 score.
 - **Sort** by score, growth per year, % positive years, % positive 5-year periods, % positive months,
   steadiness, smallest max drop, fastest recovery or history length.
-- **Filter** by Stocks / ETFs, by broker (Trade Republic, Scalable Capital, US broker only), by minimum
-  history length, and by search (name, symbol, ISIN).
-- **Detail page** per asset: log-scale price chart, all metrics, score breakdown and a bar for every
-  calendar year.
-- **Add your own** symbol (any Yahoo Finance symbol) with the brokers you know it's on.
+- **Filter** by Stocks / ETFs, by one of 27 brokers, by your watchlist, by minimum history length, and
+  by search (name, symbol, ISIN).
+- **Detail page** per asset:
+  - interactive price chart (1M, 6M, 1Y, 3Y, 5Y, 10Y, Max): drag to read the price on any date, tap two
+    dates to see the change between them (and per year), switch between price and price with dividends
+  - all metrics and the score breakdown
+  - a bar for every calendar year and a month-by-month table (every month of every year, color-coded)
+  - where to buy it (estimated)
+- **Watchlist**: star any asset, then filter the ranking to your stars.
+- **Add anything**: search Yahoo Finance by name, symbol or ISIN and add the stock or ETF to the ranking.
 
 ## How the score works
 
@@ -55,13 +64,25 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   history filter in mind.
 - Max drop and recovery use monthly closes, so short intra-month dips are smoothed out.
 
-## Broker availability (approximate)
+## Broker availability (estimated)
 
-Trade Republic and Scalable Capital don't publish a machine-readable instrument list. Availability is
-a **hand-curated flag per asset** in [`app/src/main/assets/assets.json`](app/src/main/assets/assets.json):
-large-cap stocks and UCITS ETFs are marked as available at both; US-domiciled ETFs (SPY, QQQ, …) are
-marked "US broker only", since EU retail brokers usually can't sell them (no PRIIPs KID). Always
-confirm in the broker's own app. ISINs are listed for convenience and should also be double-checked.
+Brokers like Trade Republic or Scalable Capital don't publish a machine-readable instrument list. So
+each of the 27 brokers in [`assets.json`](app/src/main/assets/assets.json) lists the **segments** it
+generally offers: US stocks, European stocks, UCITS ETFs, US-domiciled ETFs. An asset counts as
+available when its segment is covered. Some brokers (eToro, Revolut, N26, Bitpanda, XTB) only offer a
+selection, which the app marks. US-domiciled ETFs (SPY, QQQ, …) only show up at US brokers, since EU
+retail brokers usually can't sell them (no PRIIPs KID).
+
+Included: Trade Republic, Scalable Capital, finanzen.net zero, Smartbroker+, comdirect, Consorsbank, ING,
+DKB, flatex, onvista bank, maxblue, S Broker, 1822direkt, Baader Bank, DEGIRO, Interactive Brokers,
+LYNX, Saxo, Trading 212, XTB, Freedom24, eToro, Revolut, N26, Bitpanda, Robinhood (EU) and US brokers.
+Always confirm in the broker's own app. ISINs are listed for convenience and should also be checked.
+
+## Roadmap
+
+Next up: compare 2–4 assets, an MSCI World benchmark line, an EUR view for US stocks, and a savings plan
+simulator. Later: a much bigger ranked universe (S&P 500, DAX, STOXX 600, ~300 ETFs) via a nightly
+ranking file, dividends and ETF facts (TER, size), sectors, and a simple portfolio tracker.
 
 ## Build
 

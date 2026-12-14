@@ -34,18 +34,18 @@ private val MONTHS = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N
 fun MonthlyTable(points: List<PricePoint>, yearTotals: Map<Int, Double>) {
     val table = remember(points) { MetricsCalculator.monthlyTable(points) }
     if (table.isEmpty()) { Text("Not enough data"); return }
-    val cell = 26.dp
-    Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("", Modifier.width(40.dp))
+    val cell = 22.dp
+    Column(Modifier.horizontalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text("", Modifier.width(34.dp))
             MONTHS.forEach { Text(it, Modifier.width(cell), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-            Text("Year", Modifier.width(44.dp), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text("Year", Modifier.width(36.dp), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         table.keys.reversed().forEach { year ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(year.toString(), Modifier.width(40.dp), fontSize = 11.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(year.toString(), Modifier.width(34.dp), fontSize = 11.sp)
                 table.getValue(year).forEach { r -> Cell(r, Modifier.width(cell)) }
-                Cell(yearTotals[year], Modifier.width(44.dp), bold = true)
+                Cell(yearTotals[year], Modifier.width(36.dp), bold = true)
             }
         }
         Text(
@@ -67,7 +67,7 @@ private fun Cell(r: Double?, modifier: Modifier, bold: Boolean = false) {
         if (r != null) {
             Text(
                 String.format(Locale.US, "%+d", (r * 100).roundToInt()),
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
                 color = if (abs(r) > 0.05) Color.White else MaterialTheme.colorScheme.onSurface,
             )
