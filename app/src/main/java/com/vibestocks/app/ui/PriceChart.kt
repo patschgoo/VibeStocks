@@ -57,13 +57,14 @@ fun InteractivePriceChart(history: PriceHistory) {
     var pinB by remember { mutableStateOf<Int?>(null) }
 
     // Daily data covers the last 5 years; longer ranges use monthly closes.
+    val days = range.days
     val points = remember(history, range) {
-        val src = if (range.days != null && range.days <= 5 * 366 && history.daily.size > 20) history.daily else history.monthly
+        val src = if (days != null && days <= 5 * 366 && history.daily.size > 20) history.daily else history.monthly
         val sorted = src.sortedBy { it.epochDay }
         val last = sorted.lastOrNull()?.epochDay ?: 0
-        range.days?.let { d -> sorted.filter { it.epochDay >= last - d } } ?: sorted
+        days?.let { d -> sorted.filter { it.epochDay >= last - d } } ?: sorted
     }
-    val daily = range.days != null && range.days <= 5 * 366
+    val daily = days != null && days <= 5 * 366
     fun value(p: PricePoint) = if (withDividends) p.close else p.shownPrice
     val logScale = range == ChartRange.MAX || range == ChartRange.Y10
 
