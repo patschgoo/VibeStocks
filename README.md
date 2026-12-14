@@ -8,9 +8,9 @@ crises and how long they took to recover.
 
 **[Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
 
-| Home | Ranking | Detail | Compare | Savings plan |
-| --- | --- | --- | --- | --- |
-| ![Home with watchlist and collections](docs/screenshots/home.png) | ![Ranking](docs/screenshots/ranking.png) | ![Detail](docs/screenshots/detail.png) | ![Compare screen](docs/screenshots/compare.png) | ![Savings plan](docs/screenshots/savings-plan.png) |
+| Home | Ranking | Detail | Compare | Savings plan | Crash test |
+| --- | --- | --- | --- | --- | --- |
+| ![Home with watchlist and collections](docs/screenshots/home.png) | ![Ranking](docs/screenshots/ranking.png) | ![Detail](docs/screenshots/detail.png) | ![Compare screen](docs/screenshots/compare.png) | ![Savings plan](docs/screenshots/savings-plan.png) | ![Crash test](docs/screenshots/crash-test.png) |
 
 | ETFs at Trade Republic | Compare two dates | Calendar years | Every month | Dark mode | Dark detail |
 | --- | --- | --- | --- | --- | --- |
@@ -32,6 +32,8 @@ _Screenshots are taken automatically in an emulator with live data for every rel
 - **Detail page** per asset:
   - interactive price chart (1M, 6M, 1Y, 3Y, 5Y, 10Y, Max): drag to read the price on any date, tap two
     dates to see the change between them (and per year), switch between price and price with dividends
+  - a crash test card: how far below its last high it was over time, and the deepest crises in one
+    line each
   - all metrics and the score breakdown
   - a bar for every calendar year and a month-by-month table (every month of every year, color-coded)
   - where to buy it (estimated)
@@ -40,6 +42,9 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   and a table that marks the best value in each row.
 - **Savings plan**: what a monthly amount over 5 to 20 years would have become on the real price history,
   with the hardest moment and how many months you were below what you paid in.
+- **Crash test**: every fall of 15 % or more from a high, named by crisis (dot-com bubble, financial
+  crisis, Covid crash, …), with how deep it went, how the MSCI World did over the same months and how
+  long the way back took. Opens from the card on the detail page.
 - **Dark mode** with a pure black background: follows your phone's setting, or switch it yourself with
   the sun/moon button at the top. The app remembers your choice.
 - **Add anything**: search Yahoo Finance by name, symbol or ISIN and add the stock or ETF to the ranking.
@@ -89,8 +94,7 @@ Always confirm in the broker's own app. ISINs are listed for convenience and sho
 
 ## Roadmap
 
-Next up: a crash test (how deep it fell in each crisis and how long it took to come back), an MSCI World
-benchmark line and an EUR view for US stocks. Later: a much bigger ranked universe (S&P 500, DAX,
+Next up: an MSCI World benchmark line on the chart and an EUR view for US stocks. Later: a much bigger ranked universe (S&P 500, DAX,
 STOXX 600, ~300 ETFs) via a nightly ranking file, dividends and ETF facts (TER, size), sectors, and a
 simple portfolio tracker.
 

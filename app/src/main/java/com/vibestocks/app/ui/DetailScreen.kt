@@ -29,7 +29,12 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,8 +64,18 @@ fun DetailScreen(
     onToggleWatch: () -> Unit,
     onBack: () -> Unit,
     onRemove: () -> Unit,
+    /** The MSCI World ETF, shown next to each crash in the crash test (null while it is not loaded). */
+    benchmark: Row? = null,
+    /** Open straight on the crash test (used for the README screenshots). */
+    startInCrash: Boolean = false,
 ) {
     val a = row.asset
+    var showCrash by rememberSaveable { mutableStateOf(startInCrash) }
+    if (showCrash && row.history != null) {
+        BackHandler { showCrash = false }
+        CrashScreen(row = row, benchmark = benchmark, onBack = { showCrash = false })
+        return
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -119,6 +134,7 @@ fun DetailScreen(
                 StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f))
                 StatTile("Max drop", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative)
             }
+            Section("Crash test") { CrashCard(row.history!!.monthly, onOpen = { showCrash = true }) }
             Section("Key numbers") { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown") { Breakdown(it) } }
             Section("Calendar years") { YearBars(m.yearReturns) }

@@ -44,7 +44,10 @@ sleep 2
 shot detail-compare
 adb shell input swipe 540 1900 540 300 400
 sleep 2
+shot detail-crash-card
 adb shell input swipe 540 1900 540 300 400
+sleep 2
+adb shell input swipe 540 1500 540 850 400
 sleep 2
 shot detail-years
 adb shell input swipe 540 1900 540 300 400
@@ -77,4 +80,7 @@ shot compare
 adb shell am start -S -W -n $PKG --es tab PLAN
 sleep 15
 shot savings-plan
+adb shell am start -S -W -n $PKG --es symbol MSFT --es crash 1
+sleep 15
+shot crash-test
 ls -la "$OUT"

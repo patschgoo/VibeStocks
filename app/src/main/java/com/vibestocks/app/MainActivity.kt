@@ -97,6 +97,8 @@ class MainActivity : ComponentActivity() {
                         onToggleWatch = { vm.toggleWatch(row.asset.symbol) },
                         onBack = { selected = null },
                         onRemove = { vm.removeAsset(row.asset.symbol); selected = null },
+                        benchmark = state.rows.firstOrNull { it.asset.symbol == "EUNL.DE" && it.history != null },
+                        startInCrash = intent.getStringExtra("crash") != null && intent.getStringExtra("symbol") == row.asset.symbol,
                     )
                 } else {
                     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }

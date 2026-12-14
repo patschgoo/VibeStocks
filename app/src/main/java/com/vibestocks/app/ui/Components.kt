@@ -147,14 +147,20 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (
 /** Top bar used by every tab: a big title with one quiet line under it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ScreenTitle(title: String, subtitle: String, actions: @Composable RowScope.() -> Unit = {}) {
+fun ScreenTitle(
+    title: String,
+    subtitle: String,
+    navigationIcon: @Composable () -> Unit = {},
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     TopAppBar(
         title = {
             Column {
                 Text(title, style = MaterialTheme.typography.headlineMedium)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
+        navigationIcon = navigationIcon,
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
     )
