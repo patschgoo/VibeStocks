@@ -6,6 +6,14 @@ crises and how long they took to recover.
 
 > Display only. Not financial advice. Past performance does not predict future returns.
 
+**[Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
+
+| Ranking | ETFs at Trade Republic | Detail | Calendar years |
+| --- | --- | --- | --- |
+| ![Ranking](docs/screenshots/ranking.png) | ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Detail](docs/screenshots/detail.png) | ![Calendar years](docs/screenshots/detail-years.png) |
+
+_Screenshots are taken automatically in an emulator with live data for every release._
+
 ## What you see
 
 - **Ranked list** of ~60 curated stocks and ETFs (US and European large caps, popular UCITS ETFs, a few

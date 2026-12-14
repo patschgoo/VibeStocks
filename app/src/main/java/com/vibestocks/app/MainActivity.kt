@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -14,6 +15,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibestocks.app.ui.DetailScreen
 import com.vibestocks.app.ui.RankingScreen
 import com.vibestocks.app.ui.RankingViewModel
+import com.vibestocks.app.ui.TypeFilter
 import com.vibestocks.app.ui.VibeTheme
 
 class MainActivity : ComponentActivity() {
@@ -24,7 +26,13 @@ class MainActivity : ComponentActivity() {
             VibeTheme {
                 val vm: RankingViewModel = viewModel()
                 val state by vm.state.collectAsStateWithLifecycle()
-                var selected by rememberSaveable { mutableStateOf<String?>(null) }
+                // Optional launch extras (used by CI to take README screenshots):
+                // --es symbol MSFT, --es type ETF, --es broker TR
+                var selected by rememberSaveable { mutableStateOf(intent.getStringExtra("symbol")) }
+                LaunchedEffect(Unit) {
+                    intent.getStringExtra("type")?.let { t -> TypeFilter.entries.firstOrNull { it.name == t }?.let(vm::setType) }
+                    intent.getStringExtra("broker")?.let(vm::setBroker)
+                }
                 val row = selected?.let { s -> state.rows.firstOrNull { it.asset.symbol == s } }
                 if (row != null) {
                     BackHandler { selected = null }
