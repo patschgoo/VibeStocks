@@ -1,3 +1,5 @@
 <resources>
-    <style name="Theme.VibeStocks" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.VibeStocks" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_bg</item>
+    </style>
 </resources>

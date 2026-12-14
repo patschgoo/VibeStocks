@@ -20,20 +20,23 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibestocks.core.AssetType
 import com.vibestocks.core.Broker
 import com.vibestocks.core.BrokerRules
 import com.vibestocks.core.Metrics
@@ -61,7 +64,14 @@ fun DetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(a.symbol) },
+                title = {
+                    Text(
+                        a.symbol + " · " + if (a.type == AssetType.ETF) "ETF" else "Stock",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = onToggleWatch) {
@@ -73,12 +83,12 @@ fun DetailScreen(
         },
     ) { pad ->
         Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(a.name, style = MaterialTheme.typography.headlineSmall)
+                    Text(a.name, style = MaterialTheme.typography.headlineMedium)
                     val idLine = listOfNotNull(a.isin, row.history?.currency, a.region).joinToString(" · ")
                     if (idLine.isNotEmpty()) Text(idLine, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val at = BrokerRules.brokersFor(a, brokers)
@@ -90,9 +100,9 @@ fun DetailScreen(
                     )
                 }
                 row.score?.let {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        ScoreBadge(it.total, big = true)
-                        if (rank != null) Text("#$rank", style = MaterialTheme.typography.labelMedium)
+                    Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        ScoreRing(it.total, big = true)
+                        if (rank != null) Text("Rank $rank", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
@@ -104,6 +114,11 @@ fun DetailScreen(
             }
 
             Section("Price") { InteractivePriceChart(row.history!!) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatTile("Growth / yr", pct(m.cagr, signed = true), Modifier.weight(1f), if (m.cagr >= 0) Positive else Negative)
+                StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f))
+                StatTile("Max drop", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative)
+            }
             Section("Key numbers") { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown") { Breakdown(it) } }
             Section("Calendar years") { YearBars(m.yearReturns) }
@@ -138,11 +153,21 @@ fun DetailScreen(
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(10.dp))
             content()
+        }
+    }
+}
+
+@Composable
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
+    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.padding(12.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Text(value, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = color, maxLines = 1)
         }
     }
 }
@@ -164,11 +189,11 @@ private fun MetricsGrid(m: Metrics) {
         "Longest time below a high" to months(m.longestRecoveryMonths) + if (m.stillRecovering) " (ongoing)" else "",
         "Now below high by" to pct(m.currentDrawdown, 0),
     )
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (k, v) ->
             Row {
-                Text(k, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(v, fontWeight = FontWeight.Medium)
+                Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -208,10 +233,10 @@ private fun YearBars(years: List<YearReturn>) {
                 // Left half = losses, right half = gains.
                 Row(Modifier.weight(1f).height(12.dp)) {
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                        if (y.returnPct < 0) Box(Modifier.fillMaxWidth((abs(y.returnPct) / maxAbs).toFloat()).fillMaxHeight().background(Negative))
+                        if (y.returnPct < 0) Box(Modifier.fillMaxWidth((abs(y.returnPct) / maxAbs).toFloat()).fillMaxHeight().background(Negative, RoundedCornerShape(3.dp)))
                     }
                     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
-                        if (y.returnPct > 0) Box(Modifier.fillMaxWidth((y.returnPct / maxAbs).toFloat()).fillMaxHeight().background(Positive))
+                        if (y.returnPct > 0) Box(Modifier.fillMaxWidth((y.returnPct / maxAbs).toFloat()).fillMaxHeight().background(Positive, RoundedCornerShape(3.dp)))
                     }
                 }
                 Text(pct(y.returnPct, 0, signed = true), Modifier.width(56.dp).padding(start = 6.dp), fontSize = 12.sp)

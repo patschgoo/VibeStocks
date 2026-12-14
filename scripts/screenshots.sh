@@ -30,9 +30,9 @@ sleep 15
 adb exec-out screencap -p > "$OUT/detail.png"
 
 # Tap two dates on the chart to show the comparison readout.
-adb shell input tap 330 1450
+adb shell input tap 330 1160
 sleep 1
-adb shell input tap 900 1450
+adb shell input tap 900 1160
 sleep 2
 adb exec-out screencap -p > "$OUT/detail-compare.png"
 adb shell input swipe 540 1900 540 300 400

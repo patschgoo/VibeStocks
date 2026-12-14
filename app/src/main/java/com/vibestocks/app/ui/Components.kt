@@ -1,0 +1,130 @@
+package com.vibestocks.app.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vibestocks.core.PricePoint
+
+/** The 0–100 score as a ring that fills up, with the number in the middle. */
+@Composable
+fun ScoreRing(score: Double, big: Boolean = false) {
+    val size = if (big) 76.dp else 46.dp
+    val stroke = if (big) 7.dp else 4.dp
+    val color = scoreColor(score)
+    val track = MaterialTheme.colorScheme.surfaceVariant
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size)) {
+            val w = stroke.toPx()
+            val inset = Offset(w / 2, w / 2)
+            val arc = Size(this.size.width - w, this.size.height - w)
+            drawArc(track, 0f, 360f, useCenter = false, topLeft = inset, size = arc, style = Stroke(w))
+            drawArc(
+                color, -90f, (score / 100.0 * 360.0).toFloat().coerceIn(0f, 360f), useCenter = false,
+                topLeft = inset, size = arc, style = Stroke(w, cap = StrokeCap.Round),
+            )
+        }
+        Text(
+            score.toInt().toString(),
+            fontFamily = Display,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (big) 26.sp else 15.sp,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/** A tiny price line of the last [months] monthly closes (dividends included). */
+@Composable
+fun Sparkline(points: List<PricePoint>, modifier: Modifier = Modifier, months: Int = 60) {
+    val values = remember(points, months) { points.sortedBy { it.epochDay }.takeLast(months).map { it.close } }
+    if (values.size < 2) { Box(modifier); return }
+    val color = if (values.last() >= values.first()) Positive else Negative
+    Canvas(modifier) {
+        val min = values.min()
+        val span = (values.max() - min).takeIf { it > 0 } ?: 1.0
+        val pad = 1.5.dp.toPx()
+        val h = size.height - 2 * pad
+        val path = Path()
+        values.forEachIndexed { i, v ->
+            val x = i.toFloat() / (values.size - 1) * size.width
+            val y = pad + (h - (v - min) / span * h).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        drawPath(path, color, style = Stroke(1.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** Pill-shaped filter chip: white when off, ink when on. */
+@Composable
+fun VibeChip(selected: Boolean, onClick: () -> Unit, label: String, leadingIcon: (@Composable () -> Unit)? = null) {
+    val c = MaterialTheme.colorScheme
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, fontWeight = FontWeight.SemiBold) },
+        leadingIcon = leadingIcon,
+        shape = CircleShape,
+        border = null,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = c.surfaceContainer,
+            labelColor = c.onSurface,
+            iconColor = c.onSurfaceVariant,
+            selectedContainerColor = c.secondary,
+            selectedLabelColor = c.onSecondary,
+            selectedLeadingIconColor = c.onSecondary,
+        ),
+    )
+}
+
+/** One-of-many switch drawn as a single bar, used for the chart ranges. */
+@Composable
+fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit, height: Dp = 40.dp) {
+    val c = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(14.dp)).padding(4.dp)) {
+        options.forEach { o ->
+            val on = o == selected
+            Box(
+                Modifier.weight(1f).height(height).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) c.primary else Color.Transparent)
+                    .clickable { onPick(o) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label(o),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (on) c.onPrimary else c.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}

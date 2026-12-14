@@ -6,7 +6,8 @@
     <application
         android:allowBackup="true"
         android:label="@string/app_name"
-        android:icon="@android:drawable/ic_menu_sort_by_size"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.VibeStocks">
         <activity

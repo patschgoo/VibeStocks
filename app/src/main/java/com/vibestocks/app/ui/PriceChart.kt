@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -69,16 +70,14 @@ fun InteractivePriceChart(history: PriceHistory) {
     val logScale = range == ChartRange.MAX || range == ChartRange.Y10
 
     Column {
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ChartRange.entries.forEach { r ->
-                FilterChip(selected = r == range, onClick = { range = r; hover = null; pinA = null; pinB = null }, label = { Text(r.label) })
-            }
+        // The switches sit below the chart; they are composed here so they also show without data.
+        val switches: @Composable () -> Unit = {
+            Spacer(Modifier.height(10.dp))
+            Segmented(ChartRange.entries, range, label = { it.label }, onPick = { range = it; hover = null; pinA = null; pinB = null })
+            Spacer(Modifier.height(6.dp))
+            Segmented(listOf(false, true), withDividends, label = { if (it) "With dividends" else "Price" }, onPick = { withDividends = it }, height = 36.dp)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = !withDividends, onClick = { withDividends = false }, label = { Text("Price") })
-            FilterChip(selected = withDividends, onClick = { withDividends = true }, label = { Text("With dividends") })
-        }
-        if (points.size < 2) { Text("Not enough data for this range"); return@Column }
+        if (points.size < 2) { Text("Not enough data for this range"); switches(); return@Column }
 
         val cur = history.currency ?: ""
         fun label(i: Int) = LocalDate.ofEpochDay(points[i].epochDay).format(if (daily) dateFmt else monthFmt)
@@ -94,14 +93,15 @@ fun InteractivePriceChart(history: PriceHistory) {
         val va = value(points[a]); val vb = value(points[b])
         val change = vb / va - 1
         val yrs = (points[b].epochDay - points[a].epochDay) / 365.25
-        Column(Modifier.padding(vertical = 6.dp)) {
-            Text(money(value(points[b])), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Column(Modifier.padding(bottom = 10.dp)) {
+            Text(money(value(points[b])), style = MaterialTheme.typography.headlineSmall)
             Text(label(b), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
                 "${pct(change, signed = true)} since ${label(a)} (${money(va)})" +
                     if (yrs >= 1.5) " · ${pct((vb / va).pow(1 / yrs) - 1, signed = true)}/yr" else "",
                 color = if (change >= 0) Positive else Negative,
                 style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
             )
         }
 
@@ -140,7 +140,14 @@ fun InteractivePriceChart(history: PriceHistory) {
             }
             val path = Path()
             points.indices.forEach { i -> if (i == 0) path.moveTo(x(i), y(i)) else path.lineTo(x(i), y(i)) }
-            drawPath(path, line, style = Stroke(width = 3f))
+            val area = Path()
+            area.moveTo(0f, size.height)
+            points.indices.forEach { i -> area.lineTo(x(i), y(i)) }
+            area.lineTo(size.width, size.height)
+            area.close()
+            drawPath(area, line.copy(alpha = 0.14f))
+            drawPath(path, line, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            if (hover == null) drawCircle(line, 4.dp.toPx(), Offset(x(points.lastIndex), y(points.lastIndex)))
             val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
             listOfNotNull(pinA, pinB).forEach { i ->
                 drawLine(marker, Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 2f, pathEffect = dash)
@@ -151,18 +158,19 @@ fun InteractivePriceChart(history: PriceHistory) {
                 drawCircle(line, 8f, Offset(x(i), y(i)))
             }
         }
-        Row(Modifier.fillMaxWidth()) {
-            Text(label(0), style = MaterialTheme.typography.labelSmall)
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Text(label(0), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.weight(1f))
-            Text(label(points.lastIndex), style = MaterialTheme.typography.labelSmall)
+            Text(label(points.lastIndex), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        switches()
         Text(
             if (pinA == null) "Drag along the chart to read prices. Tap a point to compare from there."
             else if (pinB == null) "Tap a second point to compare the two dates. Tap again to start over."
             else "Tap to start a new comparison.",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 4.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         if (logScale) Text("Log scale: equal heights = equal % moves.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

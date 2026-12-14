@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -34,18 +35,21 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,8 +64,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibestocks.core.AssetType
+import com.vibestocks.core.Metrics
 import com.vibestocks.core.YahooParser
 import kotlinx.coroutines.delay
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,15 +84,20 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("VibeStocks") },
+                title = {
+                    Column {
+                        Text("VibeStocks", style = MaterialTheme.typography.headlineMedium)
+                        Text("Steady growers, ranked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                },
                 actions = {
                     IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, "Refresh prices") }
                     IconButton(onClick = { showInfo = true }) { Icon(Icons.Default.Info, "How the score works") }
+                    FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }
+                    Spacer(Modifier.width(8.dp))
                 },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a symbol") }
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
@@ -98,17 +109,20 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
                 )
             }
             Filters(state, vm)
-            LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 96.dp)) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 itemsIndexed(visible, key = { _, r -> r.asset.symbol }) { i, r ->
-                    AssetRow(rank = if (r.metrics != null) i + 1 else null, row = r, watched = r.asset.symbol in state.watchlist, onClick = { onOpen(r.asset.symbol) })
-                    HorizontalDivider()
+                    AssetRow(rank = if (r.metrics != null) i + 1 else null, row = r, sort = state.sort, watched = r.asset.symbol in state.watchlist, onClick = { onOpen(r.asset.symbol) })
                 }
                 item {
                     Text(
                         "Display only, not financial advice. Past performance does not predict future returns.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -124,38 +138,41 @@ fun RankingScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
 
 @Composable
 private fun Filters(state: UiState, vm: RankingViewModel) {
-    Column(Modifier.padding(horizontal = 12.dp)) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(
             value = state.query,
             onValueChange = vm::setQuery,
             leadingIcon = { Icon(Icons.Default.Search, null) },
             placeholder = { Text("Search name, symbol or ISIN") },
             singleLine = true,
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = c.surfaceContainer,
+                focusedContainerColor = c.surfaceContainer,
+                unfocusedBorderColor = Color.Transparent,
+                focusedBorderColor = c.primary,
+            ),
             modifier = Modifier.fillMaxWidth(),
         )
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+            Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TypeFilter.entries.forEach { t ->
-                FilterChip(selected = state.type == t, onClick = { vm.setType(t) }, label = { Text(t.label) })
+                VibeChip(selected = state.type == t, onClick = { vm.setType(t) }, label = t.label)
             }
-            FilterChip(
+            VibeChip(
                 selected = state.watchOnly,
                 onClick = { vm.setWatchOnly(!state.watchOnly) },
-                label = { Text("Watchlist") },
+                label = "Watchlist",
                 leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(16.dp)) },
-            )
-            Dropdown(
-                label = "Broker: " + (state.brokers.firstOrNull { it.id == state.broker }?.name ?: "Any"),
-                options = listOf<Pair<String?, String>>(null to "Any") + state.brokers.map { it.id to it.name },
-                onPick = vm::setBroker,
             )
         }
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Dropdown(
                 label = "Sort: " + state.sort.label,
@@ -167,6 +184,11 @@ private fun Filters(state: UiState, vm: RankingViewModel) {
                 options = listOf(0, 5, 10, 15, 20).map { it to "At least $it years" },
                 onPick = vm::setMinYears,
             )
+            Dropdown(
+                label = "Broker: " + (state.brokers.firstOrNull { it.id == state.broker }?.name ?: "Any"),
+                options = listOf<Pair<String?, String>>(null to "Any") + state.brokers.map { it.id to it.name },
+                onPick = vm::setBroker,
+            )
         }
     }
 }
@@ -177,8 +199,14 @@ private fun <T> Dropdown(label: String, options: List<Pair<T, String>>, onPick: 
     Box {
         AssistChip(
             onClick = { open = true },
-            label = { Text(label) },
+            label = { Text(label, fontWeight = FontWeight.SemiBold) },
             trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
+            border = null,
+            colors = AssistChipDefaults.assistChipColors(
+                containerColor = Color.Transparent,
+                labelColor = MaterialTheme.colorScheme.onSurface,
+                trailingIconContentColor = MaterialTheme.colorScheme.onSurface,
+            ),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (v, text) ->
@@ -188,58 +216,68 @@ private fun <T> Dropdown(label: String, options: List<Pair<T, String>>, onPick: 
     }
 }
 
-@Composable
-private fun AssetRow(rank: Int?, row: Row, watched: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            rank?.toString() ?: "",
-            modifier = Modifier.width(32.dp),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = MaterialTheme.colorScheme.tertiary)
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (row.asset.type == AssetType.ETF) "ETF" else "Stock",
-                    fontSize = 10.sp,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
-                )
-            }
-            val m = row.metrics
-            val sub = when {
-                m != null -> "${row.asset.symbol} · ${pct(m.cagr, signed = true)}/yr · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
-                row.loading -> "${row.asset.symbol} · loading…"
-                else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
-            }
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        Spacer(Modifier.width(8.dp))
-        when {
-            row.score != null -> ScoreBadge(row.score.total)
-            row.loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-        }
-    }
+/** The number shown under the mini chart: whatever the list is sorted by. */
+private fun sortStat(sort: SortKey, m: Metrics): String = when (sort) {
+    SortKey.SCORE, SortKey.CAGR -> pct(m.cagr, signed = true) + "/yr"
+    SortKey.POS_YEARS -> pct(m.positiveYears, 0) + " yrs up"
+    SortKey.POS_5Y -> pct(m.positive5y, 0) + " 5y up"
+    SortKey.POS_MONTHS -> pct(m.positiveMonths, 0) + " mo up"
+    SortKey.STEADY -> "R² " + String.format(Locale.US, "%.2f", m.trendR2)
+    SortKey.DRAWDOWN -> pct(m.maxDrawdown, 0) + " drop"
+    SortKey.RECOVERY -> months(m.longestRecoveryMonths)
+    SortKey.HISTORY -> years(m.years)
 }
 
 @Composable
-fun ScoreBadge(score: Double, big: Boolean = false) {
-    Box(
-        Modifier.background(scoreColor(score), RoundedCornerShape(8.dp)).padding(horizontal = if (big) 14.dp else 8.dp, vertical = if (big) 8.dp else 4.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            score.toInt().toString(),
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = if (big) 28.sp else 15.sp,
-        )
+private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                rank?.toString() ?: "",
+                modifier = Modifier.width(28.dp),
+                fontFamily = Display,
+                fontWeight = FontWeight.Bold,
+                fontSize = 15.sp,
+                color = c.onSurfaceVariant,
+            )
+            val m = row.metrics
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
+                }
+                val type = if (row.asset.type == AssetType.ETF) "ETF" else "Stock"
+                val sub = when {
+                    m != null -> "${row.asset.symbol} · $type · ${years(m.years)}"
+                    row.loading -> "${row.asset.symbol} · $type · loading…"
+                    else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
+                }
+                Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (m != null) {
+                Spacer(Modifier.width(10.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    Sparkline(row.history?.monthly.orEmpty(), Modifier.size(width = 60.dp, height = 22.dp))
+                    val growth = sort == SortKey.SCORE || sort == SortKey.CAGR
+                    Text(
+                        sortStat(sort, m),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        color = if (!growth) c.onSurfaceVariant else if (m.cagr >= 0) Positive else Negative,
+                    )
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            when {
+                row.score != null -> ScoreRing(row.score.total)
+                row.loading -> CircularProgressIndicator(Modifier.padding(13.dp).size(20.dp), strokeWidth = 2.dp)
+            }
+        }
     }
 }
 

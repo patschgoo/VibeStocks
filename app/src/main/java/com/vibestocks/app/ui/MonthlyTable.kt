@@ -61,7 +61,7 @@ fun MonthlyTable(points: List<PricePoint>, yearTotals: Map<Int, Double>) {
 private fun Cell(r: Double?, modifier: Modifier, bold: Boolean = false) {
     val bg = when {
         r == null -> Color.Transparent
-        else -> (if (r >= 0) Positive else Negative).copy(alpha = (0.15f + (abs(r) / 0.10).toFloat() * 0.85f).coerceAtMost(1f))
+        else -> (if (r >= 0) PositiveFill else NegativeFill).copy(alpha = (0.15f + (abs(r) / 0.10).toFloat() * 0.85f).coerceAtMost(1f))
     }
     Box(modifier.height(22.dp).background(bg, RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) {
         if (r != null) {

@@ -21,7 +21,8 @@ _Screenshots are taken automatically in an emulator with live data for every rel
 ## What you see
 
 - **Ranked list** of ~60 curated stocks and ETFs (US and European large caps, popular UCITS ETFs, a few
-  US-listed ETFs for comparison), with a 0–100 score.
+  US-listed ETFs for comparison), with a 0–100 score ring and a mini price line of the last 5 years
+  on every row. The number under the mini chart follows the sort you pick.
 - **Sort** by score, growth per year, % positive years, % positive 5-year periods, % positive months,
   steadiness, smallest max drop, fastest recovery or history length.
 - **Filter** by Stocks / ETFs, by one of 27 brokers, by your watchlist, by minimum history length, and
@@ -33,6 +34,7 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   - a bar for every calendar year and a month-by-month table (every month of every year, color-coded)
   - where to buy it (estimated)
 - **Watchlist**: star any asset, then filter the ranking to your stars.
+- **Light and dark look** that follows your phone's setting, with its own app icon.
 - **Add anything**: search Yahoo Finance by name, symbol or ISIN and add the stock or ETF to the ranking.
 
 ## How the score works
@@ -93,3 +95,5 @@ ranking file, dividends and ETF facts (TER, size), sectors, and a simple portfol
   `./gradlew :core:test` runs the scoring tests without an Android SDK.
 
 Stack: Kotlin, Jetpack Compose (Material 3), OkHttp, kotlinx.serialization. minSdk 26 (Android 8).
+Titles and big numbers use [Space Grotesk](https://github.com/floriankarsten/space-grotesk)
+([SIL Open Font License](docs/licenses/SpaceGrotesk-OFL.txt)).

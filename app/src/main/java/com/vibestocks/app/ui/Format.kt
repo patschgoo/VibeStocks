@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import java.util.Locale
 import kotlin.math.abs
@@ -19,12 +21,23 @@ fun months(m: Int): String = when {
     else -> String.format(Locale.US, "%.1f y", m / 12.0)
 }
 
-val Positive = Color(0xFF2E7D32)
-val Negative = Color(0xFFC62828)
+/** Gains and losses as text or lines: readable on both the light and the dark background. */
+val Positive: Color
+    @Composable get() = if (isSystemInDarkTheme()) Color(0xFF3DDC97) else Color(0xFF0A7F5F)
+val Negative: Color
+    @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFF8A7A) else Color(0xFFC0362C)
 
-fun scoreColor(score: Double): Color = when {
-    score >= 75 -> Color(0xFF1B5E20)
-    score >= 60 -> Color(0xFF388E3C)
-    score >= 45 -> Color(0xFFF9A825)
-    else -> Color(0xFFC62828)
+/** Solid fills that carry white text (bars, table cells), the same in both themes. */
+val PositiveFill = Color(0xFF0A7F5F)
+val NegativeFill = Color(0xFFC0362C)
+
+@Composable
+fun scoreColor(score: Double): Color {
+    val dark = isSystemInDarkTheme()
+    return when {
+        score >= 75 -> if (dark) Color(0xFF3DDC97) else Color(0xFF0A7F5F)
+        score >= 60 -> if (dark) Color(0xFF9BD84A) else Color(0xFF4F8A10)
+        score >= 45 -> if (dark) Color(0xFFF2B84B) else Color(0xFFB26A00)
+        else -> if (dark) Color(0xFFFF8A7A) else Color(0xFFC0362C)
+    }
 }
