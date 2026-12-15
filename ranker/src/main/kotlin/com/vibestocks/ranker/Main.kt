@@ -9,11 +9,9 @@ import com.vibestocks.core.RankedFile
 import com.vibestocks.core.UniverseParser
 import com.vibestocks.core.YahooParser
 import java.io.File
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpRequest
-import java.net.http.HttpResponse
-import java.time.Duration
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
 import java.time.LocalDate
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
@@ -49,10 +47,11 @@ class Ranker(
 ) {
     private val started = System.currentTimeMillis()
     private val deadline = started + minutes * 60_000
-    private val http = HttpClient.newBuilder()
-        .connectTimeout(Duration.ofSeconds(20))
-        .followRedirects(HttpClient.Redirect.NORMAL)
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
         .build()
+    private val loggedBusy = AtomicInteger()
     private val gapMs = (1000 / rate).toLong()
     private val today = LocalDate.now().toEpochDay()
     private val busyStreak = AtomicInteger()
@@ -109,6 +108,8 @@ class Ranker(
 
     // ---------- universe ----------
 
+    private var xetraForeign: List<Sources.XetraRow> = emptyList()
+
     private fun universe(): List<Candidate> {
         val list = ArrayList<Candidate>()
         val curated = UniverseParser.parse(curatedFile.readText()).assets
@@ -117,8 +118,10 @@ class Ranker(
 
         fun ishares(name: String, url: String, extended: Boolean) {
             val unmapped = mutableMapOf<String, Int>()
-            val got = runCatching { Sources.parseIShares(get(url, csv = true), unmapped) }
-                .onFailure { log("$name: download failed: ${it.message}") }.getOrDefault(emptyList())
+            val got = runCatching {
+                val body = get(url, csv = true)
+                Sources.parseIShares(body, unmapped).also { if (it.isEmpty()) log("$name: no holdings in ${body.length} chars: ${body.take(300).replace('\n', ' ')}") }
+            }.onFailure { log("$name: download failed: ${it.message}") }.getOrDefault(emptyList())
             log("$name: ${got.size} equities" + if (unmapped.isNotEmpty()) ", unmapped exchanges: " + unmapped.entries.sortedByDescending { it.value }.take(12).joinToString { "${it.key}=${it.value}" } else "")
             list += got.map { Candidate(it, extended, name) }
         }
@@ -138,9 +141,18 @@ class Ranker(
                 Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.STOCK, region = "DE"),
                     haveGroups && !Sources.inDaxFamily(it), "Xetra shares")
             }
+            xetraForeign = xetra.filter { Sources.isShare(it) && !it.isin.startsWith("DE") }
         }
         ishares("US total market (ITOT)", ISHARES.format("239724", "ishares-core-sp-total-us-stock-market-etf", "ITOT"), true)
         ishares("World ex US (IXUS)", ISHARES.format("244048", "ishares-core-msci-total-international-stock-etf", "IXUS"), true)
+        // Without iShares' lists, foreign shares come from Xetra instead (quoted in euros on Xetra).
+        if (list.none { it.source.contains("(") }) {
+            log("iShares lists unavailable: using ${xetraForeign.size} foreign shares on Xetra for the long tail")
+            list += xetraForeign.map {
+                Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.STOCK,
+                    region = if (it.isin.startsWith("US")) "US" else it.isin.take(2)), true, "Xetra foreign")
+            }
+        }
 
         // First source wins: curated names and ISINs beat the lists.
         val seen = HashSet<String>()
@@ -225,12 +237,13 @@ class Ranker(
         var attempt = 0
         while (true) {
             if (blocked) throw IllegalStateException("stopped: Yahoo busy")
-            val resp = runCatching { send(url) }.getOrNull()
-            if (resp != null && (resp.statusCode() == 200 || (resp.statusCode() == 404 && resp.body().contains("\"chart\"")))) {
+            val resp = runCatching { send(url) }.onFailure { if (loggedBusy.incrementAndGet() <= 3) log("Yahoo request failed: $it") }.getOrNull()
+            if (resp != null && (resp.code == 200 || (resp.code == 404 && resp.body.contains("\"chart\"")))) {
                 busyStreak.set(0)
-                return resp.body()
+                return resp.body
             }
-            val code = resp?.statusCode() ?: -1
+            val code = resp?.code ?: -1
+            if (resp != null && loggedBusy.incrementAndGet() <= 3) log("Yahoo HTTP $code for $url: ${resp.body.take(200).replace('\n', ' ')}")
             if (code in 400..499 && code != 429) throw IllegalStateException("HTTP $code")
             if (busyStreak.incrementAndGet() > 40) { blocked = true; log("Yahoo keeps refusing (HTTP $code); stopping for tonight") }
             if (attempt >= 3) throw IllegalStateException("HTTP $code after retries")
@@ -239,19 +252,20 @@ class Ranker(
         }
     }
 
-    private fun send(url: String, csv: Boolean = false): HttpResponse<String> {
-        val req = HttpRequest.newBuilder(URI(url))
-            .timeout(Duration.ofSeconds(40))
-            .header("User-Agent", UA)
-            .header("Accept", if (csv) "text/csv,text/plain,*/*" else "application/json,text/html,*/*")
-            .GET().build()
-        return http.send(req, HttpResponse.BodyHandlers.ofString())
+    private class Resp(val code: Int, val body: String)
+
+    private fun send(url: String, csv: Boolean = false, browser: Boolean = false): Resp {
+        val req = Request.Builder().url(url)
+            .header("User-Agent", if (browser) BROWSER_UA else UA)
+            .header("Accept", if (csv) "text/csv,text/plain,*/*" else if (browser) "text/html,*/*" else "application/json")
+            .build()
+        return http.newCall(req).execute().use { Resp(it.code, it.body?.string().orEmpty()) }
     }
 
     private fun get(url: String, csv: Boolean = false): String {
-        val r = send(url, csv)
-        if (r.statusCode() != 200) throw IllegalStateException("HTTP ${r.statusCode()} for $url")
-        return r.body()
+        val r = send(url, csv, browser = true)
+        if (r.code != 200) throw IllegalStateException("HTTP ${r.code} for $url: ${r.body.take(200).replace('\n', ' ')}")
+        return r.body
     }
 
     private fun pause() = Thread.sleep(gapMs)
@@ -259,7 +273,9 @@ class Ranker(
     private fun log(s: String) = println("[${(System.currentTimeMillis() - started) / 1000}s] $s")
 
     companion object {
-        const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+        /** The app's user agent: Yahoo answers it. */
+        const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
+        const val BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
         const val ISHARES = "https://www.ishares.com/us/products/%1\$s/%2\$s/1467271812596.ajax?fileType=csv&fileName=%3\$s_holdings&dataType=fund"
         val XETRA_PAGES = listOf(
             "https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra/all-tradable-instruments",
