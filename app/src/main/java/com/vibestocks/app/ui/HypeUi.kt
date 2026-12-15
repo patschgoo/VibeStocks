@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -89,7 +90,11 @@ fun HypeTag(percent: Int, modifier: Modifier = Modifier) {
 // ---------- rings at the top of the page ----------
 
 @Composable
-fun ValueRing(value: Int, color: Color, size: Dp, stroke: Dp, fontSize: TextUnit, modifier: Modifier = Modifier) {
+fun ValueRing(
+    value: Int, color: Color, size: Dp, stroke: Dp, fontSize: TextUnit, modifier: Modifier = Modifier,
+    /** Moves the number sideways, e.g. toward the part of the ring another ring doesn't cover. */
+    textShift: Dp = 0.dp,
+) {
     val track = MaterialTheme.colorScheme.surfaceVariant
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
@@ -99,7 +104,12 @@ fun ValueRing(value: Int, color: Color, size: Dp, stroke: Dp, fontSize: TextUnit
             drawArc(track, 0f, 360f, useCenter = false, topLeft = inset, size = arc, style = Stroke(w))
             drawArc(color, -90f, value.coerceIn(0, 100) * 3.6f, useCenter = false, topLeft = inset, size = arc, style = Stroke(w, cap = StrokeCap.Round))
         }
-        Text(value.toString(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = fontSize, color = MaterialTheme.colorScheme.onSurface)
+        Text(
+            value.toString(), fontFamily = Display, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface,
+            // Three digits get a little smaller so "100" fits in the uncovered part.
+            fontSize = if (value >= 100) fontSize * 0.85f else fontSize,
+            modifier = Modifier.offset(x = textShift), maxLines = 1, softWrap = false,
+        )
     }
 }
 
@@ -118,15 +128,16 @@ fun ScoreHypeOutlook(score: Double, rank: Int?, hype: Int?, outlook: Int?, onHyp
         return
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.width(150.dp).height(80.dp)) {
-            if (hype != null) ValueRing(hype, hypeColor(hype), 52.dp, 5.dp, 16.sp, Modifier.align(Alignment.CenterStart).clip(CircleShape).clickable(onClick = onHype))
-            if (outlook != null) ValueRing(outlook, OutlookBlue, 52.dp, 5.dp, 16.sp, Modifier.align(Alignment.CenterEnd).clip(CircleShape).clickable(onClick = onOutlook))
+        Box(Modifier.width(160.dp).height(80.dp)) {
+            // The score covers the inner edge of each small ring, so their numbers sit toward the outside.
+            if (hype != null) ValueRing(hype, hypeColor(hype), 52.dp, 5.dp, 16.sp, Modifier.align(Alignment.CenterStart).clip(CircleShape).clickable(onClick = onHype), textShift = (-6).dp)
+            if (outlook != null) ValueRing(outlook, OutlookBlue, 52.dp, 5.dp, 16.sp, Modifier.align(Alignment.CenterEnd).clip(CircleShape).clickable(onClick = onOutlook), textShift = 6.dp)
             // The score sits on top, with a ring of page colour so the small rings tuck behind it.
             Box(Modifier.align(Alignment.Center).size(80.dp).background(c.background, CircleShape), contentAlignment = Alignment.Center) {
                 ScoreRing(score, big = true)
             }
         }
-        Row(Modifier.width(150.dp)) {
+        Row(Modifier.width(160.dp)) {
             Text(if (hype != null) "Hype" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = hype?.let { hypeColor(it) } ?: c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             Text(rank?.let { "Rank $it" } ?: "Score", Modifier.weight(1f), fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
             Text(if (outlook != null) "Outlook" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OutlookBlue, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
