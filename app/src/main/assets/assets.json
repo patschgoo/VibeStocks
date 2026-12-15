@@ -572,9 +572,9 @@
    "region": "EU"
   },
   {
-   "symbol": "ROG.SW",
-   "name": "Roche",
-   "isin": "CH0012032048",
+   "symbol": "RO.SW",
+   "name": "Roche (bearer share)",
+   "isin": "CH0012032113",
    "type": "STOCK",
    "region": "EU"
   },

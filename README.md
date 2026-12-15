@@ -86,6 +86,9 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   moves are not included.
 - UCITS ETFs often have only 10–15 years of history; US stocks go back decades. Compare with the
   history filter in mind.
+- Roche: its old non-voting shares (ROG.SW) stopped trading on 16 March 2026 and Yahoo no longer serves
+  them. Their successor, the participation certificate ROP.SW, has too little history to score, so the
+  app tracks the bearer share RO.SW (same company, long history).
 - Max drop and recovery use monthly closes, so short intra-month dips are smoothed out.
 
 ## Broker availability (estimated)
