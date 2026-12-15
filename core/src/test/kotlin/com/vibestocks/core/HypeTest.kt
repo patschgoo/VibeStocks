@@ -53,16 +53,16 @@ class HypeTest {
         assertEquals("25 % above", t.value)
     }
 
-    @Test fun buzzNeedsAFeedReachingBack() {
-        val now = 2_000_000_000L
-        fun h(daysAgo: Double) = Headline("x", null, "l", now - (daysAgo * 86_400).toLong())
-        // 20 this week, 2 a week over the 7 weeks before.
-        val feed = (0 until 20).map { h(it * 0.3) } + (0 until 14).map { h(8.0 + it * 3.5) }
-        val (week, usual) = assertNotNull(Hype.buzz(feed, now))
-        assertEquals(20.0, week)
-        assertTrue(usual in 1.5..2.5, "$usual")
-        // Always in the news: 100 items within 5 days can't be compared.
-        assertNull(Hype.buzz((0 until 100).map { h(it * 0.05) }, now))
+    @Test fun buzzComparesWithTheWeeksBefore() {
+        assertEquals(41 to 8.0, Hype.buzz(Hype.Buzz(41, 24)))
+        // Always in the news: both searches full, nothing to compare.
+        assertNull(Hype.buzz(Hype.Buzz(100, 100)))
+        // Too few headlines to say anything.
+        assertNull(Hype.buzz(Hype.Buzz(2, 3)))
+        val r = assertNotNull(Hype.compute(bars(60, 0.01), null, null, Hype.Buzz(100, 30)))
+        val h = r.readings.first { it.sign == Hype.Sign.HEADLINES }
+        assertEquals("100+ (usual 10)", h.value)
+        assertTrue(h.level > 0.9)
     }
 
     @Test fun outlookFromInsights() {

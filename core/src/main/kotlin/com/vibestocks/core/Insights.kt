@@ -172,12 +172,11 @@ object InsightsParser {
     }
 
     /**
-     * English Google News for the hype check's headline count: about 100 items going back weeks, so this week
-     * can be set against the weeks before.
+     * English Google News for the hype check's headline count, between two dates (Google gives at most 100).
      */
-    fun englishNewsUrl(name: String, type: AssetType): String {
+    fun englishNewsUrl(name: String, type: AssetType, after: java.time.LocalDate, before: java.time.LocalDate): String {
         val word = when (type) { AssetType.STOCK -> "stock"; AssetType.ETF -> "ETF"; else -> "price" }
-        val q = "\"" + name.substringBefore(" (").trim() + "\" " + word
+        val q = "\"" + name.substringBefore(" (").trim() + "\" " + word + " after:$after before:$before"
         return "https://news.google.com/rss/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=en-US&gl=US&ceid=US:en"
     }
 

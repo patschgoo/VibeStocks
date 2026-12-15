@@ -117,7 +117,7 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
                 "• Trading volume, 15: the last full month against the 12 before. Lights from 1.5×, fully at 3.5×.\n" +
                 "• Price vs sales, 20: the price change over 12 months against sales growth. Losing money adds to it.\n" +
                 "• Vs analysts' target, 10: the price above their average target, fully at 30 % above.\n" +
-                "• Headlines this week, 10: English headlines this week against the weeks before, fully at 5×.",
+                "• Headlines this week, 10: English headlines this week (Google News) against a usual week of the 3 before, fully at 5×. Companies that are always in the news are left out of it.",
             "Signs without data are left out. The ranking list only has prices, so its red “Hype” tags (60 % or more) use the first three; the detail page adds the rest. Filters → Hide hyped stocks leaves them out of the list.",
             "It is a warning light, not a sell signal and not a forecast: hyped prices can keep rising for months, or fall fast. It can't know why people are buying.",
         ),

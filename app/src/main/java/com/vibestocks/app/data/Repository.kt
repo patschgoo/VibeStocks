@@ -125,14 +125,17 @@ class Repository(private val context: Context, private val client: YahooClient =
         return list
     }
 
-    private val buzzCache = HashMap<String, Pair<Long, List<Headline>>>()
+    private val buzzCache = HashMap<String, Pair<Long, com.vibestocks.core.Hype.Buzz>>()
 
-    /** A long English feed (Google News) for the hype check's headline count, kept for 6 hours in memory. */
-    suspend fun buzz(asset: Asset): List<Headline> {
-        buzzCache[asset.symbol]?.let { (at, list) -> if (System.currentTimeMillis() - at < 6 * 60 * 60 * 1000L) return list }
-        val list = client.englishNews(asset.name, asset.type)
-        buzzCache[asset.symbol] = System.currentTimeMillis() to list
-        return list
+    /** English headline counts (Google News) for this week and the 3 weeks before, kept for 6 hours in memory. */
+    suspend fun buzz(asset: Asset): com.vibestocks.core.Hype.Buzz {
+        buzzCache[asset.symbol]?.let { (at, b) -> if (System.currentTimeMillis() - at < 6 * 60 * 60 * 1000L) return b }
+        val today = java.time.LocalDate.now()
+        val week = client.englishNews(asset.name, asset.type, today.minusDays(7), today.plusDays(1)).size
+        val before = client.englishNews(asset.name, asset.type, today.minusDays(28), today.minusDays(7)).size
+        val b = com.vibestocks.core.Hype.Buzz(week, before)
+        buzzCache[asset.symbol] = System.currentTimeMillis() to b
+        return b
     }
 
     /** The answer to Yahoo's EU cookie question: true, false (Not now) or null (never asked). */

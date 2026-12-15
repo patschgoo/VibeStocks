@@ -86,8 +86,10 @@ class DetailExtras(
     val consentDeclined: Boolean = false,
     /** Their answer to Yahoo's cookie question: true = Accept. */
     val onConsent: (Boolean) -> Unit = {},
-    /** A long English headline feed for the hype check; null while loading, empty when it failed. */
-    val buzz: List<com.vibestocks.core.Headline>? = null,
+    /** English headline counts for the hype check; null when missing. */
+    val buzz: com.vibestocks.core.Hype.Buzz? = null,
+    /** The headline counts were asked for and came back (or failed). */
+    val buzzDone: Boolean = false,
 )
 
 /**

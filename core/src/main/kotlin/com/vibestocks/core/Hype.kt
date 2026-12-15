@@ -48,15 +48,14 @@ object Hype {
     fun fromPrices(monthly: List<PricePoint>): Result? = compute(monthly, null, null, null)
 
     /**
-     * [monthly] = monthly bars, oldest first or not; [business] and [analysts] from Yahoo; [headlines] = a long
-     * English news feed (Google News gives about 100 items going back weeks); [nowSec] = now, epoch seconds.
+     * [monthly] = monthly bars, oldest first or not; [business] and [analysts] from Yahoo; [buzz] = English
+     * headline counts for this week and the 3 weeks before.
      */
     fun compute(
         monthly: List<PricePoint>,
         business: Business?,
         analysts: Analysts?,
-        headlines: List<Headline>?,
-        nowSec: Long = System.currentTimeMillis() / 1000,
+        buzz: Buzz?,
     ): Result? {
         val m = monthly.sortedBy { it.epochDay }
         if (m.size < 12) return null
@@ -102,9 +101,9 @@ object Hype {
             out += Reading(Sign.TARGET, lerp(over, 0.0, 0.3), if (over >= 0) "${pct(over, false)} above" else "${pct(-over, false)} below")
         }
 
-        buzz(headlines, nowSec)?.let { (week, usualWeek) ->
+        buzz(buzz)?.let { (week, usualWeek) ->
             val ratio = week / usualWeek.coerceAtLeast(1.0)
-            out += Reading(Sign.HEADLINES, lerp(ratio, 2.0, 5.0), "${week.roundToInt()} (usual ${usualWeek.roundToInt()})")
+            out += Reading(Sign.HEADLINES, lerp(ratio, 2.0, 5.0), (if (week >= CAP) "$CAP+" else "$week") + " (usual ${usualWeek.roundToInt()})")
         }
 
         val w = out.sumOf { it.sign.weight }
@@ -113,18 +112,21 @@ object Hype {
     }
 
     /**
-     * Headlines in the last 7 days and the usual number per week before that, or null when the feed doesn't reach
-     * back 3 weeks (a company that is always in the news fills it within days, so there is nothing to compare with).
+     * English headline counts from Google News: the last 7 days and the 3 weeks before. Google returns at most
+     * [CAP] items per search, so a count at the cap means "at least".
      */
-    fun buzz(headlines: List<Headline>?, nowSec: Long): Pair<Double, Double>? {
-        val times = headlines?.mapNotNull { it.epochSec }?.filter { it <= nowSec + 3600 } ?: return null
-        if (times.size < 5) return null
-        val weekAgo = nowSec - 7 * 86_400
-        val oldest = times.min()
-        if (oldest > nowSec - 21 * 86_400) return null
-        val week = times.count { it >= weekAgo }.toDouble()
-        val weeksBefore = ((weekAgo - oldest) / (7.0 * 86_400)).coerceAtLeast(1.0)
-        return week to times.count { it < weekAgo } / weeksBefore
+    data class Buzz(val week: Int, val threeWeeksBefore: Int) {
+        val usual: Double get() = threeWeeksBefore / 3.0
+    }
+
+    const val CAP = 100
+
+    /** This week and the usual week, or null when the counts can't say (always busy, or too few to compare). */
+    fun buzz(b: Buzz?): Pair<Int, Double>? {
+        if (b == null) return null
+        if (b.week >= CAP && b.threeWeeksBefore >= CAP) return null
+        if (b.week < 5 && b.threeWeeksBefore < 6) return null
+        return b.week to b.usual
     }
 
     internal fun lerp(x: Double, from: Double, to: Double) = ((x - from) / (to - from)).coerceIn(0.0, 1.0)

@@ -120,7 +120,7 @@ fun DetailScreen(
     }
     val newsItems = extras.news?.items
     val outlook = remember(insData, newsItems) { if (a.type == AssetType.STOCK) Outlook.compute(insData, newsItems) else null }
-    val hypeLoading = a.type == AssetType.STOCK && (extras.insights?.loading != false || extras.buzz == null)
+    val hypeLoading = a.type == AssetType.STOCK && (extras.insights?.loading != false || !extras.buzzDone)
     // Where some sections start, so a ring tap (or a CI launch extra) can scroll to them.
     val scroll = rememberScrollState()
     val sectionY = remember { mutableStateMapOf<String, Int>() }

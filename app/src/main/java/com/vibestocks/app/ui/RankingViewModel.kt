@@ -310,15 +310,15 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     val insights: StateFlow<Map<String, InsightsState>> = _insights
     private val _news = MutableStateFlow<Map<String, NewsState>>(emptyMap())
     val news: StateFlow<Map<String, NewsState>> = _news
-    /** Long English headline feeds for the hype check, per symbol; an empty list when it failed. */
-    private val _buzz = MutableStateFlow<Map<String, List<Headline>>>(emptyMap())
-    val buzz: StateFlow<Map<String, List<Headline>>> = _buzz
+    /** English headline counts for the hype check, per symbol; null when they couldn't be fetched. */
+    private val _buzz = MutableStateFlow<Map<String, com.vibestocks.core.Hype.Buzz?>>(emptyMap())
+    val buzz: StateFlow<Map<String, com.vibestocks.core.Hype.Buzz?>> = _buzz
 
     fun loadBuzz(asset: Asset) {
         if (asset.symbol in _buzz.value || asset.type == AssetType.CURRENCY) return
         viewModelScope.launch {
-            val list = runCatching { repo.buzz(asset) }.onFailure { Log.w(YahooClient.TAG, "${asset.symbol}: headline feed failed", it) }.getOrDefault(emptyList())
-            _buzz.update { it + (asset.symbol to list) }
+            val b = runCatching { repo.buzz(asset) }.onFailure { Log.w(YahooClient.TAG, "${asset.symbol}: headline counts failed", it) }.getOrNull()
+            _buzz.update { it + (asset.symbol to b) }
         }
     }
 

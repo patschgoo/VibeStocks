@@ -194,6 +194,7 @@ class MainActivity : ComponentActivity() {
                             consentDeclined = yahooDeclined,
                             onConsent = { ok -> vm.answerYahooConsent(ok, row.asset.symbol) },
                             buzz = buzz[row.asset.symbol],
+                            buzzDone = row.asset.symbol in buzz,
                         ),
                         startInside = intent.getStringExtra("inside") != null && intent.getStringExtra("symbol") == row.asset.symbol,
                         startSection = intent.getStringExtra("section")?.takeIf { intent.getStringExtra("symbol") == row.asset.symbol },
