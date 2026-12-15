@@ -125,6 +125,16 @@ class Repository(private val context: Context, private val client: YahooClient =
         return list
     }
 
+    private val buzzCache = HashMap<String, Pair<Long, List<Headline>>>()
+
+    /** A long English feed (Google News) for the hype check's headline count, kept for 6 hours in memory. */
+    suspend fun buzz(asset: Asset): List<Headline> {
+        buzzCache[asset.symbol]?.let { (at, list) -> if (System.currentTimeMillis() - at < 6 * 60 * 60 * 1000L) return list }
+        val list = client.englishNews(asset.name, asset.type)
+        buzzCache[asset.symbol] = System.currentTimeMillis() to list
+        return list
+    }
+
     /** The answer to Yahoo's EU cookie question: true, false (Not now) or null (never asked). */
     fun yahooConsent(): Boolean? = prefs.getString(KEY_YAHOO_CONSENT, null)?.let { it == "yes" }
 

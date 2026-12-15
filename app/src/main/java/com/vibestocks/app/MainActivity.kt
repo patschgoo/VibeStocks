@@ -159,11 +159,13 @@ class MainActivity : ComponentActivity() {
                 val news by vm.news.collectAsStateWithLifecycle()
                 val newsGerman by vm.newsGerman.collectAsStateWithLifecycle()
                 val yahooDeclined by vm.yahooDeclined.collectAsStateWithLifecycle()
+                val buzz by vm.buzz.collectAsStateWithLifecycle()
                 // Analysts, earnings and headlines load when a page opens (saved for a day, headlines for an hour).
                 LaunchedEffect(row?.asset?.symbol, newsGerman) {
                     row?.asset?.let { a ->
                         if (a.type == AssetType.STOCK || a.type == AssetType.ETF) vm.loadInsights(a.symbol)
                         vm.loadNews(a)
+                        vm.loadBuzz(a)
                     }
                 }
                 if (row != null) {
@@ -191,8 +193,10 @@ class MainActivity : ComponentActivity() {
                             onRetryNews = { vm.loadNews(row.asset, force = true) },
                             consentDeclined = yahooDeclined,
                             onConsent = { ok -> vm.answerYahooConsent(ok, row.asset.symbol) },
+                            buzz = buzz[row.asset.symbol],
                         ),
                         startInside = intent.getStringExtra("inside") != null && intent.getStringExtra("symbol") == row.asset.symbol,
+                        startSection = intent.getStringExtra("section")?.takeIf { intent.getStringExtra("symbol") == row.asset.symbol },
                     )
                 } else screens.SaveableStateProvider("tabs") {
                     val tabScreens = rememberSaveableStateHolder()
@@ -293,7 +297,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

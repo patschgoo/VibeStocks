@@ -66,6 +66,16 @@ data class Row(
 
     val currency: String? get() = history?.currency ?: summary?.currency
 
+    /**
+     * Hype check from prices alone (0..100), for the list's tags: the nightly list's number while it is fresh
+     * (refreshed in the last 10 days), else worked out from the full history. Currencies get none.
+     */
+    val hype: Int? by lazy {
+        if (asset.type == AssetType.CURRENCY) return@lazy null
+        val today = java.time.LocalDate.now().toEpochDay()
+        summary?.hype?.takeIf { summary.updated >= today - 10 } ?: history?.monthly?.let { com.vibestocks.core.Hype.fromPrices(it)?.percent }
+    }
+
     companion object {
         /** A row straight from the big ranked list: numbers ready, full history loaded on demand. */
         fun of(r: RankedAsset): Row {
@@ -162,6 +172,8 @@ data class UiState(
     val pricesDay: Long? = null,
     /** Show only the best fund per index (and each company once). */
     val onePerIndex: Boolean = false,
+    /** Leave out rows whose hype check (prices only) is high; set in Filters. */
+    val hideHyped: Boolean = false,
 ) {
     /** Price per share in euros, or null when the price or its exchange rate is unknown. */
     fun priceEur(r: Row): Double? {
@@ -231,7 +243,8 @@ data class UiState(
                     (searching || r.metrics == null || r.metrics.years >= minYears) &&
                     (searching || r.issue == null) &&
                     // Unknown prices stay in: better one too many than a good one hidden.
-                    (maxPrice == null || (priceEur(r)?.let { it <= maxPrice } ?: true))
+                    (maxPrice == null || (priceEur(r)?.let { it <= maxPrice } ?: true)) &&
+                    (!hideHyped || (r.hype ?: 0) < com.vibestocks.core.Hype.HIGH)
             }
             val (ok, rest) = filtered.partition { it.score != null }
             val one: (List<Row>) -> List<Row> = { if (onePerIndex) Clones.onePer(it) { r -> r.asset } else it }
@@ -266,7 +279,7 @@ data class UiState(
     /** True when any filter, sort, search or collection differs from how the ranking starts. */
     val filtered: Boolean
         get() = sort != DEFAULT_SORT || type != TypeFilter.ALL || broker != null || query.isNotBlank() ||
-            watchOnly || minYears != DEFAULT_MIN_YEARS || collection != null || maxPrice != null || onePerIndex
+            watchOnly || minYears != DEFAULT_MIN_YEARS || collection != null || maxPrice != null || onePerIndex || hideHyped
 
     companion object {
         const val MAX_COMPARE = 4
@@ -297,6 +310,18 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     val insights: StateFlow<Map<String, InsightsState>> = _insights
     private val _news = MutableStateFlow<Map<String, NewsState>>(emptyMap())
     val news: StateFlow<Map<String, NewsState>> = _news
+    /** Long English headline feeds for the hype check, per symbol; an empty list when it failed. */
+    private val _buzz = MutableStateFlow<Map<String, List<Headline>>>(emptyMap())
+    val buzz: StateFlow<Map<String, List<Headline>>> = _buzz
+
+    fun loadBuzz(asset: Asset) {
+        if (asset.symbol in _buzz.value || asset.type == AssetType.CURRENCY) return
+        viewModelScope.launch {
+            val list = runCatching { repo.buzz(asset) }.onFailure { Log.w(YahooClient.TAG, "${asset.symbol}: headline feed failed", it) }.getOrDefault(emptyList())
+            _buzz.update { it + (asset.symbol to list) }
+        }
+    }
+
     private val _newsGerman = MutableStateFlow(repo.newsGerman())
     val newsGerman: StateFlow<Boolean> = _newsGerman
 
@@ -508,6 +533,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     private fun summaryOf(symbol: String) = _state.value.rows.firstOrNull { it.asset.symbol == symbol }?.summary
 
     fun setMaxPrice(p: Double?) = _state.update { it.copy(maxPrice = p) }
+    fun setHideHyped(on: Boolean) = _state.update { it.copy(hideHyped = on) }
 
     fun dismissFractionHint() {
         repo.setFractionHintSeen()
@@ -524,7 +550,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setOnePerIndex(on: Boolean) = _state.update { it.copy(onePerIndex = on) }
     fun resetFilters() = _state.update {
         it.copy(sort = UiState.DEFAULT_SORT, type = TypeFilter.ALL, broker = null, query = "", watchOnly = false,
-            minYears = UiState.DEFAULT_MIN_YEARS, collection = null, maxPrice = null, onePerIndex = false)
+            minYears = UiState.DEFAULT_MIN_YEARS, collection = null, maxPrice = null, onePerIndex = false, hideHyped = false)
     }
 
     fun setCompare(symbols: List<String>) {

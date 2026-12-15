@@ -167,6 +167,15 @@ class YahooClient(
         }
     }
 
+    /** English headlines from Google News by name, for the hype check's headline count. */
+    suspend fun englishNews(name: String, type: AssetType): List<Headline> = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(InsightsParser.englishNewsUrl(name, type)).header("User-Agent", UA).build()
+        http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw IOException("HTTP ${r.code} from Google News")
+            InsightsParser.parseRss(r.body?.string().orEmpty())
+        }
+    }
+
     private suspend fun get(url: String): String {
         var attempt = 0
         while (true) {

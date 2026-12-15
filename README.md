@@ -32,6 +32,9 @@ long the way back took. One score from 0 to 100, explained point by point.
 - **Broker fees** for 27 brokers, and where each asset is available
 - **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start
 - **Analysts, earnings and news** on every stock: Buy/Hold/Sell counts, the average 12-month target with its range, how the mood changed and the latest up- and downgrades; the next results date, expected vs actual profit for the last 4 quarters and the forecast for the next 2 and the full years; English (Yahoo) or German (Google News) headlines
+- **Hype check**: a % that lights up when a price runs far ahead of its usual pace and of the business behind it (6-month run-up, distance above its long-term average, trading volume, price vs sales, analysts' target, headline buzz). Red “Hype” tags in the ranking, and Filters → Hide hyped stocks
+- **Outlook** out of 100: analysts' profit and sales forecasts, past beats, their mood and target, and the mood of recent headlines, honestly labelled as a summary, not a chance. Score, Hype and Outlook sit as three overlapping rings at the top of each stock's page
+- **Coming up**: results with the profit forecast, dividend days, and deal or legal headlines of the last 30 days; every headline tagged Deal, Results, Legal or Product with a good/bad dot
 - **Trend**: long term (price vs its 200-day average, 12 months vs the MSCI World) and, one tap away, short term (5 days, RSI, buy/sell pressure) with a plain warning
 - **ETF holdings**: the biggest holdings on the page, and a What's inside screen with companies and sectors
 - **Results dates** on watchlist cards and ranking rows (US companies from Nasdaq's earnings calendar every night)
@@ -105,6 +108,12 @@ long the way back took. One score from 0 to 100, explained point by point.
 <tr>
 <td align="center" width="25%"><img src="docs/screenshots/one-per-index.png" width="200" alt="One fund per index"><br><sub>One per index</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/wrong-data.png" width="200" alt="A price history that looks wrong is not ranked"><br><sub>Wrong data: not ranked</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-hype.png" width="200" alt="Hype check: how far the price ran ahead"><br><sub>Hype check</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-outlook.png" width="200" alt="Outlook: forecasts and news out of 100"><br><sub>Outlook</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/detail-coming.png" width="200" alt="Coming up: results, dividend days, deals"><br><sub>Coming up</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/ranking-hype.png" width="200" alt="Fastest growers, hyped ones tagged red"><br><sub>Hype tags in the ranking</sub></td>
 <td></td>
 <td></td>
 </tr>
@@ -235,6 +244,12 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   have fewer analysts, and Yahoo lists only an ETF's top 10 holdings and its sectors.
 - **Earnings calls**: no free source has transcripts or recordings, so the app links to the company's investor page.
 - **Headlines**: English from Yahoo's search (by symbol), German from Google News (by name, so now and then one is off-topic).
+- **Hype check and outlook** are worked out on the phone from what is already there: prices and volume, Yahoo's sales
+  growth, profit margin, forecasts and analyst figures, and headlines (plus an English Google News feed by name to
+  compare this week's headline count with the weeks before). The nightly list only has prices, so the red tags in
+  the ranking use the price signs alone. Neither is a forecast: hyped prices can keep rising, and the outlook is a
+  summary of opinions that are often wrong. Deals are spotted by words in headlines, since no free source lists
+  upcoming deals.
 - **Results dates in lists** come from Nasdaq's public earnings calendar in the nightly run (US companies only);
   other companies get theirs once you open them.
 

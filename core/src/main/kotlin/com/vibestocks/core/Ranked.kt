@@ -57,6 +57,8 @@ data class RankedAsset(
     @SerialName("q") val suspect: String? = null,
     /** Epoch day of the latest price in the history. */
     @SerialName("ld") val lastDay: Long? = null,
+    /** Hype check from prices only (run-up, distance above the 10-month average, volume), 0..100; see [Hype]. */
+    @SerialName("hy") val hype: Int? = null,
 ) {
     val issue: DataCheck.Issue? get() = DataCheck.Issue.decode(suspect)
 
@@ -181,6 +183,7 @@ object Ranked {
             extended = extended,
             suspect = DataCheck.check(asset.type, months, m, d)?.encode(),
             lastDay = last?.epochDay,
+            hype = if (asset.type == AssetType.CURRENCY) null else Hype.fromPrices(h.monthly)?.percent,
         )
     }
 

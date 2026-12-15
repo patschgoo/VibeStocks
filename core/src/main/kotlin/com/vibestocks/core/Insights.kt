@@ -27,6 +27,18 @@ data class Insights(
     val earnings: Earnings? = null,
     val analysts: Analysts? = null,
     val holdings: Holdings? = null,
+    /** Sales and profit figures for the hype check (price against the business). */
+    val business: Business? = null,
+)
+
+/** From Yahoo's financialData, as fractions: 0.45 = +45 %. */
+@Serializable
+data class Business(
+    /** Sales of the latest quarter against the same quarter a year before. */
+    val revenueGrowth: Double? = null,
+    val earningsGrowth: Double? = null,
+    /** Profit as a share of sales over the last 12 months; below 0 = losing money. */
+    val profitMargin: Double? = null,
 )
 
 /** Profit per share for one quarter. [actual] is null for quarters still to come. */
@@ -44,7 +56,7 @@ data class Quarter(
 }
 
 @Serializable
-data class YearForecast(val end: Long, val eps: Double?, val growth: Double?)
+data class YearForecast(val end: Long, val eps: Double?, val growth: Double?, val revenueGrowth: Double? = null)
 
 @Serializable
 data class Earnings(
@@ -56,6 +68,9 @@ data class Earnings(
     val coming: List<Quarter> = emptyList(),
     val years: List<YearForecast> = emptyList(),
     val currency: String? = null,
+    /** Next dividend cut-off (ex) day and payment day, epoch seconds, when Yahoo knows them. */
+    val exDividend: Long? = null,
+    val dividendDate: Long? = null,
 ) {
     val isEmpty get() = next == null && past.isEmpty() && coming.isEmpty() && years.isEmpty()
 }
@@ -156,6 +171,16 @@ object InsightsParser {
         return "https://news.google.com/rss/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=de&gl=DE&ceid=DE:de"
     }
 
+    /**
+     * English Google News for the hype check's headline count: about 100 items going back weeks, so this week
+     * can be set against the weeks before.
+     */
+    fun englishNewsUrl(name: String, type: AssetType): String {
+        val word = when (type) { AssetType.STOCK -> "stock"; AssetType.ETF -> "ETF"; else -> "price" }
+        val q = "\"" + name.substringBefore(" (").trim() + "\" " + word
+        return "https://news.google.com/rss/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=en-US&gl=US&ceid=US:en"
+    }
+
     // ---------- quoteSummary ----------
 
     fun parse(body: String): Insights {
@@ -171,6 +196,10 @@ object InsightsParser {
             earnings = earnings(r, r.obj("financialData")?.str("financialCurrency") ?: currency)?.takeUnless { it.isEmpty },
             analysts = analysts(r, currency)?.takeUnless { it.isEmpty },
             holdings = holdings(r)?.takeUnless { it.isEmpty },
+            business = r.obj("financialData")?.let { f ->
+                Business(f.raw("revenueGrowth"), f.raw("earningsGrowth"), f.raw("profitMargins"))
+                    .takeIf { it.revenueGrowth != null || it.profitMargin != null }
+            },
         )
     }
 
@@ -191,9 +220,14 @@ object InsightsParser {
         }.filter { q -> past.none { it.end >= q.end - 20 } }.sortedBy { it.end }
         val years = trend.filter { it.str("period") in setOf("0y", "+1y") }.mapNotNull { o ->
             val end = endDay(o) ?: return@mapNotNull null
-            YearForecast(end, o.obj("earningsEstimate")?.raw("avg"), o.obj("earningsEstimate")?.raw("growth") ?: o.raw("growth"))
+            YearForecast(end, o.obj("earningsEstimate")?.raw("avg"), o.obj("earningsEstimate")?.raw("growth") ?: o.raw("growth"), o.obj("revenueEstimate")?.raw("growth"))
         }.sortedBy { it.end }
-        return Earnings(next, cal?.get("isEarningsDateEstimate")?.let { (it as? JsonPrimitive)?.contentOrNull == "true" } ?: false, past, coming, years, currency)
+        val events = r.obj("calendarEvents")
+        return Earnings(
+            next, cal?.get("isEarningsDateEstimate")?.let { (it as? JsonPrimitive)?.contentOrNull == "true" } ?: false, past, coming, years, currency,
+            exDividend = events?.raw("exDividendDate")?.toLong()?.takeIf { it > 0 },
+            dividendDate = events?.raw("dividendDate")?.toLong()?.takeIf { it > 0 },
+        )
     }
 
     private fun analysts(r: JsonObject, currency: String?): Analysts? {

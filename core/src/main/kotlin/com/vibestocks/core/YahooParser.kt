@@ -61,8 +61,9 @@ object YahooParser {
         val indicators = result["indicators"]?.jsonObject
         val adj = (indicators?.get("adjclose") as? JsonArray)?.firstOrNull()?.jsonObject
             ?.get("adjclose")?.jsonArray
-        val close = (indicators?.get("quote") as? JsonArray)?.firstOrNull()?.jsonObject
-            ?.get("close")?.jsonArray
+        val quote = (indicators?.get("quote") as? JsonArray)?.firstOrNull()?.jsonObject
+        val close = quote?.get("close") as? JsonArray
+        val volume = quote?.get("volume") as? JsonArray
         // Prefer dividend/split adjusted closes; fall back to plain closes.
         val values = adj ?: close ?: JsonArray(emptyList())
 
@@ -75,7 +76,8 @@ object YahooParser {
             val ts = timestamps[i] ?: continue
             val v = num(values, i) ?: continue
             val day = Instant.ofEpochSecond(ts).atZone(zone).toLocalDate().toEpochDay()
-            points += PricePoint(day, v, num(close, i))
+            val vol = volume?.getOrNull(i)?.let { if (it is JsonNull) null else it.jsonPrimitive.doubleOrNull }?.takeIf { it.isFinite() && it > 0 }
+            points += PricePoint(day, v, num(close, i), vol)
         }
         // Yahoo sometimes repeats the latest bar; keep one point per day.
         val dedup = points.associateBy { it.epochDay }.values.sortedBy { it.epochDay }

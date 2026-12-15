@@ -16,6 +16,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.vibestocks.core.Hype
+import com.vibestocks.core.Outlook
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -89,6 +98,8 @@ fun DetailScreen(
     /** Analysts, earnings, headlines and fund holdings (loaded by the caller). */
     extras: DetailExtras = DetailExtras(),
     startInside: Boolean = false,
+    /** Open scrolled to a section: hype, outlook, coming, analysts, earnings, news or trend (README screenshots). */
+    startSection: String? = null,
 ) {
     val a = row.asset
     var showCrash by rememberSaveable { mutableStateOf(startInCrash) }
@@ -101,6 +112,26 @@ fun DetailScreen(
     }
     // Which number's explanation is open in the bottom sheet (the ⓘ buttons).
     var explain by rememberSaveable { mutableStateOf(Explain.entries.firstOrNull { it.name == startExplain }) }
+    // Hype check and outlook: from prices, Yahoo's sales and analyst figures, and headlines.
+    val insData = extras.insights?.data
+    val monthly = row.history?.monthly
+    val hype = remember(monthly, insData, extras.buzz) {
+        if (a.type == AssetType.CURRENCY || monthly == null) null else Hype.compute(monthly, insData?.business, insData?.analysts, extras.buzz)
+    }
+    val newsItems = extras.news?.items
+    val outlook = remember(insData, newsItems) { if (a.type == AssetType.STOCK) Outlook.compute(insData, newsItems) else null }
+    val hypeLoading = a.type == AssetType.STOCK && (extras.insights?.loading != false || extras.buzz == null)
+    // Where some sections start, so a ring tap (or a CI launch extra) can scroll to them.
+    val scroll = rememberScrollState()
+    val sectionY = remember { mutableStateMapOf<String, Int>() }
+    val scope = rememberCoroutineScope()
+    fun jump(key: String) { sectionY[key]?.let { y -> scope.launch { scroll.animateScrollTo((y - 24).coerceAtLeast(0)) } } }
+    fun Modifier.at(key: String) = onGloballyPositioned { sectionY[key] = it.positionInParent().y.toInt() }
+    LaunchedEffect(startSection, startSection?.let { sectionY[it] }) {
+        val y = startSection?.let { sectionY[it] } ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(500)
+        scroll.scrollTo((y - 24).coerceAtLeast(0))
+    }
     if (showCrash && row.history != null) {
         BackHandler { showCrash = false }
         CrashScreen(row = row, benchmark = benchmark, onBack = { showCrash = false })
@@ -133,7 +164,7 @@ fun DetailScreen(
         },
     ) { pad ->
         Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.padding(pad).fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -161,9 +192,12 @@ fun DetailScreen(
                     )
                 }
                 row.score?.let {
-                    Column(Modifier.padding(start = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        ScoreRing(it.total, big = true)
-                        if (rank != null) Text("Rank $rank", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Box(Modifier.padding(start = 12.dp)) {
+                        ScoreHypeOutlook(
+                            it.total, rank, hype?.percent, outlook?.score,
+                            onHype = { jump("hype") },
+                            onOutlook = { jump("outlook") },
+                        )
                     }
                 }
                 if (row.issue != null) NotRanked(Modifier.padding(start = 12.dp))
@@ -219,9 +253,33 @@ fun DetailScreen(
             }
             GoodToKnow(row)
             if (a.type == AssetType.CRYPTO) CryptoRiskCard()
+            hype?.let { h ->
+                Box(Modifier.at("hype")) { Section("Hype check", onInfo = { explain = Explain.HYPE }) { HypeCard(h, hypeLoading) } }
+            }
+            outlook?.let { o ->
+                Box(Modifier.at("outlook")) { Section("Outlook", onInfo = { explain = Explain.OUTLOOK }) { OutlookCard(o) } }
+            }
             // Coins, currencies and commodities never pay out, so the card would only say "no dividend".
             val canPay = a.type == AssetType.STOCK || a.type == AssetType.ETF
             if (full != null && canPay) row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
+            // Coming up: dated events ahead, and deal or legal headlines of the last 30 days.
+            val today = LocalDate.now().toEpochDay()
+            val earn = extras.insights?.data?.earnings
+            val upcoming = remember(earn, full?.dividends) {
+                buildList {
+                    earn?.next?.let { sec ->
+                        val eps = earn.coming.firstOrNull()?.expected
+                        add(Upcoming(sec / 86_400, "Results", eps?.let { "Expected profit ${String.format(java.util.Locale.US, "%.2f", it)} ${earn.currency ?: row.currency.orEmpty()} a share".replace("  ", " ") } ?: if (earn.nextEstimated) "Date estimated from past ones" else null))
+                    }
+                    val lastDiv = full?.dividends?.lastOrNull()?.amount
+                    earn?.exDividend?.let { sec ->
+                        add(Upcoming(sec / 86_400, "Dividend cut-off day", lastDiv?.let { "Own it the day before to get about ${String.format(java.util.Locale.US, "%.2f", it)} ${row.currency.orEmpty()} a share" }))
+                    }
+                    earn?.dividendDate?.let { sec -> add(Upcoming(sec / 86_400, "Dividend paid", null)) }
+                }.filter { it.epochDay >= today }.distinctBy { it.title }.sortedBy { it.epochDay }
+            }
+            val resultsComing = upcoming.any { it.title == "Results" }
+            val deals = remember(newsItems) { newsItems?.let { bigNews(it) }.orEmpty() }
             // What's happening: Analysts, Earnings and News for a stock; Inside and News for a fund; News for the rest.
             val ins = extras.insights
             val data = ins?.data
@@ -235,12 +293,13 @@ fun DetailScreen(
                         LoadNote(ins == null || ins.loading, ins?.error, if (stockLike) "Analyst views and earnings" else "Holdings", extras.onRetryInsights)
                     }
                 }
-                data?.analysts?.let { an -> Section("Analysts") { AnalystsCard(an) } }
-                data?.earnings?.let { e -> Section("Earnings") { EarningsCard(e, splitNameTag(a.name).first) } }
+                data?.analysts?.let { an -> Box(Modifier.at("analysts")) { Section("Analysts") { AnalystsCard(an) } } }
+                data?.earnings?.let { e -> Box(Modifier.at("earnings")) { Section("Earnings") { EarningsCard(e, splitNameTag(a.name).first, showNext = !resultsComing) } } }
                 data?.holdings?.let { h -> Section("Inside") { InsideCard(h) { showInside = true } } }
             }
-            Section("News") { NewsCard(extras.news, extras.german, extras.onGerman, extras.onRetryNews) }
-            if (full != null && full.daily.size >= 200) Section("Trend") { TrendCard(full.daily, benchmark?.history?.daily?.takeIf { it.size > 250 } ?: benchmark?.history?.monthly) }
+            if (upcoming.isNotEmpty() || deals.isNotEmpty()) Box(Modifier.at("coming")) { Section("Coming up") { ComingUpCard(upcoming, deals) } }
+            Box(Modifier.at("news")) { Section("News") { NewsCard(extras.news, extras.german, extras.onGerman, extras.onRetryNews, exclude = deals.map { it.link }.toSet()) } }
+            if (full != null && full.daily.size >= 200) Box(Modifier.at("trend")) { Section("Trend") { TrendCard(full.daily, benchmark?.history?.daily?.takeIf { it.size > 250 } ?: benchmark?.history?.monthly) } }
             if (full != null) Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
             Section("Key numbers", onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown", onInfo = { explain = Explain.SCORE }) { Breakdown(it) } }
@@ -332,7 +391,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 }
 
 /** The numbers on the detail page that have an ⓘ. */
-private enum class Explain { GROWTH, YEARS_UP, MAX_DROP, DIVIDENDS, CRASH, KEY_NUMBERS, SCORE, YEARS, MONTHS }
+private enum class Explain { GROWTH, YEARS_UP, MAX_DROP, DIVIDENDS, CRASH, KEY_NUMBERS, SCORE, YEARS, MONTHS, HYPE, OUTLOOK }
 
 private fun pts(v: Double, max: Double) = String.format(java.util.Locale.US, "%.1f of %.0f", v, max)
 
@@ -375,6 +434,8 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
         }
         Explain.DIVIDENDS -> { title = "Dividends"; body = HelpTopic.DIVIDENDS.body.joinToString("\n\n") }
         Explain.CRASH -> { title = "Crash test"; body = HelpTopic.CRASH.body.dropLast(1).joinToString("\n\n") }
+        Explain.HYPE -> { title = "Hype check"; body = HelpTopic.HYPE.body.joinToString("\n\n") }
+        Explain.OUTLOOK -> { title = "Outlook"; body = HelpTopic.OUTLOOK.body.joinToString("\n\n") }
         Explain.KEY_NUMBERS -> {
             title = "Key numbers"
             body = "Tap an underlined word for what it means.\n\n" +

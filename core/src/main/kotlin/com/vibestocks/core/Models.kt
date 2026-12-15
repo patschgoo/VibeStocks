@@ -8,7 +8,13 @@ import kotlinx.serialization.Serializable
  * [price] is the traded closing price, adjusted for splits only (what trading apps show).
  */
 @Serializable
-data class PricePoint(val epochDay: Long, val close: Double, val price: Double? = null) {
+data class PricePoint(
+    val epochDay: Long,
+    val close: Double,
+    val price: Double? = null,
+    /** Shares traded in this bar (a day or a month); null when Yahoo doesn't say or it was saved before Dec 2026. */
+    val volume: Double? = null,
+) {
     val shownPrice: Double get() = price ?: close
 }
 

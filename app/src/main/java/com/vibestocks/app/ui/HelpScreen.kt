@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.StackedLineChart
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -104,6 +106,34 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
             "“Raised in a row” counts the calendar years in which the usual payment went up compared with the year before. A payment that slips into January doesn't count as a cut.",
             "One-off special dividends (over 3× the usual payment) are left out. Withholding tax is not taken off.",
             "Funds that keep their income (Acc) say “Reinvests”: the payouts are already inside their price. Sort the ranking by dividend yield or dividend growth to find payers.",
+        ),
+    ),
+    HYPE(
+        "Hype check", "Is a price running ahead of the business?", Icons.Default.Whatshot,
+        listOf(
+            "The hype check flags a price that shot up much faster than usual and faster than the business behind it. It lights up to six signs, each fully, half or not at all, and shows how much of them is lit, weighted:",
+            "• Run-up, 25: the last 6 months against the usual 6-month move. Lights from twice the usual and +25 %, fully at three times and +80 %.\n" +
+                "• Above its 10-month average (about the 200-day line), 20: lights from 15 % above, fully at 60 %.\n" +
+                "• Trading volume, 15: the last full month against the 12 before. Lights from 1.5×, fully at 3.5×.\n" +
+                "• Price vs sales, 20: the price change over 12 months against sales growth. Losing money adds to it.\n" +
+                "• Vs analysts' target, 10: the price above their average target, fully at 30 % above.\n" +
+                "• Headlines this week, 10: English headlines this week against the weeks before, fully at 5×.",
+            "Signs without data are left out. The ranking list only has prices, so its red “Hype” tags (60 % or more) use the first three; the detail page adds the rest. Filters → Hide hyped stocks leaves them out of the list.",
+            "It is a warning light, not a sell signal and not a forecast: hyped prices can keep rising for months, or fall fast. It can't know why people are buying.",
+        ),
+    ),
+    OUTLOOK(
+        "Outlook", "What forecasts and news say, out of 100", Icons.Default.Visibility,
+        listOf(
+            "Nobody can work out a real chance that a company grows, so the app doesn't pretend to. The outlook sums up what is known about the future, out of 100:",
+            "• Profit forecast for the next year, 25 (losses expected count as weak)\n" +
+                "• Sales forecast for the next year, 15\n" +
+                "• How often the company beat the profit forecast in the last quarters, 15\n" +
+                "• Analysts' mood (share of Buy ratings), 15\n" +
+                "• Analysts' average target against the price, 15\n" +
+                "• News mood over the last 2 weeks, 15: good and bad words in the headlines",
+            "Parts without data are left out; with fewer than 3 there is no outlook (funds and coins have none). 60 or more reads Good, 40 to 59 Mixed, under 40 Weak.",
+            "The Coming up card lists dated events (results with the profit forecast, dividend days) and deal or legal headlines of the last 30 days. Yahoo has no list of upcoming deals, so they are found by words such as deal, acquires, contract or lawsuit, which sometimes gets it wrong.",
         ),
     ),
     BROKERS(

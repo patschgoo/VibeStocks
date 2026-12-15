@@ -101,7 +101,7 @@ fun RankingScreen(
     val listState = rememberLazyListState()
     // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
     // Coming back from a detail page or another tab is not a change, so the list stays where it was.
-    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice, state.onePerIndex).joinToString("|")
+    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice, state.onePerIndex, state.hideHyped).joinToString("|")
     var lastListKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(listKey) {
         if (lastListKey != null && lastListKey != listKey) listState.scrollToItem(0)
@@ -196,7 +196,7 @@ fun RankingScreen(
         )
         }
     }
-    if (showPrice) PriceSheet(state, onApply = { vm.setMaxPrice(it); showPrice = false }, onDismiss = { showPrice = false })
+    if (showPrice) PriceSheet(state, onApply = { p, h -> vm.setMaxPrice(p); vm.setHideHyped(h); showPrice = false }, onDismiss = { showPrice = false })
     if (showSettings) SettingsDialog(
         state = state,
         onUpdate = vm::installUpdate,
@@ -437,7 +437,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                     Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
                 }
-                earningsDay?.let { ResultsTag(it, Modifier.padding(top = 3.dp)) }
+                TagLine(earningsDay, row.hype, 3.dp)
                 // The price of one share, so "can I buy a whole one?" is answered at a glance.
                 if (price != null) Text("$price per ${Kinds.unit(row.asset.type)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             }
@@ -507,7 +507,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
                 else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            earningsDay?.let { ResultsTag(it, Modifier.padding(top = 2.dp)) }
+            TagLine(earningsDay, row.hype, 2.dp)
         }
         Spacer(Modifier.width(8.dp))
         when {
@@ -524,6 +524,17 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             }
             row.loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
+    }
+}
+
+/** The results date and a red hype tag, side by side under a row's name, when either applies. */
+@Composable
+private fun TagLine(earningsDay: Long?, hype: Int?, top: androidx.compose.ui.unit.Dp) {
+    val hot = hype != null && hype >= com.vibestocks.core.Hype.HIGH
+    if (earningsDay == null && !hot) return
+    Row(Modifier.padding(top = top), verticalAlignment = Alignment.CenterVertically) {
+        earningsDay?.let { ResultsTag(it, Modifier.padding(end = 6.dp)) }
+        if (hot) HypeTag(hype!!)
     }
 }
 

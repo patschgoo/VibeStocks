@@ -43,19 +43,13 @@ sleep 1
 adb shell input tap 900 1160
 sleep 2
 shot detail-compare
-# Analysts, earnings, news and the trend card sit between the dividends and the crash test.
-adb shell input swipe 540 1900 540 300 400
-sleep 2
-shot detail-analysts
-adb shell input swipe 540 1900 540 300 400
-sleep 2
-shot detail-earnings
-adb shell input swipe 540 1900 540 300 400
-sleep 2
-shot detail-news
-adb shell input swipe 540 1900 540 300 400
-sleep 2
-shot detail-trend
+# Hype check, outlook, analysts, earnings, coming up, news and trend: each opened scrolled to its section
+# (launch extra "section"), so a new card above doesn't shift the others.
+for S in hype:detail-hype outlook:detail-outlook analysts:detail-analysts earnings:detail-earnings coming:detail-coming news:detail-news trend:detail-trend; do
+  adb shell am start -S -W -n $PKG --es symbol MSFT --es theme dark --es section "${S%%:*}"
+  sleep 10
+  shot "${S##*:}"
+done
 adb shell input swipe 540 1900 540 300 400
 sleep 2
 shot detail-crash-card
@@ -74,6 +68,10 @@ shot detail-months
 adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark
 sleep 15
 shot ranking-dark
+# Fastest growers: where red "Hype" tags show up, if any are hyped tonight.
+adb shell am start -S -W -n $PKG --es tab RANKING --es type STOCK --es sort CAGR --es theme dark
+sleep 15
+shot ranking-hype
 adb shell am start -S -W -n $PKG --es symbol MSFT --es theme light
 sleep 15
 shot detail-light

@@ -1,6 +1,7 @@
 package com.vibestocks.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,15 +21,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -36,6 +40,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,10 +77,13 @@ fun sharePrice(state: UiState, row: Row): String? {
 @Composable
 fun FiltersChip(state: UiState, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    val set = state.maxPrice != null
+    val set = state.maxPrice != null || state.hideHyped
     AssistChip(
         onClick = onClick,
-        label = { Text(if (set) "Up to ${euros(state.maxPrice!!)}" else "Filters", fontWeight = FontWeight.SemiBold, maxLines = 1) },
+        label = {
+            val text = listOfNotNull(state.maxPrice?.let { "Up to ${euros(it)}" }, "No hype".takeIf { state.hideHyped }).joinToString(" · ").ifEmpty { "Filters" }
+            Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        },
         leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(18.dp)) },
         border = null,
         shape = CircleShape,
@@ -90,21 +98,22 @@ fun FiltersChip(state: UiState, onClick: () -> Unit) {
 /** Bottom sheet with the price per share: a chart of how many assets cost what, a slider and presets. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PriceSheet(state: UiState, onApply: (Double?) -> Unit, onDismiss: () -> Unit) {
+fun PriceSheet(state: UiState, onApply: (Double?, Boolean) -> Unit, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     // Slider position: index into STOPS, or STOPS.size for "any price".
     var pos by remember { mutableFloatStateOf(state.maxPrice?.let { m -> STOPS.indexOfFirst { it >= m }.takeIf { it >= 0 }?.toFloat() } ?: STOPS.size.toFloat()) }
     val idx = pos.roundToInt()
     val draft = STOPS.getOrNull(idx)
+    var hideHyped by remember { mutableStateOf(state.hideHyped) }
     // How the assets on show (other filters applied) spread over the price stops.
-    val base = remember(state.rows, state.fx, state.type, state.broker, state.minYears, state.collection, state.watchOnly, state.query) {
-        state.copy(maxPrice = null).visible.mapNotNull { state.priceEur(it) }
+    val base = remember(state.rows, state.fx, state.type, state.broker, state.minYears, state.collection, state.watchOnly, state.query, hideHyped) {
+        state.copy(maxPrice = null, hideHyped = hideHyped).visible.mapNotNull { state.priceEur(it) }
     }
     val counts = remember(base) {
         IntArray(STOPS.size + 1).also { a -> base.forEach { p -> a[STOPS.indexOfFirst { p <= it }.let { if (it < 0) STOPS.size else it }]++ } }
     }
-    val unknown = state.copy(maxPrice = null).visible.size - base.size
+    val unknown = state.copy(maxPrice = null, hideHyped = hideHyped).visible.size - base.size
     val matching = if (draft == null) base.size + unknown else base.count { it <= draft } + unknown
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = c.surfaceContainerHigh) {
@@ -148,7 +157,16 @@ fun PriceSheet(state: UiState, onApply: (Double?) -> Unit, onDismiss: () -> Unit
                 color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp),
             )
-            Button(onClick = { onApply(draft) }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp)) {
+            HorizontalDivider(Modifier.padding(top = 16.dp))
+            Row(Modifier.fillMaxWidth().clickable { hideHyped = !hideHyped }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Whatshot, null, Modifier.size(20.dp), tint = HypeHot)
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text("Hide hyped stocks", style = MaterialTheme.typography.titleSmall)
+                    Text("Hype check 60 % or more, from the price signs", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                }
+                Switch(checked = hideHyped, onCheckedChange = { hideHyped = it })
+            }
+            Button(onClick = { onApply(draft, hideHyped) }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp)) {
                 Text("Show ${String.format(Locale.US, "%,d", matching)}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }

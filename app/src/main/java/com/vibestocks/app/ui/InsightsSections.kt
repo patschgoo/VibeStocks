@@ -86,6 +86,8 @@ class DetailExtras(
     val consentDeclined: Boolean = false,
     /** Their answer to Yahoo's cookie question: true = Accept. */
     val onConsent: (Boolean) -> Unit = {},
+    /** A long English headline feed for the hype check; null while loading, empty when it failed. */
+    val buzz: List<com.vibestocks.core.Headline>? = null,
 )
 
 /**
@@ -281,11 +283,11 @@ private fun Legend(color: Color, text: String) {
 // ---------- Earnings ----------
 
 @Composable
-internal fun EarningsCard(e: Earnings, companyName: String) {
+internal fun EarningsCard(e: Earnings, companyName: String, showNext: Boolean = true) {
     val c = MaterialTheme.colorScheme
     val uri = LocalUriHandler.current
     Column {
-        e.next?.let { next ->
+        e.next?.takeIf { showNext }?.let { next ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(c.primaryContainer), contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.CalendarMonth, null, tint = c.onPrimaryContainer)
@@ -388,7 +390,14 @@ private fun EpsChart(e: Earnings) {
 // ---------- News ----------
 
 @Composable
-internal fun NewsCard(news: RankingViewModel.NewsState?, german: Boolean, onGerman: (Boolean) -> Unit, onRetry: () -> Unit) {
+internal fun NewsCard(
+    news: RankingViewModel.NewsState?,
+    german: Boolean,
+    onGerman: (Boolean) -> Unit,
+    onRetry: () -> Unit,
+    /** Links already shown on the Coming up card. */
+    exclude: Set<String> = emptySet(),
+) {
     val c = MaterialTheme.colorScheme
     val uri = LocalUriHandler.current
     var all by rememberSaveable { mutableStateOf(false) }
@@ -407,15 +416,14 @@ internal fun NewsCard(news: RankingViewModel.NewsState?, german: Boolean, onGerm
             news.error != null -> LoadNote(false, news.error, "Headlines", onRetry)
             news.items.isEmpty() -> Text("No recent headlines.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             else -> {
-                val shown = if (all) news.items else news.items.take(4)
+                val items = news.items.filter { it.link !in exclude }
+                val shown = if (all) items else items.take(4)
                 shown.forEachIndexed { i, h ->
                     if (i > 0) HorizontalDivider()
-                    Column(Modifier.fillMaxWidth().clickable { runCatching { uri.openUri(h.link) } }.padding(vertical = 10.dp)) {
-                        Text(h.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                        Text(listOfNotNull(h.source, h.epochSec?.let(::ago)).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
-                    }
+                    TaggedHeadline(h, h.epochSec?.let(::ago)) { runCatching { uri.openUri(h.link) } }
                 }
-                if (news.items.size > 4) TextButton(onClick = { all = !all }) { Text(if (all) "Show fewer" else "All ${news.items.size} headlines") }
+                if (items.size > 4) TextButton(onClick = { all = !all }) { Text(if (all) "Show fewer" else "All ${items.size} headlines") }
+                Text("Tags and good or bad are read from the words in each headline, so they can be wrong.", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
         }
     }
