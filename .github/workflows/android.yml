@@ -22,6 +22,24 @@ jobs:
           java-version: 17
       # ubuntu-latest ships an Android SDK and sets ANDROID_HOME.
       - uses: gradle/actions/setup-gradle@v4
+      - name: Record real Yahoo responses (side branches only)
+        if: github.ref != 'refs/heads/main'
+        run: |
+          mkdir -p yahoo-samples
+          UA="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
+          for s in EUNL.DE SAP.DE AZN.L ULVR.L MSFT 7203.T; do
+            for iv in 1mo 1d; do
+              r=max; [ "$iv" = 1d ] && r=1y
+              curl -s -A "$UA" "https://query1.finance.yahoo.com/v8/finance/chart/$s?range=$r&interval=$iv&events=div%2Csplit&includeAdjustedClose=true" -o "yahoo-samples/${s}_${iv}.json" || true
+              sleep 2
+            done
+          done
+          ls -la yahoo-samples
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
+        with:
+          name: yahoo-samples
+          path: yahoo-samples
       - name: Test scoring engine
         run: ./gradlew :core:test --console=plain
       - name: Unlock the release signing key
