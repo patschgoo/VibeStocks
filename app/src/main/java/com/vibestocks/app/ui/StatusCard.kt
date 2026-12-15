@@ -52,6 +52,10 @@ fun StatusCard(state: UiState, onRetry: () -> Unit, modifier: Modifier = Modifie
         state.failedCount > 0 -> Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = c.surfaceContainer) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Text("${state.failedCount} of $total couldn't load", style = MaterialTheme.typography.titleSmall)
+                val names = state.failedNames
+                if (names.size <= 3) {
+                    Text(names.joinToString(", "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
+                }
                 val since = state.savedSince?.let {
                     " Showing saved prices from " + DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) + "."
                 }.orEmpty()

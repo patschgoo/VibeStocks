@@ -54,7 +54,8 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   Its page opens right away; under 2 years of history it shows the chart with a "not scored yet" note.
   Adding and removing can be undone.
 - **Offline and loading status**: a card on Home and Ranking shows loading progress, or how many assets
-  couldn't load and the date of the saved prices, with Retry. A first start without internet gets its
+  couldn't load (by name, when only a few did) and the date of the saved prices, with Retry. Each failed
+  row says why (for example "Couldn't load: HTTP 404"), and failures are logged under the tag `VibeStocks`. A first start without internet gets its
   own screen.
 
 ## How the score works
@@ -79,7 +80,8 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
 - Monthly adjusted closes over the full history (for growth, years, months, 5-year windows, drops)
   plus daily closes for the last 5 years (for % positive days).
 - It is **unofficial**: no guarantee, it can rate-limit or change without notice. The app caches each
-  asset for 24 hours and falls back to cached data when offline.
+  asset for 24 hours and falls back to cached data when offline. Busy replies (429, 5xx) and timeouts are
+  retried up to 3 times; if the daily series fails, the asset still loads from its monthly prices.
 - End-of-day only, in each listing's own currency (a US stock in USD, a Xetra ETF in EUR). Currency
   moves are not included.
 - UCITS ETFs often have only 10–15 years of history; US stocks go back decades. Compare with the
