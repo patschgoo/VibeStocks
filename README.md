@@ -24,7 +24,7 @@ long the way back took. One score from 0 to 100, explained point by point.
 
 - **Ranking** of thousands, with a score ring, 5-year mini chart and share price per asset
 - **Price filter**: only shares up to, say, 50 € (with a reminder that savings plans buy fractions)
-- **Detail page**: drag the chart, compare two dates, every year and month
+- **Detail page**: drag the chart (a bright marker, the rest greys out), compare two dates (the stretch between them is shaded), every year and month
 - **Crash test**: each fall of 15 % or more, named (dot-com, 2008, Covid, …)
 - **Dividends**: yield, payout growth, years raised in a row
 - **Compare** up to four, side by side from the same start
