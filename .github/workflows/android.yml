@@ -35,11 +35,16 @@ jobs:
             done
           done
           ls -la yahoo-samples
-      - uses: actions/upload-artifact@v4
+      - name: Save Yahoo samples to this branch
         if: github.ref != 'refs/heads/main'
-        with:
-          name: yahoo-samples
-          path: yahoo-samples
+        run: |
+          mkdir -p project-audit/yahoo-samples
+          mv yahoo-samples/* project-audit/yahoo-samples/
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add project-audit/yahoo-samples
+          git commit -m "Record Yahoo chart samples" || exit 0
+          git push origin HEAD:${GITHUB_REF_NAME}
       - name: Test scoring engine
         run: ./gradlew :core:test --console=plain
       - name: Unlock the release signing key
