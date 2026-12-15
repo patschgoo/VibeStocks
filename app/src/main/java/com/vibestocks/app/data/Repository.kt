@@ -3,11 +3,17 @@ package com.vibestocks.app.data
 import android.content.Context
 import com.vibestocks.core.Asset
 import com.vibestocks.core.PriceHistory
+import com.vibestocks.core.Ranked
+import com.vibestocks.core.RankedFile
 import com.vibestocks.core.Universe
 import com.vibestocks.core.UniverseParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
 
 /** Loads the curated asset universe, user-added assets, and cached price histories. */
 class Repository(private val context: Context, private val client: YahooClient = YahooClient()) {
@@ -65,6 +71,34 @@ class Repository(private val context: Context, private val client: YahooClient =
         }
     }
 
+    private val rankedFile = File(context.filesDir, "ranking.json.gz")
+
+    /** The big ranked list saved from the last download, or null before the first one. */
+    suspend fun savedRanking(): RankedFile? = withContext(Dispatchers.IO) {
+        if (!rankedFile.exists()) return@withContext null
+        runCatching { Ranked.decode(GZIPInputStream(rankedFile.inputStream()).bufferedReader().use { it.readText() }) }.getOrNull()
+    }
+
+    /**
+     * Downloads the big ranked list that GitHub rebuilds every night, unless the saved one is younger
+     * than [maxAgeMs]. Returns the new list, or null when nothing changed.
+     */
+    suspend fun downloadRanking(maxAgeMs: Long = 6 * 60 * 60 * 1000L): RankedFile? = withContext(Dispatchers.IO) {
+        if (rankedFile.exists() && System.currentTimeMillis() - rankedFile.lastModified() < maxAgeMs) return@withContext null
+        val req = Request.Builder().url(RANKING_URL).header("User-Agent", "VibeStocks-Android").build()
+        val tmp = File(context.filesDir, "ranking.part")
+        rankingHttp.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw java.io.IOException("HTTP ${resp.code} for the ranked list")
+            tmp.outputStream().use { out -> resp.body!!.byteStream().copyTo(out) }
+        }
+        // Check it reads before it replaces the saved one.
+        val parsed = Ranked.decode(GZIPInputStream(tmp.inputStream()).bufferedReader().use { it.readText() })
+        tmp.renameTo(rankedFile)
+        parsed
+    }
+
+    fun rankingSavedAt(): Long? = rankedFile.takeIf { it.exists() }?.lastModified()
+
     suspend fun search(query: String) = client.search(query)
 
     fun watchlist(): Set<String> = prefs.getStringSet(KEY_WATCH, emptySet())!!.toSet()
@@ -75,6 +109,9 @@ class Repository(private val context: Context, private val client: YahooClient =
         prefs.edit().putStringSet(KEY_WATCH, s).apply()
     }
 
+    fun fractionHintSeen() = prefs.getBoolean(KEY_FRACTION_HINT, false)
+    fun setFractionHintSeen() = prefs.edit().putBoolean(KEY_FRACTION_HINT, true).apply()
+
     fun lastUpdated(symbol: String): Long? = fileFor(symbol).takeIf { it.exists() }?.lastModified()
 
     private fun fileFor(symbol: String) = File(cacheDir, symbol.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")
@@ -82,6 +119,12 @@ class Repository(private val context: Context, private val client: YahooClient =
     companion object {
         private const val KEY_CUSTOM = "custom_assets"
         private const val KEY_WATCH = "watchlist"
+        private const val KEY_FRACTION_HINT = "fraction_hint_seen"
         const val DAY_MS = 24L * 60 * 60 * 1000
+        const val RANKING_URL = "https://github.com/patschgoo/VibeStocks/releases/download/data/ranking.json.gz"
+        private val rankingHttp = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .build()
     }
 }

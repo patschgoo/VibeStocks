@@ -89,14 +89,17 @@ fun RankingScreen(
     onOpenFees: () -> Unit = {},
     /** Opens the Help screen. */
     onOpenHelp: () -> Unit = {},
+    /** Open on the price filter sheet (--es pricesheet 1 for CI). */
+    startWithPriceSheet: Boolean = false,
 ) {
     var showSettings by remember { mutableStateOf(false) }
+    var showPrice by rememberSaveable { mutableStateOf(startWithPriceSheet) }
     var showAdd by remember { mutableStateOf(false) }
     val visible = state.visible
     val listState = rememberLazyListState()
     // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
     // Coming back from a detail page or another tab is not a change, so the list stays where it was.
-    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly).joinToString("|")
+    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice).joinToString("|")
     var lastListKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(listKey) {
         if (lastListKey != null && lastListKey != listKey) listState.scrollToItem(0)
@@ -109,7 +112,7 @@ fun RankingScreen(
                 title = {
                     Column {
                         FitTitle("VibeStocks")
-                        Text("Steady growers, ranked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(rankingSubtitle(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
                 actions = {
@@ -132,7 +135,14 @@ fun RankingScreen(
         val pickedBroker = state.brokers.firstOrNull { it.id == state.broker }
         Box(Modifier.padding(pad).fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Filters(state, vm)
+            Filters(state, vm, onPrice = { showPrice = true })
+            val max = state.maxPrice
+            if (max != null && !state.fractionHintSeen) FractionHint(
+                max,
+                onShowAll = { vm.setMaxPrice(null) },
+                onGotIt = vm::dismissFractionHint,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            )
             StatusCard(state, onRetry = vm::retry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             LazyColumn(
                 state = listState,
@@ -158,10 +168,10 @@ fun RankingScreen(
                     val rank = if (r.metrics != null && (!divSort || r.pays)) i + 1 else null
                     val watched = r.asset.symbol in state.watchlist
                     if (classic) {
-                        ClassicRow(rank = rank, row = r, watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
+                        ClassicRow(rank = rank, row = r, price = sharePrice(state, r), watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
                         HorizontalDivider()
                     } else {
-                        AssetRow(rank = rank, row = r, sort = state.sort, watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
+                        AssetRow(rank = rank, row = r, price = sharePrice(state, r), sort = state.sort, watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
                     }
                 }
                 item {
@@ -182,6 +192,7 @@ fun RankingScreen(
         )
         }
     }
+    if (showPrice) PriceSheet(state, onApply = { vm.setMaxPrice(it); showPrice = false }, onDismiss = { showPrice = false })
     if (showSettings) SettingsDialog(
         state = state,
         onUpdate = vm::installUpdate,
@@ -202,7 +213,7 @@ fun RankingScreen(
 }
 
 @Composable
-private fun Filters(state: UiState, vm: RankingViewModel) {
+private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(
@@ -276,6 +287,7 @@ private fun Filters(state: UiState, vm: RankingViewModel) {
                 sub = { id -> state.brokers.firstOrNull { it.id == id }?.let(::brokerMenuLine) },
                 muted = { id -> state.brokers.firstOrNull { it.id == id }?.closed == true },
             )
+            FiltersChip(state, onClick = onPrice)
         }
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -374,7 +386,7 @@ private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) 
 }
 
 @Composable
-private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
+private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f)) {
         Row(
@@ -407,11 +419,13 @@ private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, dim:
                     Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (tag != null) NameTag(tag, Modifier.padding(start = 6.dp))
                 }
+                // The price of one share, so "can I buy a whole one?" is answered at a glance.
+                if (price != null) Text("$price per share", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             }
             if (m != null) {
                 Spacer(Modifier.width(10.dp))
                 Column(horizontalAlignment = Alignment.End) {
-                    Sparkline(row.history?.monthly.orEmpty(), Modifier.size(width = 60.dp, height = 22.dp))
+                    Sparkline(row.spark, Modifier.size(width = 60.dp, height = 22.dp))
                     val growth = sort == SortKey.SCORE || sort == SortKey.CAGR
                     Text(
                         sortStat(sort, row, m),
@@ -443,7 +457,7 @@ private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, dim:
 
 /** The denser list style: every key figure in one line and the score in a box. */
 @Composable
-private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
+private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -466,7 +480,7 @@ private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, dim: Boolean, onC
             }
             val m = row.metrics
             val sub = when {
-                m != null -> "${row.asset.symbol} · ${pct(m.cagr, signed = true)}/yr${dividendLabel(row)?.let { " · $it" } ?: ""} · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
+                m != null -> "${row.asset.symbol}${price?.let { " · $it" } ?: ""} · ${pct(m.cagr, signed = true)}/yr${dividendLabel(row)?.let { " · $it" } ?: ""} · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
                 row.loading -> "${row.asset.symbol} · loading…"
                 row.tooShort -> "${row.asset.symbol} · not scored yet (under 2 y)"
                 else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
@@ -621,4 +635,18 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
             }
         },
     )
+}
+
+/** "3,512 ranked · updated today 05:20" once the big list is in, else the app's tagline. */
+private fun rankingSubtitle(state: UiState): String {
+    val built = state.rankingBuilt ?: return "Steady growers, ranked"
+    val zone = java.time.ZoneId.systemDefault()
+    val t = java.time.Instant.ofEpochMilli(built).atZone(zone)
+    val today = java.time.LocalDate.now(zone)
+    val whenText = when (t.toLocalDate()) {
+        today -> "today " + t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        today.minusDays(1) -> "yesterday"
+        else -> t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
+    }
+    return String.format(Locale.US, "%,d ranked · updated %s", state.rows.count { it.metrics != null }, whenText)
 }

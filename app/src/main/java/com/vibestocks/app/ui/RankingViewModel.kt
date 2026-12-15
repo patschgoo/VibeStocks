@@ -17,6 +17,9 @@ import com.vibestocks.core.Dividends
 import com.vibestocks.core.Metrics
 import com.vibestocks.core.MetricsCalculator
 import com.vibestocks.core.PriceHistory
+import com.vibestocks.core.PricePoint
+import com.vibestocks.core.RankedAsset
+import com.vibestocks.core.RankedFile
 import com.vibestocks.core.ScoreBreakdown
 import com.vibestocks.core.Scoring
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,9 +42,32 @@ data class Row(
     val staleSince: Long? = null,
     /** Dividend figures, or null while unknown (e.g. prices saved by an older version). */
     val dividends: DividendStats? = null,
+    /** This asset's line in the big ranked list from GitHub, or null if it isn't in it. */
+    val summary: RankedAsset? = null,
+    /** Why the full price history of a big-list asset couldn't be loaded, or null. */
+    val fullError: String? = null,
 ) {
     /** Paid a dividend in the last 12 months. */
     val pays: Boolean get() = dividends?.pays == true
+
+    /** Points for the mini chart: the full history once loaded, else the ranked list's 5 years. */
+    val spark: List<PricePoint> by lazy { history?.monthly ?: summary?.sparkPoints().orEmpty() }
+
+    /** Latest traded price per share in [currency]. */
+    val price: Double? by lazy { history?.monthly?.maxByOrNull { it.epochDay }?.shownPrice ?: summary?.price }
+
+    val currency: String? get() = history?.currency ?: summary?.currency
+
+    companion object {
+        /** A row straight from the big ranked list: numbers ready, full history loaded on demand. */
+        fun of(r: RankedAsset): Row {
+            val m = r.metrics?.toMetrics()
+            return Row(
+                asset = r.toAsset(), metrics = m, score = m?.let(Scoring::score), loading = false,
+                tooShort = m == null, dividends = r.dividends?.toStats(), summary = r,
+            )
+        }
+    }
 }
 
 /** A short message with an Undo action, shown at the bottom of the screen. */
@@ -109,7 +135,24 @@ data class UiState(
     val updateChecked: Boolean = false,
     val updating: Boolean = false,
     val updateError: String? = null,
+    /** Highest price per share in euros, or null for any price. */
+    val maxPrice: Double? = null,
+    /** Euros per unit of each currency, from the ranked list. */
+    val fx: Map<String, Double> = emptyMap(),
+    /** When GitHub built the big ranked list on show, or null without one. */
+    val rankingBuilt: Long? = null,
+    /** How many assets the big ranked list holds. */
+    val rankingSize: Int = 0,
+    /** The "savings plans buy fractions" hint was dismissed with Got it. */
+    val fractionHintSeen: Boolean = false,
 ) {
+    /** Price per share in euros, or null when the price or its exchange rate is unknown. */
+    fun priceEur(r: Row): Double? {
+        val p = r.price ?: return null
+        val cur = r.currency ?: return null
+        return if (cur == "EUR") p else fx[cur]?.let { p * it }
+    }
+
     /** Symbols that belong to [c], judged on all loaded assets. */
     fun members(c: Preset): Set<String> {
         val ok = rows.filter { it.metrics != null }
@@ -136,7 +179,7 @@ data class UiState(
     val savedSince get() = rows.mapNotNull { it.staleSince }.minOrNull()
 
     /** Nothing could be loaded and nothing was saved before: a first start without internet. */
-    val noData get() = rows.isNotEmpty() && rows.none { it.loading || it.history != null } && rows.any { it.error != null }
+    val noData get() = rows.isNotEmpty() && rows.none { it.loading || it.history != null || it.summary != null } && rows.any { it.error != null }
 
     /** Filtered and sorted rows; assets without metrics sink to the end. */
     val visible: List<Row>
@@ -150,7 +193,9 @@ data class UiState(
                     (!watchOnly || r.asset.symbol in watchlist) &&
                     (q.isEmpty() || r.asset.name.lowercase().contains(q) || r.asset.symbol.lowercase().contains(q) ||
                         (r.asset.isin?.lowercase()?.contains(q) == true)) &&
-                    (r.metrics == null || r.metrics.years >= minYears)
+                    (r.metrics == null || r.metrics.years >= minYears) &&
+                    // Unknown prices stay in: better one too many than a good one hidden.
+                    (maxPrice == null || (priceEur(r)?.let { it <= maxPrice } ?: true))
             }
             val (ok, rest) = filtered.partition { it.metrics != null }
             if (sort.dividend) {
@@ -183,7 +228,7 @@ data class UiState(
     /** True when any filter, sort, search or collection differs from how the ranking starts. */
     val filtered: Boolean
         get() = sort != DEFAULT_SORT || type != TypeFilter.ALL || broker != null || query.isNotBlank() ||
-            watchOnly || minYears != DEFAULT_MIN_YEARS || collection != null
+            watchOnly || minYears != DEFAULT_MIN_YEARS || collection != null || maxPrice != null
 
     companion object {
         const val MAX_COMPARE = 4
@@ -201,7 +246,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     private val updater = AppUpdate(app)
 
     init {
-        _state.update { it.copy(watchlist = repo.watchlist(), appVersion = updater.currentName) }
+        _state.update { it.copy(watchlist = repo.watchlist(), appVersion = updater.currentName, fractionHintSeen = repo.fractionHintSeen()) }
         load(force = false)
         checkForUpdate()
         viewModelScope.launch {
@@ -232,16 +277,62 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun load(force: Boolean) {
         val universe = repo.loadUniverse()
+        val own = universe.assets.map { it.symbol }.toSet()
         _state.update { s ->
             val old = s.rows.associateBy { it.asset.symbol }
             s.copy(
                 brokers = universe.brokers,
                 feesChecked = universe.feesChecked,
-                rows = universe.assets.map { a -> old[a.symbol]?.copy(asset = a, loading = true) ?: Row(a) },
+                // The curated and your own assets load their full history; the big list keeps its rows.
+                rows = universe.assets.map { a -> old[a.symbol]?.copy(asset = a, loading = true) ?: Row(a) } +
+                    s.rows.filter { it.summary != null && it.asset.symbol !in own },
                 refreshing = true,
             )
         }
         universe.assets.forEach { fetch(it, force) }
+        loadRanking(force)
+    }
+
+    /** Shows the saved big list at once, then fetches tonight's from GitHub if the saved one is old. */
+    private fun loadRanking(force: Boolean) = viewModelScope.launch {
+        if (_state.value.rankingBuilt == null) repo.savedRanking()?.let(::applyRanking)
+        runCatching { repo.downloadRanking(if (force) 0 else 6 * 60 * 60 * 1000L) }
+            .onSuccess { f -> if (f != null) applyRanking(f) }
+            .onFailure { e -> Log.w(TAG, "ranked list download failed", e) }
+    }
+
+    private fun applyRanking(f: RankedFile) {
+        Log.i(TAG, "ranked list: ${f.assets.size} assets, built ${f.built}")
+        val bySymbol = f.assets.associateBy { it.symbol }
+        _state.update { s ->
+            // Rows with a full history (curated, your own, or opened) stay; the rest come from the new list.
+            val kept = s.rows.filter { it.summary == null || it.history != null || it.asset.custom || it.loading }
+                .map { r ->
+                    val sum = bySymbol[r.asset.symbol] ?: return@map r.copy(summary = null)
+                    // Still loading: show the list's numbers meanwhile, so the ranking is complete at once.
+                    if (r.loading && r.metrics == null) Row.of(sum).copy(asset = r.asset, loading = true) else r.copy(summary = sum)
+                }
+            val have = kept.map { it.asset.symbol }.toSet()
+            s.copy(
+                rows = kept + f.assets.filter { it.symbol !in have }.map(Row::of),
+                fx = f.fx,
+                rankingBuilt = f.built,
+                rankingSize = f.assets.size,
+            )
+        }
+    }
+
+    private val fullLoads = mutableSetOf<String>()
+
+    /** Loads the full price history of a big-list asset (for its detail page, Compare, crash test). */
+    fun ensureFull(symbol: String) {
+        val row = _state.value.rows.firstOrNull { it.asset.symbol == symbol } ?: return
+        if (row.history != null || row.loading || !fullLoads.add(symbol)) return
+        _state.update { s -> s.copy(rows = s.rows.map { if (it.asset.symbol == symbol) it.copy(fullError = null) else it }) }
+        viewModelScope.launch {
+            fetch(row.asset, force = false).join()
+            fullLoads.remove(symbol)
+        }
     }
 
     private fun fetch(asset: Asset, force: Boolean) = viewModelScope.launch {
@@ -258,6 +349,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                     Row(
                         asset = asset, history = h, metrics = m, score = m?.let(Scoring::score),
                         loading = false, tooShort = m == null, staleSince = stale, dividends = div,
+                        summary = summaryOf(asset.symbol),
                     )
                 } catch (e: Exception) {
                     // Prices arrived but scoring tripped over them: keep the prices, say what went wrong.
@@ -266,13 +358,25 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "${asset.symbol}: download failed", e)
-                Row(asset, error = "Couldn't load: ${reason(e)}", loading = false)
+                val sum = summaryOf(asset.symbol)
+                // A big-list asset keeps its ranked numbers; only the full history is missing.
+                if (sum != null) Row.of(sum).copy(asset = asset, fullError = "Couldn't load the full history: ${reason(e)}")
+                else Row(asset, error = "Couldn't load: ${reason(e)}", loading = false)
             }
         }
         _state.update { s ->
             val rows = s.rows.map { if (it.asset.symbol == asset.symbol) row else it }
             s.copy(rows = rows, refreshing = rows.any { it.loading })
         }
+    }
+
+    private fun summaryOf(symbol: String) = _state.value.rows.firstOrNull { it.asset.symbol == symbol }?.summary
+
+    fun setMaxPrice(p: Double?) = _state.update { it.copy(maxPrice = p) }
+
+    fun dismissFractionHint() {
+        repo.setFractionHintSeen()
+        _state.update { it.copy(fractionHintSeen = true) }
     }
 
     fun setSort(k: SortKey) = _state.update { it.copy(sort = k) }
@@ -284,10 +388,14 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setCollection(c: Preset?) = _state.update { it.copy(collection = c) }
     fun resetFilters() = _state.update {
         it.copy(sort = UiState.DEFAULT_SORT, type = TypeFilter.ALL, broker = null, query = "", watchOnly = false,
-            minYears = UiState.DEFAULT_MIN_YEARS, collection = null)
+            minYears = UiState.DEFAULT_MIN_YEARS, collection = null, maxPrice = null)
     }
 
-    fun setCompare(symbols: List<String>) = _state.update { it.copy(compare = symbols.distinct().take(UiState.MAX_COMPARE)) }
+    fun setCompare(symbols: List<String>) {
+        val picked = symbols.distinct().take(UiState.MAX_COMPARE)
+        picked.forEach(::ensureFull)
+        _state.update { it.copy(compare = picked) }
+    }
     fun addCompare(symbol: String) = setCompare(_state.value.compare + symbol)
     fun removeCompare(symbol: String) = setCompare(_state.value.compare - symbol)
 

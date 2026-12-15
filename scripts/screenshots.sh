@@ -103,6 +103,14 @@ adb shell am start -S -W -n $PKG --es broker TR --es fees 1 --es theme dark
 sleep 15
 shot broker-fees
 
+# The big ranked list: a price limit with the fractions hint, and the price filter sheet.
+adb shell am start -S -W -n $PKG --es maxprice 50 --es theme dark
+sleep 15
+shot price-filter
+adb shell am start -S -W -n $PKG --es pricesheet 1 --es theme dark
+sleep 15
+shot price-sheet
+
 # A short demo video for the README: scroll the ranking, open the top asset, read the chart, visit the tabs.
 # Recorded with the emulator's screenrecord, turned into a small GIF with ffmpeg (installed by the workflow).
 adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark
@@ -155,3 +163,4 @@ ls -la "$OUT"
 adb logcat -d -s VibeStocks:W || true
 # Dividend figures per asset (info level), to check them against the broker apps.
 adb logcat -d -s VibeStocks:I | grep "dividend yield" || true
+adb logcat -d -s VibeStocks:I | grep "ranked list" || true

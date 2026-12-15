@@ -30,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -118,11 +119,12 @@ fun DetailScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(a.name, style = MaterialTheme.typography.headlineMedium)
-                    val idLine = listOfNotNull(a.isin, row.history?.currency, a.region).joinToString(" · ")
+                    val idLine = listOfNotNull(a.isin, row.currency, a.region).joinToString(" · ")
                     if (idLine.isNotEmpty()) Text(idLine, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     val at = BrokerRules.brokersFor(a, brokers)
                     Text(
-                        if (at.isEmpty()) "Broker availability unknown"
+                        if (at.isEmpty() && a.brokers == listOf("-")) "Usually not sold by German brokers"
+                        else if (at.isEmpty()) "Broker availability unknown"
                         else "Likely at ${at.size} brokers: " + at.take(4).joinToString { it.name } + if (at.size > 4) " and more (see below)" else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -159,19 +161,34 @@ fun DetailScreen(
                 return@Column
             }
 
-            Section("Price") { InteractivePriceChart(row.history!!) }
+            val full = row.history
+            if (full != null) Section("Price") { InteractivePriceChart(full) }
+            else Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                // A big-list asset: the ranking's numbers are here already, the chart needs the full history.
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (row.fullError == null) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Text(
+                        row.fullError ?: "Loading the full price history…",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (row.fullError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = if (row.fullError == null) 12.dp else 0.dp),
+                    )
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("Growth / yr", pct(m.cagr, signed = true), Modifier.weight(1f), if (m.cagr >= 0) Positive else Negative) { explain = Explain.GROWTH }
                 StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f)) { explain = Explain.YEARS_UP }
                 StatTile("Max drop", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative) { explain = Explain.MAX_DROP }
             }
-            row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
-            Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(row.history!!.monthly, onOpen = { showCrash = true }) }
+            if (full != null) row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
+            if (full != null) Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
             Section("Key numbers", onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown", onInfo = { explain = Explain.SCORE }) { Breakdown(it) } }
-            Section("Calendar years", onInfo = { explain = Explain.YEARS }) { YearBars(m.yearReturns) }
-            Section("Every month", onInfo = { explain = Explain.MONTHS }) {
-                MonthlyTable(row.history!!.monthly, m.yearReturns.associate { it.year to it.returnPct })
+            if (full != null) {
+                Section("Calendar years", onInfo = { explain = Explain.YEARS }) { YearBars(m.yearReturns) }
+                Section("Every month", onInfo = { explain = Explain.MONTHS }) {
+                    MonthlyTable(full.monthly, m.yearReturns.associate { it.year to it.returnPct })
+                }
             }
             val at = BrokerRules.brokersFor(a, brokers)
             if (at.isNotEmpty()) Section("Where to buy (approximate)") {

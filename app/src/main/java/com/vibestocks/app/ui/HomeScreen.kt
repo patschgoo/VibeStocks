@@ -111,7 +111,7 @@ private fun WatchCard(row: Row, onClick: () -> Unit) {
                     ScoreChip(it.total)
                 }
             }
-            Sparkline(row.history?.monthly.orEmpty(), Modifier.padding(vertical = 8.dp).fillMaxWidth().height(40.dp), months = 12)
+            Sparkline(row.spark, Modifier.padding(vertical = 8.dp).fillMaxWidth().height(40.dp), months = 12)
             val year = row.metrics?.yearReturns?.lastOrNull()
             if (year == null) {
                 Text(if (row.loading) "Loading…" else "No data", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)

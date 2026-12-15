@@ -101,13 +101,14 @@ class MainActivity : ComponentActivity() {
                 }
                 var tab by rememberSaveable {
                     val asked = intent.getStringExtra("tab")?.let { t -> Tab.entries.firstOrNull { it.name == t } }
-                    val filtered = intent.hasExtra("type") || intent.hasExtra("broker")
+                    val filtered = intent.hasExtra("type") || intent.hasExtra("broker") || intent.hasExtra("maxprice") || intent.hasExtra("pricesheet")
                     mutableStateOf(asked ?: if (filtered) Tab.RANKING else Tab.HOME)
                 }
                 LaunchedEffect(Unit) {
                     intent.getStringExtra("type")?.let { t -> TypeFilter.entries.firstOrNull { it.name == t }?.let(vm::setType) }
                     intent.getStringExtra("broker")?.let(vm::setBroker)
                     intent.getStringExtra("sort")?.let { k -> SortKey.entries.firstOrNull { it.name == k }?.let(vm::setSort) }
+                    intent.getStringExtra("maxprice")?.toDoubleOrNull()?.let(vm::setMaxPrice)
                     intent.getStringExtra("compare")?.let { vm.setCompare(it.split(',').map { sym -> sym.trim() }.filter { sym -> sym.isNotEmpty() }) }
                 }
                 // "Added …" / "Removed …" with Undo, over whichever screen is showing.
@@ -134,6 +135,8 @@ class MainActivity : ComponentActivity() {
                 // off screen: behind a detail page, or on another tab.
                 val screens = rememberSaveableStateHolder()
                 Box(Modifier.fillMaxSize()) {
+                // A big-list asset loads its full price history when its page opens.
+                LaunchedEffect(selected, state.rankingBuilt) { selected?.let(vm::ensureFull) }
                 val row = selected?.let { s -> state.rows.firstOrNull { it.asset.symbol == s } }
                 if (row != null) {
                     BackHandler { selected = null }
@@ -195,6 +198,7 @@ class MainActivity : ComponentActivity() {
                                     onSetClassic = { classic = it; prefs.edit().putString("list", if (it) "classic" else "cards").apply() },
                                     onOpen = { selected = it },
                                     onOpenFees = { showFees = true },
+                                    startWithPriceSheet = intent.getStringExtra("pricesheet") != null,
                                     onOpenHelp = { showHelp = true },
                                 )
                                 Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
@@ -240,7 +244,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {
