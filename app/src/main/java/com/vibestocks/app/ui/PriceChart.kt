@@ -52,7 +52,8 @@ private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault
 @Composable
 fun InteractivePriceChart(history: PriceHistory) {
     var range by rememberSaveable { mutableStateOf(ChartRange.MAX) }
-    var withDividends by rememberSaveable { mutableStateOf(false) }
+    // Starts on "With dividends" so its growth per year matches the Growth / yr tile below.
+    var withDividends by rememberSaveable { mutableStateOf(true) }
     var hover by remember { mutableStateOf<Int?>(null) }
     var pinA by remember { mutableStateOf<Int?>(null) }
     var pinB by remember { mutableStateOf<Int?>(null) }

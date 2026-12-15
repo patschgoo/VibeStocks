@@ -40,3 +40,9 @@ fun scoreColor(score: Double): Color {
         else -> if (dark) Color(0xFFFF8A7A) else Color(0xFFC0362C)
     }
 }
+
+private val NAME_TAG = Regex("""^(.*\S)\s*\((Acc|Dist|US-listed)\)$""")
+
+/** Splits "Vanguard S&P 500 (Dist)" into the name and the short tag that tells share classes apart. */
+fun splitNameTag(name: String): Pair<String, String?> =
+    NAME_TAG.matchEntire(name)?.let { it.groupValues[1] to it.groupValues[2] } ?: (name to null)

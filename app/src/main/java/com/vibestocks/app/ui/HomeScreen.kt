@@ -35,10 +35,15 @@ import androidx.compose.ui.unit.sp
 
 /** Start screen: the watchlist as cards and the ready-made lists. */
 @Composable
-fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit) {
+fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit, onRetry: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Scaffold(topBar = { ScreenTitle("Home", "Your watchlist and ready-made lists") }) { pad ->
+        if (state.noData) {
+            NoConnection(onRetry = onRetry, modifier = Modifier.padding(pad))
+            return@Scaffold
+        }
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            StatusCard(state, onRetry = onRetry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             Text("Watchlist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
             val watched = state.rows.filter { it.asset.symbol in state.watchlist }
             if (watched.isEmpty()) {
@@ -88,8 +93,9 @@ private fun WatchCard(row: Row, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer, modifier = Modifier.width(160.dp)) {
         Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            // Up to two lines, so "iShares Core MSCI World" and "iShares Core S&P 500" can be told apart.
+            Row(verticalAlignment = Alignment.Top) {
+                Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 row.score?.let {
                     Spacer(Modifier.width(6.dp))
                     ScoreChip(it.total)

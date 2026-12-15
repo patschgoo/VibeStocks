@@ -11,7 +11,16 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import com.vibestocks.app.ui.Undo
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Leaderboard
@@ -85,6 +94,20 @@ class MainActivity : ComponentActivity() {
                     intent.getStringExtra("broker")?.let(vm::setBroker)
                     intent.getStringExtra("compare")?.let { vm.setCompare(it.split(',').map { sym -> sym.trim() }.filter { sym -> sym.isNotEmpty() }) }
                 }
+                // "Added …" / "Removed …" with Undo, over whichever screen is showing.
+                val snackbar = remember { SnackbarHostState() }
+                val notice = state.notice
+                LaunchedEffect(notice?.id) {
+                    if (notice == null) return@LaunchedEffect
+                    val result = snackbar.showSnackbar(notice.text, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    if (result == SnackbarResult.ActionPerformed) {
+                        if (notice.undo is Undo.Added && selected == (notice.undo as Undo.Added).symbol) selected = null
+                        vm.undo(notice)
+                    } else {
+                        vm.clearNotice(notice)
+                    }
+                }
+                Box(Modifier.fillMaxSize()) {
                 val row = selected?.let { s -> state.rows.firstOrNull { it.asset.symbol == s } }
                 if (row != null) {
                     BackHandler { selected = null }
@@ -128,6 +151,7 @@ class MainActivity : ComponentActivity() {
                                     state = state,
                                     onOpen = { selected = it },
                                     onCollection = { vm.setCollection(it); tab = Tab.RANKING },
+                                    onRetry = vm::retry,
                                 )
                                 Tab.RANKING -> RankingScreen(
                                     state = state,
@@ -143,6 +167,11 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
+                }
+                SnackbarHost(
+                    snackbar,
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (row == null) 80.dp else 8.dp),
+                )
                 }
             }
         }

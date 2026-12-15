@@ -81,7 +81,7 @@ fun DetailScreen(
             TopAppBar(
                 title = {
                     Text(
-                        a.symbol + " · " + if (a.type == AssetType.ETF) "ETF" else "Stock",
+                        a.symbol + " · " + (if (a.type == AssetType.ETF) "ETF" else "Stock") + if (a.custom) " · added" else "",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -124,7 +124,24 @@ fun DetailScreen(
 
             val m = row.metrics
             if (m == null) {
-                Text(if (row.loading) "Loading…" else row.error ?: "No data", color = MaterialTheme.colorScheme.error)
+                val h = row.history
+                when {
+                    row.loading -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    row.tooShort && h != null -> {
+                        // Not an error: a young listing is shown, just not scored yet.
+                        Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                            Text(
+                                "Not scored yet: needs 2 years of history.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(14.dp),
+                            )
+                        }
+                        if (h.monthly.size >= 2) Section("Price") { InteractivePriceChart(h) }
+                        if (h.monthly.isNotEmpty()) Section("Every month") { MonthlyTable(h.monthly, emptyMap()) }
+                    }
+                    else -> Text(row.error ?: "No data", color = MaterialTheme.colorScheme.error)
+                }
                 return@Column
             }
 

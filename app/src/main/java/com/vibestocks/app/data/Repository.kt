@@ -38,20 +38,26 @@ class Repository(private val context: Context, private val client: YahooClient =
         fileFor(symbol).delete()
     }
 
-    /** Returns a cached history if younger than [maxAgeMs], otherwise downloads a fresh one. */
-    suspend fun history(symbol: String, maxAgeMs: Long = DAY_MS): PriceHistory = withContext(Dispatchers.IO) {
+    /** A price history and where it came from. */
+    class Loaded(val history: PriceHistory, val savedAt: Long, val stale: Boolean)
+
+    /**
+     * Returns a cached history if younger than [maxAgeMs], otherwise downloads a fresh one.
+     * If the download fails, falls back to the saved copy and marks it [Loaded.stale].
+     */
+    suspend fun history(symbol: String, maxAgeMs: Long = DAY_MS): Loaded = withContext(Dispatchers.IO) {
         val f = fileFor(symbol)
         if (f.exists() && System.currentTimeMillis() - f.lastModified() < maxAgeMs) {
-            runCatching { return@withContext UniverseParser.decodeHistory(f.readText()) }
+            runCatching { return@withContext Loaded(UniverseParser.decodeHistory(f.readText()), f.lastModified(), stale = false) }
         }
         try {
             val h = client.fetchHistory(symbol)
             f.writeText(UniverseParser.encodeHistory(h))
-            h
+            Loaded(h, f.lastModified(), stale = false)
         } catch (e: Exception) {
             // Offline or rate-limited: fall back to stale data if there is any.
-            if (f.exists()) runCatching { UniverseParser.decodeHistory(f.readText()) }.getOrNull() ?: throw e
-            else throw e
+            val saved = if (f.exists()) runCatching { UniverseParser.decodeHistory(f.readText()) }.getOrNull() else null
+            saved?.let { Loaded(it, f.lastModified(), stale = true) } ?: throw e
         }
     }
 

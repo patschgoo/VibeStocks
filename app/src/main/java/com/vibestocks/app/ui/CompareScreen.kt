@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibestocks.core.Metrics
+import com.vibestocks.core.MetricsCalculator
 import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.ln
@@ -63,6 +66,8 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
     val c = MaterialTheme.colorScheme
     val colors = compareColors()
     var picking by remember { mutableStateOf(false) }
+    // Common period: every row measured from the same start month. Full history: each asset's own history.
+    var common by rememberSaveable { mutableStateOf(true) }
     val chosen = state.compare.mapNotNull { s -> state.rows.firstOrNull { it.asset.symbol == s } }
     Scaffold(topBar = { ScreenTitle("Compare", "Up to four stocks or ETFs, side by side") }) { pad ->
         Column(
@@ -105,9 +110,11 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
                 }
             } else {
                 GrowthCard(ready.map { it.value }, ready.map { colors[it.index % colors.size] })
-                TableCard(ready.map { it.value }, ready.map { colors[it.index % colors.size] }, onOpen)
+                Segmented(listOf(true, false), common, label = { if (it) "Common period" else "Full history" }, onPick = { common = it }, height = 36.dp)
+                TableCard(ready.map { it.value }, ready.map { colors[it.index % colors.size] }, common, onOpen)
                 Text(
-                    "The chart starts where the youngest history begins. The table uses each one's full history, in its own currency.",
+                    if (common) "Every row except Score starts where the youngest history begins, like the chart. Score always uses the full history. Amounts are in each listing's own currency."
+                    else "Every row uses each one's full history, so the periods differ. Amounts are in each listing's own currency.",
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                 )
@@ -125,6 +132,29 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
 }
 
 private const val START_AMOUNT = 1000.0
+
+/** The first month all [rows] have prices for. */
+private fun commonStart(rows: List<Row>): Long =
+    rows.maxOf { r -> r.history!!.monthly.filter { it.close > 0 }.minOfOrNull { it.epochDay } ?: 0L }
+
+/** Metrics over the common period only, or null when that period is too short to measure. */
+private fun commonMetrics(row: Row, start: Long): Metrics? {
+    val h = row.history!!
+    return MetricsCalculator.compute(h.copy(monthly = h.monthly.filter { it.epochDay >= start }, daily = h.daily.filter { it.epochDay >= start }))
+}
+
+/** "7,337 €": the amount with its listing's currency, since compared assets can trade in different ones. */
+private fun money(v: Double, currency: String?): String {
+    val n = String.format(Locale.US, "%,.0f", v)
+    return when (currency) {
+        "EUR" -> "$n €"
+        "USD" -> "$n $"
+        "GBP" -> "£$n"
+        "GBp", "GBX" -> "$n p"
+        null -> n
+        else -> "$n $currency"
+    }
+}
 
 /** For each asset: (epochDay, value of 1,000 invested at the common start), dividends reinvested. */
 private fun growthSeries(rows: List<Row>): List<List<Pair<Long, Double>>> {
@@ -184,7 +214,7 @@ private fun GrowthCard(rows: List<Row>, colors: List<Color>) {
 }
 
 /** One table line: its label, a text per asset, and which asset has the best value. */
-private class Line(val label: String, val values: List<String>, val best: Int)
+private class Line(val label: String, val values: List<String>, val best: Int, val note: String? = null)
 
 private fun <T : Comparable<T>> bestOf(values: List<T>, lowest: Boolean = false): Int {
     var best = 0
@@ -196,18 +226,28 @@ private fun <T : Comparable<T>> bestOf(values: List<T>, lowest: Boolean = false)
 }
 
 @Composable
-private fun TableCard(rows: List<Row>, colors: List<Color>, onOpen: (String) -> Unit) {
+private fun TableCard(rows: List<Row>, colors: List<Color>, common: Boolean, onOpen: (String) -> Unit) {
     val c = MaterialTheme.colorScheme
     val ends = remember(rows) { growthSeries(rows).map { it.lastOrNull()?.second ?: 0.0 } }
-    val m = rows.map { it.metrics!! }
+    val m: List<Metrics?> = remember(rows, common) {
+        if (common) commonStart(rows).let { start -> rows.map { commonMetrics(it, start) } } else rows.map { it.metrics }
+    }
+    fun <T : Comparable<T>> line(label: String, get: (Metrics) -> T, show: (T) -> String, lowest: Boolean = false): Line {
+        val vals = m.map { it?.let(get) }
+        val known = vals.withIndex().filter { it.value != null }
+        val best = known.let { k ->
+            if (k.isEmpty()) -1 else k[bestOf(k.map { it.value!! }, lowest)].index
+        }
+        return Line(label, vals.map { v -> v?.let(show) ?: "–" }, best)
+    }
     val lines = listOf(
-        Line("1,000 became", ends.map { String.format(Locale.US, "%,.0f", it) }, bestOf(ends)),
-        Line("Score", rows.map { it.score!!.total.toInt().toString() }, bestOf(rows.map { it.score!!.total })),
-        Line("Growth per year", m.map { pct(it.cagr, signed = true) }, bestOf(m.map { it.cagr })),
-        Line("Years up", m.map { pct(it.positiveYears, 0) }, bestOf(m.map { it.positiveYears })),
-        Line("Max drop", m.map { pct(it.maxDrawdown, 0) }, bestOf(m.map { it.maxDrawdown })),
-        Line("Recovery time", m.map { months(it.longestRecoveryMonths) }, bestOf(m.map { it.longestRecoveryMonths }, lowest = true)),
-        Line("Steadiness", m.map { String.format(Locale.US, "%.2f", it.trendR2) }, bestOf(m.map { it.trendR2 })),
+        Line("1,000 became", ends.mapIndexed { i, v -> money(v, rows[i].history?.currency) }, bestOf(ends)),
+        Line("Score", rows.map { it.score!!.total.toInt().toString() }, bestOf(rows.map { it.score!!.total }), note = if (common) "full history" else null),
+        line("Growth per year", { it.cagr }, { pct(it, signed = true) }),
+        line("Years up", { it.positiveYears }, { pct(it, 0) }),
+        line("Max drop", { it.maxDrawdown }, { pct(it, 0) }),
+        line("Recovery time", { it.longestRecoveryMonths }, { months(it) }, lowest = true),
+        line("Steadiness", { it.trendR2 }, { String.format(Locale.US, "%.2f", it) }),
     )
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -229,7 +269,10 @@ private fun TableCard(rows: List<Row>, colors: List<Color>, onOpen: (String) -> 
             lines.forEach { line ->
                 HorizontalDivider()
                 Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(line.label, Modifier.weight(1.5f), fontSize = 13.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.weight(1.5f)) {
+                        Text(line.label, fontSize = 13.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        line.note?.let { Text(it, fontSize = 10.sp, color = c.onSurfaceVariant, maxLines = 1) }
+                    }
                     line.values.forEachIndexed { i, v ->
                         Text(
                             v,
