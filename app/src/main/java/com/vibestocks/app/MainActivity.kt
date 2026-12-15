@@ -35,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.Surface
+import com.vibestocks.app.ui.BrokerFeesScreen
 import com.vibestocks.app.ui.CompareScreen
 import com.vibestocks.app.ui.HomeScreen
 import com.vibestocks.app.ui.SavingsScreen
@@ -84,8 +86,10 @@ class MainActivity : ComponentActivity() {
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Optional launch extras (used by CI to take README screenshots):
                 // --es symbol MSFT, --es type ETF, --es broker TR, --es theme dark,
-                // --es tab COMPARE, --es compare EUNL.DE,MSFT,V
+                // --es tab COMPARE, --es compare EUNL.DE,MSFT,V, --es fees 1
                 var selected by rememberSaveable { mutableStateOf(intent.getStringExtra("symbol")) }
+                // The broker fee comparison, drawn over whichever screen opened it (--es fees 1 for CI).
+                var showFees by rememberSaveable { mutableStateOf(intent.getStringExtra("fees") != null) }
                 var tab by rememberSaveable {
                     val asked = intent.getStringExtra("tab")?.let { t -> Tab.entries.firstOrNull { it.name == t } }
                     val filtered = intent.hasExtra("type") || intent.hasExtra("broker")
@@ -135,6 +139,8 @@ class MainActivity : ComponentActivity() {
                         onRemove = { vm.removeAsset(row.asset.symbol); selected = null },
                         benchmark = state.rows.firstOrNull { it.asset.symbol == "EUNL.DE" && it.history != null },
                         startInCrash = intent.getStringExtra("crash") != null && intent.getStringExtra("symbol") == row.asset.symbol,
+                        feesChecked = state.feesChecked,
+                        onOpenFees = { showFees = true },
                     )
                 } else screens.SaveableStateProvider("tabs") {
                     val tabScreens = rememberSaveableStateHolder()
@@ -177,12 +183,24 @@ class MainActivity : ComponentActivity() {
                                     classic = classic,
                                     onSetClassic = { classic = it; prefs.edit().putString("list", if (it) "classic" else "cards").apply() },
                                     onOpen = { selected = it },
+                                    onOpenFees = { showFees = true },
                                 )
                                 Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
                                 Tab.PLAN -> SavingsScreen(state = state)
                             }
                             }
                         }
+                    }
+                }
+                if (showFees) {
+                    BackHandler { showFees = false }
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        BrokerFeesScreen(
+                            brokers = state.brokers,
+                            checked = state.feesChecked,
+                            highlight = state.broker,
+                            onBack = { showFees = false },
+                        )
                     }
                 }
                 SnackbarHost(

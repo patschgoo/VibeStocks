@@ -60,7 +60,51 @@ data class Broker(
     /** True if the broker offers only a selection within its segments (e.g. a few hundred ETFs). */
     val partial: Boolean = false,
     val region: String? = null,
+    /** What the broker charges; null = not looked up. */
+    val fees: BrokerFees? = null,
+    /** The broker has shut down: kept in the list, greyed out, for people with an old account. */
+    val closed: Boolean = false,
 )
+
+/**
+ * A broker's price list for a buy order of a German/EU stock or ETF on its default exchange,
+ * kept by hand in assets.json (see [Universe.feesChecked]). Spreads and currency exchange come on top.
+ */
+@Serializable
+data class BrokerFees(
+    /** Shown as is, e.g. "4.90 € + 0.25 %, min 9.90 €". */
+    val order: String,
+    /** Savings plan fee as shown, e.g. "Free", "1.5 %", "No plans". */
+    val plan: String,
+    val custody: String = "Free",
+    /** The main catch, e.g. "2 € if you pick the exchange yourself". */
+    val note: String? = null,
+    val fixed: Double = 0.0,
+    /** Percent of the order value (0.25 = 0.25 %). */
+    val pct: Double = 0.0,
+    val min: Double? = null,
+    val max: Double? = null,
+    /** A different flat fee for orders below [smallBelow], e.g. 1 € under 500 €. */
+    val smallFee: Double? = null,
+    val smallBelow: Double? = null,
+    /** Stepped price lists (fee up to each order value, ascending; the last may have no limit). Wins over the rest. */
+    val steps: List<FeeStep> = emptyList(),
+    /** "$" for US brokers; everything else is in euros. */
+    val currency: String = "€",
+) {
+    /** The fee for one order of [amount] (in the fee's currency). */
+    fun orderCost(amount: Double): Double {
+        if (steps.isNotEmpty()) return (steps.firstOrNull { it.upTo == null || amount <= it.upTo } ?: steps.last()).fee
+        if (smallBelow != null && smallFee != null && amount < smallBelow) return smallFee
+        var f = fixed + pct / 100 * amount
+        if (min != null) f = maxOf(f, min)
+        if (max != null) f = minOf(f, max)
+        return f
+    }
+}
+
+@Serializable
+data class FeeStep(val upTo: Double? = null, val fee: Double)
 
 object BrokerRules {
     fun segment(a: Asset): Segment = when (a.type) {
@@ -73,10 +117,21 @@ object BrokerRules {
         if (a.brokers.isNotEmpty()) b.id in a.brokers else segment(a) in b.covers
 
     fun brokersFor(a: Asset, all: List<Broker>): List<Broker> = all.filter { offers(it, a) }
+
+    /** Open brokers with known fees, cheapest order of [amount] first (ties by name); then the rest, closed ones last. */
+    fun byCost(all: List<Broker>, amount: Double): List<Broker> =
+        all.sortedWith(
+            compareBy<Broker>({ it.closed }, { it.fees == null }, { it.fees?.orderCost(amount) ?: 0.0 }, { it.name.lowercase() }),
+        )
 }
 
 @Serializable
-data class Universe(val brokers: List<Broker>, val assets: List<Asset>)
+data class Universe(
+    val brokers: List<Broker>,
+    val assets: List<Asset>,
+    /** When the broker fees were last checked, e.g. "2026-12-15". */
+    val feesChecked: String? = null,
+)
 
 data class YearReturn(val year: Int, val returnPct: Double, val partial: Boolean)
 

@@ -83,6 +83,8 @@ enum class TypeFilter(val label: String) { ALL("All"), STOCK("Stocks"), ETF("ETF
 
 data class UiState(
     val brokers: List<Broker> = emptyList(),
+    /** When the broker fees in assets.json were last checked, e.g. "2026-12-15". */
+    val feesChecked: String? = null,
     val rows: List<Row> = emptyList(),
     val sort: SortKey = DEFAULT_SORT,
     val type: TypeFilter = TypeFilter.ALL,
@@ -234,6 +236,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
             val old = s.rows.associateBy { it.asset.symbol }
             s.copy(
                 brokers = universe.brokers,
+                feesChecked = universe.feesChecked,
                 rows = universe.assets.map { a -> old[a.symbol]?.copy(asset = a, loading = true) ?: Row(a) },
                 refreshing = true,
             )

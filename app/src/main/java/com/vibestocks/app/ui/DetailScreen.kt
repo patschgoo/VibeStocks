@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -38,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +71,9 @@ fun DetailScreen(
     benchmark: Row? = null,
     /** Open straight on the crash test (used for the README screenshots). */
     startInCrash: Boolean = false,
+    /** When the broker fees were checked, e.g. "2026-12-15". */
+    feesChecked: String? = null,
+    onOpenFees: () -> Unit = {},
 ) {
     val a = row.asset
     var showCrash by rememberSaveable { mutableStateOf(startInCrash) }
@@ -161,18 +167,41 @@ fun DetailScreen(
             }
             val at = BrokerRules.brokersFor(a, brokers)
             if (at.isNotEmpty()) Section("Where to buy (approximate)") {
-                at.forEach { b ->
-                    Text(
-                        b.name + listOfNotNull(b.region, if (b.partial) "selection only" else null, b.note).joinToString(prefix = "  ·  ", separator = " · ").takeIf { it.length > 5 }.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                val c = MaterialTheme.colorScheme
+                Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    Text("Cheapest first", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text("Fee for a 1,000 € order", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                }
+                BrokerRules.byCost(at, TYPICAL_ORDER).forEachIndexed { i, b ->
+                    if (i > 0) HorizontalDivider(color = c.outlineVariant)
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(b.name, style = MaterialTheme.typography.bodyMedium, color = if (b.closed) c.onSurfaceVariant else c.onSurface)
+                            val extra = listOfNotNull(
+                                if (b.closed) "closed, no new accounts" else null,
+                                if (b.partial) "selection only" else null,
+                                b.note,
+                            ).joinToString(" · ")
+                            if (extra.isNotEmpty()) Text(extra, style = MaterialTheme.typography.labelSmall, color = if (b.closed) c.error else c.onSurfaceVariant)
+                        }
+                        val f = b.fees
+                        if (f != null && !b.closed) {
+                            val cost = f.orderCost(TYPICAL_ORDER)
+                            Text(money(cost, f.currency), fontWeight = FontWeight.SemiBold, color = if (cost == 0.0) Positive else c.onSurface,
+                                modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
                 }
                 Text(
-                    "Estimated from what each broker generally offers. Check the broker's app before buying.",
+                    "Which broker carries it is estimated from what each broker generally offers" +
+                        (checkedDate(feesChecked)?.let { "; fees checked $it" } ?: "") + ". Check the broker's app before buying.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = c.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                TextButton(onClick = onOpenFees, contentPadding = PaddingValues(0.dp)) {
+                    Text("All broker fees", fontWeight = FontWeight.Bold)
+                }
             }
 
             val updated = lastUpdated?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) }

@@ -85,6 +85,8 @@ fun RankingScreen(
     classic: Boolean,
     onSetClassic: (Boolean) -> Unit,
     onOpen: (String) -> Unit,
+    /** Opens the broker fee comparison. */
+    onOpenFees: () -> Unit = {},
 ) {
     var showSettings by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
@@ -126,12 +128,17 @@ fun RankingScreen(
             NoConnection(onRetry = vm::retry, modifier = Modifier.padding(pad))
             return@Scaffold
         }
-        Column(Modifier.padding(pad).fillMaxSize()) {
+        val pickedBroker = state.brokers.firstOrNull { it.id == state.broker }
+        Box(Modifier.padding(pad).fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             Filters(state, vm)
             StatusCard(state, onRetry = vm::retry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             LazyColumn(
                 state = listState,
-                contentPadding = if (classic) PaddingValues(bottom = 24.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+                // Room for the fee bar, so it never hides the last row.
+                contentPadding = (if (pickedBroker != null) 84.dp else 24.dp).let { bottom ->
+                    if (classic) PaddingValues(bottom = bottom) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottom)
+                },
                 verticalArrangement = Arrangement.spacedBy(if (classic) 0.dp else 8.dp),
             ) {
                 val divSort = state.sort.dividend
@@ -166,6 +173,13 @@ fun RankingScreen(
                 }
             }
         }
+        // While a broker filter is on, its fees stay in view; tap for every broker.
+        if (pickedBroker != null) FeeBar(
+            pickedBroker,
+            Modifier.align(Alignment.BottomCenter).padding(horizontal = 12.dp, vertical = 10.dp),
+            onClick = onOpenFees,
+        )
+        }
     }
     if (showInfo) InfoDialog { showInfo = false }
     if (showSettings) SettingsDialog(
@@ -175,6 +189,7 @@ fun RankingScreen(
         classic = classic,
         onSetClassic = onSetClassic,
         onShowInfo = { showSettings = false; showInfo = true },
+        onOpenFees = { showSettings = false; onOpenFees() },
         onDismiss = { showSettings = false },
     )
     if (showAdd) AddDialog(vm, onDismiss = { showAdd = false }, onAdd = { s, t, name ->
@@ -256,6 +271,10 @@ private fun Filters(state: UiState, vm: RankingViewModel) {
                 set = state.broker != null,
                 options = listOf<Pair<String?, String>>(null to "Any broker") + state.brokers.map { it.id to it.name },
                 onPick = vm::setBroker,
+                current = state.broker,
+                // Each broker's fee right in the menu, so brokers can be compared while choosing.
+                sub = { id -> state.brokers.firstOrNull { it.id == id }?.let(::brokerMenuLine) },
+                muted = { id -> state.brokers.firstOrNull { it.id == id }?.closed == true },
             )
         }
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -277,7 +296,17 @@ private fun Filters(state: UiState, vm: RankingViewModel) {
 }
 
 @Composable
-private fun <T> Dropdown(label: String, set: Boolean, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
+private fun <T> Dropdown(
+    label: String,
+    set: Boolean,
+    options: List<Pair<T, String>>,
+    onPick: (T) -> Unit,
+    current: T? = null,
+    /** A grey second line under an option. */
+    sub: (T) -> String? = { null },
+    /** Greyed out option (e.g. a closed broker); its second line turns red. */
+    muted: (T) -> Boolean = { false },
+) {
     var open by remember { mutableStateOf(false) }
     val c = MaterialTheme.colorScheme
     Box {
@@ -295,7 +324,22 @@ private fun <T> Dropdown(label: String, set: Boolean, options: List<Pair<T, Stri
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             options.forEach { (v, text) ->
-                DropdownMenuItem(text = { Text(text) }, onClick = { onPick(v); open = false })
+                val line = sub(v)
+                val off = muted(v)
+                val on = current != null && v == current
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(
+                                text,
+                                color = when { on -> c.primary; off -> c.onSurfaceVariant; else -> c.onSurface },
+                                fontWeight = if (on) FontWeight.SemiBold else null,
+                            )
+                            if (line != null) Text(line, style = MaterialTheme.typography.bodySmall, color = if (off) c.error else c.onSurfaceVariant)
+                        }
+                    },
+                    onClick = { onPick(v); open = false },
+                )
             }
         }
     }
@@ -469,6 +513,7 @@ private fun SettingsDialog(
     classic: Boolean,
     onSetClassic: (Boolean) -> Unit,
     onShowInfo: () -> Unit,
+    onOpenFees: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -486,6 +531,15 @@ private fun SettingsDialog(
                     modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
                 )
                 Segmented(listOf(false, true), classic, label = { if (it) "Classic" else "Cards" }, onPick = onSetClassic)
+                HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
+                Text("Broker fees", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "What an order, a savings plan and custody cost at each broker, cheapest first.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                )
+                androidx.compose.material3.OutlinedButton(onClick = onOpenFees) { Text("Compare broker fees") }
                 HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
                 Text("App version ${state.appVersion}", style = MaterialTheme.typography.titleSmall)
                 val release = state.newVersion

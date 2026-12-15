@@ -8,13 +8,13 @@ crises and how long they took to recover.
 
 **[Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
 
-| Home | Ranking | Detail | Compare | Savings plan | Crash test |
-| --- | --- | --- | --- | --- | --- |
-| ![Home with watchlist and collections](docs/screenshots/home.png) | ![Ranking](docs/screenshots/ranking.png) | ![Detail](docs/screenshots/detail.png) | ![Compare screen](docs/screenshots/compare.png) | ![Savings plan](docs/screenshots/savings-plan.png) | ![Crash test](docs/screenshots/crash-test.png) |
+| Home | Ranking | Detail | Compare | Savings plan | Crash test | Broker fees |
+| --- | --- | --- | --- | --- | --- | --- |
+| ![Home with watchlist and collections](docs/screenshots/home.png) | ![Ranking](docs/screenshots/ranking.png) | ![Detail](docs/screenshots/detail.png) | ![Compare screen](docs/screenshots/compare.png) | ![Savings plan](docs/screenshots/savings-plan.png) | ![Crash test](docs/screenshots/crash-test.png) | ![Brokers ranked by what one order costs](docs/screenshots/broker-fees.png) |
 
-| ETFs at Trade Republic | Sorted by dividend yield | Dividend card | Crash test card | Compare two dates | Calendar years | Every month | Dark mode | Dark detail |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Ranking sorted by dividend yield](docs/screenshots/dividends-ranking.png) | ![Dividend card on Coca-Cola's page](docs/screenshots/dividends-detail.png) | ![Crash test card on the detail page](docs/screenshots/detail-crash-card.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) | ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
+| ETFs at Trade Republic | Fee bar for the picked broker | Sorted by dividend yield | Dividend card | Crash test card | Compare two dates | Calendar years | Every month | Dark mode | Dark detail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Trade Republic's fees above the tabs](docs/screenshots/broker-fee-bar.png) | ![Ranking sorted by dividend yield](docs/screenshots/dividends-ranking.png) | ![Dividend card on Coca-Cola's page](docs/screenshots/dividends-detail.png) | ![Crash test card on the detail page](docs/screenshots/detail-crash-card.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) | ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
 
 _Screenshots are taken automatically in an emulator with live data for every release._
 
@@ -34,6 +34,10 @@ _Screenshots are taken automatically in an emulator with live data for every rel
 - **Filter** by Stocks / ETFs, by one of 27 brokers, by your watchlist, by minimum history length, and
   by search (name, symbol, ISIN). Filters that are on are drawn dark, a line shows how many assets are
   shown, and Reset brings back the full list. Share classes (Acc, Dist, US-listed) show as small tags.
+- **Broker fees**: the broker menu shows what a 1,000 € order costs at each broker and its savings plan
+  fee, so you can compare while choosing. Once a broker is picked, a slim bar above the tabs keeps its
+  fees in view; tap it (or Settings → Compare broker fees) for every broker ranked by what one order
+  costs, switchable between 500 €, 1,000 € and 5,000 €, with savings plan, custody and the main catch.
 - **Detail page** per asset:
   - interactive price chart (1M, 6M, 1Y, 3Y, 5Y, 10Y, Max): drag to read the price on any date, tap two
     dates to see the change between them (and per year). It starts on "With dividends", so its growth
@@ -45,7 +49,7 @@ _Screenshots are taken automatically in an emulator with live data for every rel
     line each
   - all metrics and the score breakdown
   - a bar for every calendar year and a month-by-month table (every month of every year, color-coded)
-  - where to buy it (estimated)
+  - where to buy it (estimated), cheapest broker first with the fee for a 1,000 € order
 - **Watchlist**: star any asset, then filter the ranking to your stars.
 - **Compare**: two to four stocks or ETFs side by side, as growth of the same 1,000 from a common start
   and a table that marks the best value in each row. The table uses the common period by default (switch
@@ -114,9 +118,19 @@ selection, which the app marks. US-domiciled ETFs (SPY, QQQ, …) only show up a
 retail brokers usually can't sell them (no PRIIPs KID).
 
 Included: Trade Republic, Scalable Capital, finanzen.net zero, Smartbroker+, comdirect, Consorsbank, ING,
-DKB, flatex, onvista bank, maxblue, S Broker, 1822direkt, Baader Bank, DEGIRO, Interactive Brokers,
+DKB, flatex, onvista bank (closed, shown greyed out), maxblue, S Broker, 1822direkt, Baader Bank, DEGIRO, Interactive Brokers,
 LYNX, Saxo, Trading 212, XTB, Freedom24, eToro, Revolut, N26, Bitpanda, Robinhood (EU) and US brokers.
 Always confirm in the broker's own app. ISINs are listed for convenience and should also be checked.
+
+### Broker fees
+
+Each broker in `assets.json` also has its fees, looked up by hand on **15 Dec 2026** (`feesChecked`) from
+broker price lists and comparison sites (finalarm.de, capitalo.de, BrokerChooser and others). They are
+for a buy order of a German or EU stock or ETF on the broker's usual exchange: a flat fee, a percentage
+with minimum and maximum, a different fee for small orders, or a stepped price list (DKB). Spreads,
+currency exchange on US stocks and some exchange fees come on top and are named in each broker's note.
+Fees change a few times a year (the EU ban on payment for order flow moved several in summer 2026), so
+check the broker's price list before opening an account.
 
 ## Roadmap
 

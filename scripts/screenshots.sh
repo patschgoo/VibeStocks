@@ -93,6 +93,14 @@ shot savings-plan
 adb shell am start -S -W -n $PKG --es symbol MSFT --es crash 1
 sleep 15
 shot crash-test
+
+# Broker fees: the fee bar under a Trade Republic filter, and the comparison screen.
+adb shell am start -S -W -n $PKG --es broker TR --es theme dark
+sleep 15
+shot broker-fee-bar
+adb shell am start -S -W -n $PKG --es broker TR --es fees 1 --es theme dark
+sleep 15
+shot broker-fees
 ls -la "$OUT"
 
 # Print any download or scoring failures into the CI log, so a failing asset is named there.

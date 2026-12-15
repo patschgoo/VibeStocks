@@ -1,4 +1,5 @@
 {
+ "feesChecked": "2026-12-15",
  "brokers": [
   {
    "id": "TR",
@@ -8,7 +9,13 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "1 €",
+    "plan": "Free",
+    "note": "2 € if you pick the exchange yourself",
+    "fixed": 1
+   }
   },
   {
    "id": "SC",
@@ -18,7 +25,13 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "0.99 €",
+    "plan": "Free",
+    "note": "PRIME+ (4.99 €/month): 0 € from 250 €",
+    "fixed": 0.99
+   }
   },
   {
    "id": "FNZ",
@@ -28,7 +41,14 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "0 € from 500 €",
+    "plan": "Free",
+    "note": "1 € under 500 €",
+    "smallFee": 1,
+    "smallBelow": 500
+   }
   },
   {
    "id": "SMB",
@@ -38,7 +58,14 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "0 € from 500 €",
+    "plan": "Free",
+    "note": "On gettex; other exchanges from 4 €",
+    "smallFee": 1,
+    "smallBelow": 500
+   }
   },
   {
    "id": "COMDIRECT",
@@ -48,7 +75,16 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "4.90 € + 0.25 %, min 9.90 €",
+    "plan": "1.5 %",
+    "note": "Pure Depot: 1 € per order",
+    "fixed": 4.9,
+    "pct": 0.25,
+    "min": 9.9,
+    "max": 59.9
+   }
   },
   {
    "id": "CONSORS",
@@ -58,7 +94,16 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "4.95 € + 0.25 %, min 9.95 €",
+    "plan": "ETFs free",
+    "note": "Stock plans 1.5 %",
+    "fixed": 4.95,
+    "pct": 0.25,
+    "min": 9.95,
+    "max": 69
+   }
   },
   {
    "id": "ING",
@@ -68,7 +113,15 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "4.90 € + 0.25 %",
+    "plan": "ETFs free",
+    "note": "Stock plans 1.5 %",
+    "fixed": 4.9,
+    "pct": 0.25,
+    "max": 69.9
+   }
   },
   {
    "id": "DKB",
@@ -78,7 +131,25 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "10 € up to 5,000 €",
+    "plan": "1.50 €",
+    "note": "Many ETF plans free until 31 Dec 2026",
+    "steps": [
+     {
+      "upTo": 5000,
+      "fee": 10
+     },
+     {
+      "upTo": 20000,
+      "fee": 15
+     },
+     {
+      "fee": 30
+     }
+    ]
+   }
   },
   {
    "id": "FLATEX",
@@ -88,7 +159,13 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "5.90 € + 2 € fee",
+    "plan": "ETFs free",
+    "note": "Stock plans 1 %",
+    "fixed": 7.9
+   }
   },
   {
    "id": "ONVISTA",
@@ -98,7 +175,14 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "Closed",
+    "plan": "–",
+    "custody": "–",
+    "note": "Stopped business; accounts went to comdirect"
+   },
+   "closed": true
   },
   {
    "id": "MAXBLUE",
@@ -108,7 +192,16 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "2 € + 0.25 %, min 10.90 €",
+    "plan": "550 ETFs free",
+    "note": "Other plans 1.25 %",
+    "fixed": 2,
+    "pct": 0.25,
+    "min": 10.9,
+    "max": 60.9
+   }
   },
   {
    "id": "SBROKER",
@@ -118,7 +211,13 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "0.95 €",
+    "plan": "Free",
+    "note": "On gettex; Xetra 2.45 €",
+    "fixed": 0.95
+   }
   },
   {
    "id": "1822",
@@ -128,7 +227,16 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "4.90 € + 0.25 %, min 9.90 €",
+    "plan": "1.5 %",
+    "note": "Plus 2.95 € exchange fee",
+    "fixed": 4.9,
+    "pct": 0.25,
+    "min": 9.9,
+    "max": 54.9
+   }
   },
   {
    "id": "BAADER",
@@ -138,7 +246,14 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "0 € from 500 €",
+    "plan": "Free",
+    "note": "0.95 € under 500 €",
+    "smallFee": 0.95,
+    "smallBelow": 500
+   }
   },
   {
    "id": "DEGIRO",
@@ -148,7 +263,12 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "3.90 € + 1 €",
+    "plan": "1 €",
+    "fixed": 4.9
+   }
   },
   {
    "id": "IBKR",
@@ -159,7 +279,15 @@
     "STOCK_EU",
     "ETF_UCITS"
    ],
-   "note": "US-listed ETFs only for professional clients"
+   "note": "US-listed ETFs only for professional clients",
+   "fees": {
+    "order": "0.05 %, min 3 €",
+    "plan": "About 1 €",
+    "note": "Cheapest currency exchange",
+    "pct": 0.05,
+    "min": 3,
+    "max": 99
+   }
   },
   {
    "id": "LYNX",
@@ -170,7 +298,14 @@
     "STOCK_EU",
     "ETF_UCITS"
    ],
-   "note": "Runs on Interactive Brokers"
+   "note": "Runs on Interactive Brokers",
+   "fees": {
+    "order": "0.14 %, min 5.80 €",
+    "plan": "No plans",
+    "pct": 0.14,
+    "min": 5.8,
+    "max": 99
+   }
   },
   {
    "id": "SAXO",
@@ -180,7 +315,15 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "0.08 %, min 3 €",
+    "plan": "No plans",
+    "custody": "0.15 % a year",
+    "note": "Custody fee lower on bigger accounts",
+    "pct": 0.08,
+    "min": 3
+   }
   },
   {
    "id": "T212",
@@ -190,7 +333,12 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "0 €",
+    "plan": "Free",
+    "note": "0.15 % on US stocks (currency)"
+   }
   },
   {
    "id": "XTB",
@@ -202,7 +350,12 @@
     "ETF_UCITS"
    ],
    "partial": true,
-   "note": "Selection of ETFs"
+   "note": "Selection of ETFs",
+   "fees": {
+    "order": "0 €",
+    "plan": "Free",
+    "note": "0.5 % on US stocks (currency)"
+   }
   },
   {
    "id": "FREEDOM24",
@@ -212,7 +365,12 @@
     "STOCK_US",
     "STOCK_EU",
     "ETF_UCITS"
-   ]
+   ],
+   "fees": {
+    "order": "2 € + 0.02 € per share",
+    "plan": "Free",
+    "fixed": 2
+   }
   },
   {
    "id": "ETORO",
@@ -224,7 +382,13 @@
     "ETF_UCITS"
    ],
    "partial": true,
-   "note": "Selection of European stocks and ETFs"
+   "note": "Selection of European stocks and ETFs",
+   "fees": {
+    "order": "1 € (ETFs 0 €)",
+    "plan": "ETFs free",
+    "note": "Fee for currency exchange",
+    "fixed": 1
+   }
   },
   {
    "id": "REVOLUT",
@@ -236,7 +400,14 @@
     "ETF_UCITS"
    ],
    "partial": true,
-   "note": "Selection, mostly large caps"
+   "note": "Selection, mostly large caps",
+   "fees": {
+    "order": "0.25 %, min 1 €",
+    "plan": "Free",
+    "note": "1 free order a month",
+    "pct": 0.25,
+    "min": 1
+   }
   },
   {
    "id": "N26",
@@ -248,7 +419,13 @@
     "ETF_UCITS"
    ],
    "partial": true,
-   "note": "Selection via Upvest"
+   "note": "Selection via Upvest",
+   "fees": {
+    "order": "0.90 €",
+    "plan": "Free",
+    "note": "Free orders on paid plans",
+    "fixed": 0.9
+   }
   },
   {
    "id": "BITPANDA",
@@ -260,7 +437,12 @@
     "ETF_UCITS"
    ],
    "partial": true,
-   "note": "Selection, fractional"
+   "note": "Selection, fractional",
+   "fees": {
+    "order": "1 €",
+    "plan": "1 €",
+    "fixed": 1
+   }
   },
   {
    "id": "ROBINHOOD_EU",
@@ -270,7 +452,12 @@
     "STOCK_US"
    ],
    "partial": true,
-   "note": "US stocks only"
+   "note": "US stocks only",
+   "fees": {
+    "order": "0 €",
+    "plan": "No plans",
+    "note": "0.10 % currency exchange"
+   }
   },
   {
    "id": "US_BROKERS",
@@ -280,7 +467,13 @@
     "STOCK_US",
     "ETF_US"
    ],
-   "note": "European stocks mostly as ADRs, not the listings here"
+   "note": "European stocks mostly as ADRs, not the listings here",
+   "fees": {
+    "order": "$0",
+    "plan": "Varies",
+    "note": "US accounts only",
+    "currency": "$"
+   }
   }
  ],
  "assets": [
