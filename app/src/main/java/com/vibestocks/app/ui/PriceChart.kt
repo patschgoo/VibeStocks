@@ -21,9 +21,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -109,10 +117,24 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
         val line = MaterialTheme.colorScheme.primary
         val grid = MaterialTheme.colorScheme.outlineVariant
         val marker = MaterialTheme.colorScheme.tertiary
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        val bright = MaterialTheme.colorScheme.onSurface
+        val cardBg = MaterialTheme.colorScheme.surfaceContainer
+        val tagText = MaterialTheme.colorScheme.surface
+        val measurer = rememberTextMeasurer()
+        val tagStyle = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.Bold, color = tagText)
         val ys = points.map { if (logScale) ln(value(it)) else value(it) }
         val minY = ys.min(); val maxY = ys.max()
         val span = (maxY - minY).takeIf { it > 0 } ?: 1.0
         fun indexAt(x: Float, width: Float) = ((x / width) * points.lastIndex).toInt().coerceIn(0, points.lastIndex)
+
+        // The stretch the header talks about stays bright; the rest of the line turns grey.
+        val highlight: Pair<Int, Int>? = when {
+            hover != null -> minOf(pinA ?: 0, hover!!) to maxOf(pinA ?: 0, hover!!)
+            pinA != null && pinB != null -> minOf(pinA!!, pinB!!) to maxOf(pinA!!, pinB!!)
+            pinA != null -> pinA!! to points.lastIndex
+            else -> null
+        }
 
         Canvas(
             Modifier.fillMaxWidth().height(220.dp)
@@ -146,17 +168,46 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
             points.indices.forEach { i -> area.lineTo(x(i), y(i)) }
             area.lineTo(size.width, size.height)
             area.close()
-            drawPath(area, line.copy(alpha = 0.14f))
-            drawPath(path, line, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            if (hover == null) drawCircle(line, 4.dp.toPx(), Offset(x(points.lastIndex), y(points.lastIndex)))
-            val dash = PathEffect.dashPathEffect(floatArrayOf(10f, 8f))
-            listOfNotNull(pinA, pinB).forEach { i ->
-                drawLine(marker, Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 2f, pathEffect = dash)
-                drawCircle(marker, 7f, Offset(x(i), y(i)))
+            val stroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+            val pinned = listOfNotNull(pinA, pinB).sorted()
+            if (highlight == null) {
+                drawPath(area, line.copy(alpha = 0.14f))
+                drawPath(path, line, style = stroke)
+            } else {
+                val (lo, hi) = highlight
+                // Shade the compared stretch behind the line when two dates are pinned.
+                if (hover == null && pinned.size == 2) drawRect(marker.copy(alpha = 0.10f), Offset(x(lo), 0f), Size(x(hi) - x(lo), size.height))
+                drawPath(area, line.copy(alpha = 0.05f))
+                drawPath(path, muted.copy(alpha = 0.55f), style = stroke)
+                clipRect(left = x(lo), right = maxOf(x(hi), x(lo) + 1f)) {
+                    drawPath(area, line.copy(alpha = 0.16f))
+                    drawPath(path, line, style = stroke)
+                }
             }
+            if (hover == null && pinned.isEmpty()) drawCircle(line, 4.dp.toPx(), Offset(x(points.lastIndex), y(points.lastIndex)))
+
+            fun ringDot(i: Int, color: Color) {
+                val c = Offset(x(i), y(i))
+                drawCircle(color.copy(alpha = 0.22f), 12.dp.toPx(), c)
+                drawCircle(cardBg, 7.5.dp.toPx(), c)
+                drawCircle(color, 5.dp.toPx(), c)
+            }
+            fun DrawScope.tag(i: Int, text: String) {
+                val t = measurer.measure(text, tagStyle)
+                val padX = 6.dp.toPx(); val padY = 2.dp.toPx()
+                val w = t.size.width + 2 * padX; val h = t.size.height + 2 * padY
+                val left = (x(i) - w / 2).coerceIn(0f, size.width - w)
+                drawRoundRect(marker, Offset(left, 0f), Size(w, h), CornerRadius(6.dp.toPx()))
+                drawText(t, topLeft = Offset(left + padX, padY))
+            }
+            pinned.forEach { i ->
+                drawLine(marker, Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 2.dp.toPx())
+                ringDot(i, marker)
+            }
+            if (hover == null) pinned.forEachIndexed { n, i -> tag(i, if (n == 0) "From" else "To") }
             hover?.let { i ->
-                drawLine(grid, Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 2f)
-                drawCircle(line, 8f, Offset(x(i), y(i)))
+                drawLine(bright.copy(alpha = 0.9f), Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 1.6.dp.toPx())
+                ringDot(i, line)
             }
         }
         Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
