@@ -1,6 +1,27 @@
 package com.vibestocks.app.ui
 
 import androidx.compose.foundation.background
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -93,6 +114,8 @@ fun RankingScreen(
     onOpenHelp: () -> Unit = {},
     /** Open on the price filter sheet (--es pricesheet 1 for CI). */
     startWithPriceSheet: Boolean = false,
+    /** Goes up by one each time the Ranking tab is tapped while it is already open: jump to the top. */
+    scrollToTop: Int = 0,
 ) {
     var showSettings by remember { mutableStateOf(false) }
     var showPrice by rememberSaveable { mutableStateOf(startWithPriceSheet) }
@@ -103,57 +126,99 @@ fun RankingScreen(
     // Coming back from a detail page or another tab is not a change, so the list stays where it was.
     val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice, state.onePerIndex, state.hideHyped).joinToString("|")
     var lastListKey by rememberSaveable { mutableStateOf<String?>(null) }
+    // The whole page scrolls, title and filters included. Scrolling back up a little brings the search and
+    // the filter row back as a bar on top (the "quick bar"); scrolling down or reaching the top hides it.
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    var quick by remember { mutableStateOf(false) }
+    var quickHeight by remember { mutableIntStateOf(0) }
+    val nearTop by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset < with(density) { 140.dp.toPx() } } }
+    val headerOut by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
+    LaunchedEffect(nearTop) { if (nearTop) quick = false }
+    val quickScroll = remember {
+        object : NestedScrollConnection {
+            // Only the finger's (and fling's) scrolling arrives here, never a jump made in code.
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y > 6f && !nearTop) quick = true
+                else if (available.y < -6f) quick = false
+                return Offset.Zero
+            }
+        }
+    }
     LaunchedEffect(listKey) {
-        if (lastListKey != null && lastListKey != listKey) listState.scrollToItem(0)
+        if (lastListKey != null && lastListKey != listKey) {
+            if (quick && quickHeight > 0) {
+                // Changed from the quick bar: show the first row right under it and keep the bar.
+                listState.scrollToItem(1)
+                listState.scrollBy(-quickHeight.toFloat())
+            } else listState.scrollToItem(0)
+        }
         lastListKey = listKey
     }
+    var seenTop by rememberSaveable { mutableIntStateOf(scrollToTop) }
+    LaunchedEffect(scrollToTop) {
+        if (scrollToTop != seenTop) {
+            seenTop = scrollToTop
+            quick = false
+            listState.animateScrollToItem(0)
+        }
+    }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        FitTitle("VibeStocks")
-                        Text(rankingSubtitle(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onToggleTheme) {
-                        Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) "Switch to light mode" else "Switch to dark mode")
-                    }
-                    IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, "Refresh prices") }
-                    IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings") }
-                    FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }
-                    Spacer(Modifier.width(8.dp))
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
-        },
-    ) { pad ->
+    val title = @Composable {
+        TopAppBar(
+            title = {
+                Column {
+                    FitTitle("VibeStocks")
+                    Text(rankingSubtitle(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            actions = {
+                IconButton(onClick = onToggleTheme) {
+                    Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) "Switch to light mode" else "Switch to dark mode")
+                }
+                IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, "Refresh prices") }
+                IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings") }
+                FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }
+                Spacer(Modifier.width(8.dp))
+            },
+            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            // It sits inside the scrolling list; the Scaffold already keeps it below the status bar.
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        )
+    }
+
+    Scaffold { pad ->
         if (state.noData) {
-            NoConnection(onRetry = vm::retry, modifier = Modifier.padding(pad))
+            Column(Modifier.padding(pad)) {
+                title()
+                NoConnection(onRetry = vm::retry)
+            }
             return@Scaffold
         }
         val pickedBroker = state.brokers.firstOrNull { it.id == state.broker }
         Box(Modifier.padding(pad).fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            Filters(state, vm, onPrice = { showPrice = true })
-            val max = state.maxPrice
-            if (max != null && !state.fractionHintSeen) FractionHint(
-                max,
-                onShowAll = { vm.setMaxPrice(null) },
-                onGotIt = vm::dismissFractionHint,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
-            )
-            StatusCard(state, onRetry = vm::retry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             LazyColumn(
                 state = listState,
+                modifier = Modifier.fillMaxSize().nestedScroll(quickScroll),
                 // Room for the fee bar, so it never hides the last row.
-                contentPadding = (if (pickedBroker != null) 84.dp else 24.dp).let { bottom ->
-                    if (classic) PaddingValues(bottom = bottom) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottom)
-                },
+                contentPadding = PaddingValues(bottom = if (pickedBroker != null) 84.dp else 24.dp),
                 verticalArrangement = Arrangement.spacedBy(if (classic) 0.dp else 8.dp),
             ) {
+                // Title, search, chips, filters and notes scroll away with the list.
+                item(key = "header") {
+                    Column {
+                        title()
+                        Filters(state, vm, onPrice = { showPrice = true })
+                        val max = state.maxPrice
+                        if (max != null && !state.fractionHintSeen) FractionHint(
+                            max,
+                            onShowAll = { vm.setMaxPrice(null) },
+                            onGotIt = vm::dismissFractionHint,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                        )
+                        StatusCard(state, onRetry = vm::retry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+                    }
+                }
                 val divSort = state.sort.dividend
                 // When sorting by dividends, the assets that pay nothing follow under their own heading.
                 val firstNonPayer = if (divSort) visible.indexOfFirst { it.score != null && !state.divLeads(it) } else -1
@@ -164,7 +229,7 @@ fun RankingScreen(
                             if (state.sort == SortKey.DIV_YIELD) "Don't pay out, or yield unknown · $nonPayers" else "Don't pay out · $nonPayers",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = if (classic) 16.dp else 4.dp, top = 12.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = if (classic) 16.dp else 20.dp, top = 12.dp, bottom = 4.dp),
                         )
                     }
                     val rank = if (r.score != null && (!divSort || state.divLeads(r))) i + 1 else null
@@ -175,7 +240,9 @@ fun RankingScreen(
                         ClassicRow(rank = rank, row = r, price = sharePrice(state, r), watched = watched, dim = divSort && !state.divLeads(r), young = young, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
                         HorizontalDivider()
                     } else {
-                        AssetRow(rank = rank, row = r, price = sharePrice(state, r), sort = state.sort, watched = watched, dim = divSort && !state.divLeads(r), young = young, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
+                        Box(Modifier.padding(horizontal = 16.dp)) {
+                            AssetRow(rank = rank, row = r, price = sharePrice(state, r), sort = state.sort, watched = watched, dim = divSort && !state.divLeads(r), young = young, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
+                        }
                     }
                 }
                 item {
@@ -183,10 +250,36 @@ fun RankingScreen(
                         "Display only, not financial advice. Past performance does not predict future returns.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                     )
                 }
             }
+        // Scrolled back up a little: search and the filter row, without scrolling all the way.
+        AnimatedVisibility(
+            visible = quick,
+            enter = slideInVertically { -it } + fadeIn(),
+            exit = slideOutVertically { -it } + fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Surface(color = MaterialTheme.colorScheme.background, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().onSizeChanged { quickHeight = it.height }) {
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp)) {
+                    SearchField(state, vm)
+                    FilterRow(state, vm, onPrice = { showPrice = true })
+                }
+            }
+        }
+        // Once the filters are out of sight: one tap back to the top.
+        AnimatedVisibility(
+            visible = headerOut,
+            enter = scaleIn() + fadeIn(),
+            exit = scaleOut() + fadeOut(),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = if (pickedBroker != null) 84.dp else 16.dp),
+        ) {
+            SmallFloatingActionButton(
+                onClick = { quick = false; scope.launch { listState.animateScrollToItem(0) } },
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) { Icon(Icons.Default.ArrowUpward, "Back to the top") }
         }
         // While a broker filter is on, its fees stay in view; tap for every broker.
         if (pickedBroker != null) FeeBar(
@@ -220,21 +313,7 @@ fun RankingScreen(
 private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(Modifier.padding(horizontal = 16.dp)) {
-        OutlinedTextField(
-            value = state.query,
-            onValueChange = vm::setQuery,
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            placeholder = { Text("Search name, symbol or ISIN") },
-            singleLine = true,
-            shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = c.surfaceContainer,
-                focusedContainerColor = c.surfaceContainer,
-                unfocusedBorderColor = Color.Transparent,
-                focusedBorderColor = c.primary,
-            ),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SearchField(state, vm)
         Row(
             Modifier.horizontalScroll(rememberScrollState()).padding(top = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -266,36 +345,7 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
                 )
             }
         }
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            // First, so a price limit that is on is never scrolled out of sight.
-            FiltersChip(state, onClick = onPrice)
-            // A filter that is set is drawn dark, like a selected chip, so it is obvious what is on.
-            Dropdown(
-                label = state.sort.label,
-                set = state.sort != UiState.DEFAULT_SORT,
-                options = SortKey.entries.map { it to it.label },
-                onPick = vm::setSort,
-            )
-            Dropdown(
-                label = "≥ ${state.minYears} y",
-                set = state.minYears != UiState.DEFAULT_MIN_YEARS,
-                options = listOf(0, 5, 10, 15, 20).map { it to "At least $it years of history" },
-                onPick = vm::setMinYears,
-            )
-            Dropdown(
-                label = state.brokers.firstOrNull { it.id == state.broker }?.name ?: "Any broker",
-                set = state.broker != null,
-                options = listOf<Pair<String?, String>>(null to "Any broker") + state.brokers.map { it.id to it.name },
-                onPick = vm::setBroker,
-                current = state.broker,
-                // Each broker's fee right in the menu, so brokers can be compared while choosing.
-                sub = { id -> state.brokers.firstOrNull { it.id == id }?.let(::brokerMenuLine) },
-                muted = { id -> state.brokers.firstOrNull { it.id == id }?.closed == true },
-            )
-        }
+        FilterRow(state, vm, onPrice)
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${state.visible.size} of ${state.rows.size} shown",
@@ -319,6 +369,60 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun SearchField(state: UiState, vm: RankingViewModel) {
+    val c = MaterialTheme.colorScheme
+    OutlinedTextField(
+        value = state.query,
+        onValueChange = vm::setQuery,
+        leadingIcon = { Icon(Icons.Default.Search, null) },
+        placeholder = { Text("Search name, symbol or ISIN") },
+        singleLine = true,
+        shape = CircleShape,
+        colors = OutlinedTextFieldDefaults.colors(
+            unfocusedContainerColor = c.surfaceContainer,
+            focusedContainerColor = c.surfaceContainer,
+            unfocusedBorderColor = Color.Transparent,
+            focusedBorderColor = c.primary,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun FilterRow(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // First, so a price limit that is on is never scrolled out of sight.
+        FiltersChip(state, onClick = onPrice)
+        // A filter that is set is drawn dark, like a selected chip, so it is obvious what is on.
+        Dropdown(
+            label = state.sort.label,
+            set = state.sort != UiState.DEFAULT_SORT,
+            options = SortKey.entries.map { it to it.label },
+            onPick = vm::setSort,
+        )
+        Dropdown(
+            label = "≥ ${state.minYears} y",
+            set = state.minYears != UiState.DEFAULT_MIN_YEARS,
+            options = listOf(0, 5, 10, 15, 20).map { it to "At least $it years of history" },
+            onPick = vm::setMinYears,
+        )
+        Dropdown(
+            label = state.brokers.firstOrNull { it.id == state.broker }?.name ?: "Any broker",
+            set = state.broker != null,
+            options = listOf<Pair<String?, String>>(null to "Any broker") + state.brokers.map { it.id to it.name },
+            onPick = vm::setBroker,
+            current = state.broker,
+            // Each broker's fee right in the menu, so brokers can be compared while choosing.
+            sub = { id -> state.brokers.firstOrNull { it.id == id }?.let(::brokerMenuLine) },
+            muted = { id -> state.brokers.firstOrNull { it.id == id }?.closed == true },
+        )
     }
 }
 

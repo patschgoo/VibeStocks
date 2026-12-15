@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -153,8 +155,13 @@ fun ScreenTitle(
     subtitle: String,
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
+    /** Pass WindowInsets(0, 0, 0, 0) when the title sits inside scrolling content below the status bar. */
+    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    modifier: Modifier = Modifier,
 ) {
     TopAppBar(
+        modifier = modifier,
+        windowInsets = windowInsets,
         title = {
             Column {
                 FitTitle(title)
@@ -164,6 +171,20 @@ fun ScreenTitle(
         navigationIcon = navigationIcon,
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+    )
+}
+
+/** A tab's title that scrolls away with the page (it sits inside the scrolling column). */
+@Composable
+fun ScrollingTitle(title: String, subtitle: String, actions: @Composable RowScope.() -> Unit = {}, sidePadding: Dp = 0.dp) {
+    // A column with side padding would indent the bar; widen it back to the full screen width.
+    ScreenTitle(
+        title, subtitle, actions = actions, windowInsets = WindowInsets(0, 0, 0, 0),
+        modifier = Modifier.layout { m, c ->
+            val p = sidePadding.roundToPx()
+            val pl = m.measure(c.copy(minWidth = c.minWidth + 2 * p, maxWidth = c.maxWidth + 2 * p))
+            layout(c.maxWidth, pl.height) { pl.place(-p, 0) }
+        },
     )
 }
 

@@ -61,11 +61,13 @@ fun SavingsScreen(state: UiState) {
         ?: candidates.firstOrNull { it.asset.symbol == "EUNL.DE" }
         ?: candidates.maxByOrNull { it.score?.total ?: 0.0 }
 
-    Scaffold(topBar = { ScreenTitle("Savings plan", "What a monthly plan would have become") }) { pad ->
+    Scaffold { pad ->
         Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // The title scrolls away with the page, like on every tab.
+            ScrollingTitle("Savings plan", "What a monthly plan would have become", sidePadding = 16.dp)
             if (row == null) {
                 Text(if (state.refreshing) "Loading prices…" else "No price data yet.", color = c.onSurfaceVariant)
                 return@Column

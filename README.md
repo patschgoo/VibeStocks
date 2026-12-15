@@ -22,7 +22,7 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
 Xetra plus the US market, and anything you add, by **how fast and how reliably they grew**: up years, up months, every 5-year period, how deep they fell in crises and how
 long the way back took. One score from 0 to 100, explained point by point.
 
-- **Ranking** of thousands, with a score ring, 5-year mini chart and share price per asset
+- **Ranking** of thousands, with a score ring, 5-year mini chart and share price per asset. The whole page scrolls; a small scroll up brings search and filters back, and ↑ (or tapping Ranking again) jumps to the top
 - **Price filter**: only shares up to, say, 50 € (with a reminder that savings plans buy fractions)
 - **Detail page**: drag the chart, compare two dates, every year and month
 - **Crash test**: each fall of 15 % or more, named (dot-com, 2008, Covid, …)
@@ -114,7 +114,7 @@ long the way back took. One score from 0 to 100, explained point by point.
 <tr>
 <td align="center" width="25%"><img src="docs/screenshots/detail-coming.png" width="200" alt="Coming up: results, dividend days, deals"><br><sub>Coming up</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/ranking-hype.png" width="200" alt="Fastest growers, hyped ones tagged red"><br><sub>Hype tags in the ranking</sub></td>
-<td></td>
+<td align="center" width="25%"><img src="docs/screenshots/ranking-scrolled.png" width="200" alt="Scrolled down: search and filters come back on a small scroll up"><br><sub>Whole page scrolls; filters return on scroll-up</sub></td>
 <td></td>
 </tr>
 </table>

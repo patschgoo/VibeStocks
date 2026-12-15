@@ -69,11 +69,13 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
     // Common period: every row measured from the same start month. Full history: each asset's own history.
     var common by rememberSaveable { mutableStateOf(true) }
     val chosen = state.compare.mapNotNull { s -> state.rows.firstOrNull { it.asset.symbol == s } }
-    Scaffold(topBar = { ScreenTitle("Compare", "Up to four stocks or ETFs, side by side") }) { pad ->
+    Scaffold { pad ->
         Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // The title scrolls away with the page, like on every tab.
+            ScrollingTitle("Compare", "Up to four stocks or ETFs, side by side", sidePadding = 16.dp)
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),

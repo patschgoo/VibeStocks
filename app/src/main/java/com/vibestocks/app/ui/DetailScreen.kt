@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.border
@@ -137,9 +138,13 @@ fun DetailScreen(
         CrashScreen(row = row, benchmark = benchmark, onBack = { showCrash = false })
         return
     }
+    // The back bar scrolls away while reading and comes back as soon as the page is scrolled up a little.
+    val barScroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(barScroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                scrollBehavior = barScroll,
                 title = {
                     // The symbol and the type are underlined: a tap says what they mean.
                     val st = MaterialTheme.typography.titleSmall
@@ -152,7 +157,7 @@ fun DetailScreen(
                         if (a.custom) Text(" · added", style = st, color = col)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
                 actions = {
                     IconButton(onClick = onToggleWatch) {

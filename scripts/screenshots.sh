@@ -68,6 +68,14 @@ shot detail-months
 adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark
 sleep 15
 shot ranking-dark
+# The whole page scrolls; scrolling back up a little brings search and filters back as a bar, and a ↑ button jumps to the top.
+adb shell input swipe 540 1900 540 300 400
+sleep 2
+adb shell input swipe 540 1900 540 300 400
+sleep 2
+adb shell input swipe 540 1000 540 1300 300
+sleep 2
+shot ranking-scrolled
 # Fastest growers: where red "Hype" tags show up, if any are hyped tonight.
 adb shell am start -S -W -n $PKG --es tab RANKING --es type STOCK --es sort CAGR --es theme dark
 sleep 15

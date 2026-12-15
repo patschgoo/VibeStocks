@@ -1,5 +1,6 @@
 package com.vibestocks.app
 
+import androidx.compose.runtime.mutableIntStateOf
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -201,6 +202,7 @@ class MainActivity : ComponentActivity() {
                     )
                 } else screens.SaveableStateProvider("tabs") {
                     val tabScreens = rememberSaveableStateHolder()
+                    var rankingTop by rememberSaveable { mutableIntStateOf(0) }
                     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
                     Scaffold(
                         bottomBar = {
@@ -208,7 +210,8 @@ class MainActivity : ComponentActivity() {
                                 Tab.entries.forEach { t ->
                                     NavigationBarItem(
                                         selected = tab == t,
-                                        onClick = { tab = t },
+                                        // Tapping the Ranking tab while it is open jumps back to the top.
+                                        onClick = { if (t == Tab.RANKING && tab == Tab.RANKING) rankingTop++; tab = t },
                                         icon = { Icon(t.icon, null) },
                                         label = { Text(t.label) },
                                         colors = NavigationBarItemDefaults.colors(
@@ -244,6 +247,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenFees = { showFees = true },
                                     startWithPriceSheet = intent.getStringExtra("pricesheet") != null,
                                     onOpenHelp = { showHelp = true },
+                                    scrollToTop = rankingTop,
                                 )
                                 Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
                                 Tab.PLAN -> SavingsScreen(state = state)
