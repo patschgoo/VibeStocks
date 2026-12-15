@@ -44,4 +44,34 @@ class YahooParserTest {
         assertEquals(AssetType.ETF, hits[2].type)
         assertEquals("GER", hits[1].exchange)
     }
+
+    @Test
+    fun readsBarsInTheExchangesTimeZone() {
+        // Xetra monthly bars are stamped at local midnight: 2024-01-01 00:00 CET is 2023-12-31 23:00 UTC,
+        // and 2024-07-01 00:00 CEST is 2024-06-30 22:00 UTC.
+        val body = """{"chart":{"result":[{"meta":{"currency":"EUR","symbol":"SAP.DE",
+          "exchangeTimezoneName":"Europe/Berlin","gmtoffset":3600},
+          "timestamp":[1704063600,1719784800],
+          "indicators":{"quote":[{"close":[140.0,190.0]}]}}],"error":null}}"""
+        val days = YahooParser.parseChart(body).points.map { java.time.LocalDate.ofEpochDay(it.epochDay).toString() }
+        assertEquals(listOf("2024-01-01", "2024-07-01"), days)
+    }
+
+    @Test
+    fun tokyoBarsKeepTheirDate() {
+        // 2024-03-01 00:00 JST is 2024-02-29 15:00 UTC.
+        val body = """{"chart":{"result":[{"meta":{"currency":"JPY","symbol":"7203.T","gmtoffset":32400},
+          "timestamp":[1709218800],"indicators":{"quote":[{"close":[3500.0]}]}}],"error":null}}"""
+        assertEquals("2024-03-01", java.time.LocalDate.ofEpochDay(YahooParser.parseChart(body).points[0].epochDay).toString())
+    }
+
+    @Test
+    fun londonPenceBecomePounds() {
+        val body = """{"chart":{"result":[{"meta":{"currency":"GBp","symbol":"AZN.L","exchangeTimezoneName":"Europe/London"},
+          "timestamp":[1704067200],"indicators":{"quote":[{"close":[10620.0]}],"adjclose":[{"adjclose":[10400.0]}]}}],"error":null}}"""
+        val c = YahooParser.parseChart(body)
+        assertEquals("GBP", c.currency)
+        assertEquals(104.0, c.points[0].close, 1e-9)
+        assertEquals(106.2, c.points[0].price!!, 1e-9)
+    }
 }

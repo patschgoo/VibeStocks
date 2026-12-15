@@ -83,7 +83,9 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   asset for 24 hours and falls back to cached data when offline. Busy replies (429, 5xx) and timeouts are
   retried up to 3 times; if the daily series fails, the asset still loads from its monthly prices.
 - End-of-day only, in each listing's own currency (a US stock in USD, a Xetra ETF in EUR). Currency
-  moves are not included.
+  moves are not included. London listings, which Yahoo quotes in pence, are shown in pounds.
+- Each price is dated in its exchange's own time zone, so a Xetra or Tokyo month is not shifted into
+  the month before.
 - UCITS ETFs often have only 10–15 years of history; US stocks go back decades. Compare with the
   history filter in mind.
 - Roche: its old non-voting shares (ROG.SW) stopped trading on 16 March 2026 and Yahoo no longer serves
