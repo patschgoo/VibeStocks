@@ -90,12 +90,15 @@ internal class Pal(val dark: Boolean, val clear: Boolean) {
 
     companion object {
         fun of(context: Context): Pal {
-            val dark = when (WidgetStore.theme(context)) {
+            val clear = WidgetStore.transparent(context)
+            // See-through widgets sit on the wallpaper: light text reads on most of them.
+            if (clear) return Pal(dark = true, clear = true)
+            val dark = when (WidgetStore.themeOverride ?: WidgetStore.theme(context)) {
                 "dark" -> true
                 "light" -> false
                 else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
             }
-            return Pal(dark, WidgetStore.transparent(context))
+            return Pal(dark, clear = false)
         }
     }
 }

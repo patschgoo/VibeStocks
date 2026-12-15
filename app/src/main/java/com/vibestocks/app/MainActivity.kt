@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val prefs = getSharedPreferences("ui", MODE_PRIVATE)
+        com.vibestocks.app.widget.WidgetStore.themeOverride = intent.getStringExtra("theme")
         intent.getStringExtra("widgetbg")?.let { com.vibestocks.app.widget.WidgetStore.setTransparent(this, it == "clear") }
         // Placed widgets refresh once a day; make sure that is scheduled (does nothing without widgets).
         com.vibestocks.app.widget.WidgetWork.ensureDaily(this)

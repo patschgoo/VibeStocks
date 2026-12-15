@@ -53,12 +53,17 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
     <td width="50%" valign="top"><a href="#user-content-ranking"><b>🗂️ Ready-made collections</b></a><br><sub>Never lost a quarter, longest winning streaks, smoothest ride and more.</sub></td>
     <td width="50%" valign="top"><a href="#user-content-look"><b>🎨 Dark or light</b></a><br><sub>Pure black or light, Cards or Classic rows, updates itself.</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="#user-content-widgets"><b>📱 Home screen widgets</b></a><br><sub>Your watchlist, one asset or the pick of the day. Each size gets its own layout.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-widgets"><b>🔋 Fresh every morning</b></a><br><sub>Widgets refresh once a day from the nightly list: almost no battery.</sub></td>
+  </tr>
 </table>
 
 ## Screens
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="160" alt="Home: watchlist and collections">
+  <img src="docs/screenshots/widgets.png" width="160" alt="Home screen widgets: watchlist strip, list and cards">
   <img src="docs/screenshots/never-lost-quarter.png" width="160" alt="Never lost a quarter">
   <img src="docs/screenshots/ranking-dark.png" width="160" alt="Ranking with score rings">
   <img src="docs/screenshots/detail.png" width="160" alt="Detail: chart you can drag">
@@ -106,6 +111,7 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="160" alt="Home: watchlist and collections">
+  <img src="docs/screenshots/widgets.png" width="160" alt="Home screen widgets: watchlist strip, list and cards">
   <img src="docs/screenshots/never-lost-quarter.png" width="160" alt="Never lost a quarter">
   <img src="docs/screenshots/winning-streaks.png" width="160" alt="Longest winning streaks">
   <img src="docs/screenshots/price-filter.png" width="160" alt="Only shares up to 50 euros">
@@ -289,6 +295,33 @@ On every stock:
 </details>
 
 <details>
+<summary><b>📱&nbsp; Home screen widgets</b></summary>
+<a name="widgets"></a>
+<br>
+
+<p align="center">
+  <img src="docs/screenshots/widgets.png" width="200" alt="Watchlist widget: strip, list and cards">
+  <img src="docs/screenshots/widgets-2.png" width="200" alt="One asset widget and pick of the day">
+  <img src="docs/screenshots/widgets-clear.png" width="200" alt="See-through widget background">
+</p>
+
+Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget switches to the layout made for its size when you resize it, instead of stretching:
+
+| Widget | 1 row high | 2 rows | 3 rows and more |
+| --- | --- | --- | --- |
+| **Watchlist** | Slim strip: up to 4 assets with score and this year | List: price, this year, score and a **Results 26 Jan** tag when results are near | Cards with a 1-year chart, two per row |
+| **One asset** (you pick it) | 1×1: just the score ring. Wider: a row with ring, price and chart | Square with ring, 1-year chart and this year | Same square, bigger chart |
+| **Pick of the day** | Row | Card: a different asset from the top 100 by score each morning | Card |
+
+- Tap a row to open that asset; tap the title to open the app
+- Refreshed **once a day** around 06:30, after the nightly list is published (about 1.3 MB). Prices are the last close. Nothing runs while no widget is placed
+- Opening the app, starring an asset or getting a new list redraws them at once
+- **Settings → Home screen widgets**: *Solid* background (the app's card colour) or *See-through*
+- Follows the app's dark or light choice
+
+</details>
+
+<details>
 <summary><b>🎨&nbsp; Look and extras</b></summary>
 <a name="look"></a>
 <br>
@@ -313,6 +346,7 @@ On every stock:
 | Find something specific | Search by name, symbol or ISIN. Not in the list? **+** adds any Yahoo Finance symbol |
 | Find ones that never lost a quarter | **Home** → **Never lost a quarter** (or **Longest winning streaks**) |
 | Keep an eye on a few | Tap the **star** on its page. They show on **Home** |
+| See them on my home screen | Long-press the home screen → **Widgets** → **VibeStocks** |
 | See how bad it got in crises | On its page, the **Crash test** card. Tap it for every fall |
 | Compare two or more | **Compare** tab, pick up to four |
 | Check a monthly savings plan | **Plan** tab: amount, years, asset |

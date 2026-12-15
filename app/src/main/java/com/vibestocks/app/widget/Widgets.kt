@@ -250,7 +250,7 @@ private fun AssetDot(context: Context, pal: Pal, a: WidgetItem) {
     ) {
         Ring(context, pal, a.score, 54.dp, 4.5.dp, 16f, disc = pal.disc)
         Spacer(GlanceModifier.height(4.dp))
-        Text(shortName(a.name), style = style(if (pal.clear || pal.dark) androidx.compose.ui.graphics.Color.White else pal.ink, 11.5f), maxLines = 1)
+        Text(shortName(a.name), style = style(androidx.compose.ui.graphics.Color.White, 11.5f), maxLines = 1)
     }
 }
 
@@ -333,7 +333,7 @@ internal fun PickContent(context: Context, pal: Pal, item: WidgetItem?) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(GlanceModifier.defaultWeight()) {
-                    Text(item.name, style = style(pal.ink, 16f, FontWeight.Bold), maxLines = 2)
+                    Text(shortName(item.name), style = style(pal.ink, 16f, FontWeight.Bold), maxLines = 2)
                     val facts = listOfNotNull(typeLabel(item.type), price(item), item.years?.let { "${it.toInt()} y" }).joinToString(" · ")
                     Text(facts, style = style(pal.mute, 11.5f), maxLines = 1)
                     Spacer(GlanceModifier.height(5.dp))

@@ -48,6 +48,9 @@ object WidgetStore {
     fun setTransparent(context: Context, on: Boolean) =
         context.getSharedPreferences("ui", Context.MODE_PRIVATE).edit().putString("widget_bg", if (on) "clear" else "solid").apply()
 
+    /** Theme forced for this run (the CI screenshots' --es theme dark), or null. */
+    @Volatile var themeOverride: String? = null
+
     /** "dark", "light" or null (follow the phone), the app's own theme setting. */
     fun theme(context: Context): String? = context.getSharedPreferences("ui", Context.MODE_PRIVATE).getString("theme", null)
 
