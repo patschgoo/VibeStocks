@@ -85,9 +85,18 @@ class Ranker(
         // A source that failed tonight must not wipe its assets: keep last month's numbers.
         for ((s, r) in prevBy) if (s !in bySymbol && s !in wanted && today - r.updated <= 30) bySymbol[s] = r
         val dates = runCatching { earningsCalendar() }.onFailure { log("Earnings calendar: failed: ${it.message}") }.getOrDefault(emptyMap())
-        val assets = bySymbol.values.filter { it.spark.size >= 2 }.map { a -> a.copy(earnings = Sources.earningsFor(a, dates)) }
+        val names = candidates.associate { it.asset.symbol to it.asset.name }
+        val cleaned = Guard.clean(bySymbol.values.filter { it.spark.size >= 2 }, today, names)
+        log("Left out: ${cleaned.geared} leveraged, short or knock-out products, ${cleaned.dead} listings without a price for ${Guard.MAX_PRICE_AGE_DAYS}+ days")
+        val assets = cleaned.assets.map { a -> a.copy(earnings = Sources.earningsFor(a, dates)) }
         log("Earnings dates: ${dates.size} companies in the calendar, ${assets.count { it.earnings != null }} assets tagged")
-        val file = RankedFile(built = System.currentTimeMillis(), fx = fx, assets = assets)
+        log("Looks wrong (not scored in the app): ${assets.count { it.suspect != null }}")
+        Guard.shrinkProblem(assets.size, prev?.assets?.size)?.let { problem ->
+            log(problem)
+            System.getenv("GITHUB_STEP_SUMMARY")?.let { File(it).appendText("## Ranked list NOT published\n\n$problem\n") }
+            kotlin.system.exitProcess(2)
+        }
+        val file = RankedFile(built = System.currentTimeMillis(), pricesDay = Guard.pricesDay(assets, today), fx = fx, assets = assets)
         GZIPOutputStream(out.outputStream()).bufferedWriter().use { it.write(Ranked.encode(file)) }
 
         val scored = assets.count { it.metrics != null }

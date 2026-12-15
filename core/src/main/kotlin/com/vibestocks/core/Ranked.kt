@@ -14,10 +14,12 @@ import kotlin.math.roundToLong
  */
 @Serializable
 data class RankedFile(
-    /** Format version; the app ignores files with a newer major format. */
+    /** Format version; apps ignore files with a newer version than [Ranked.FORMAT] (see [Ranked.readable]). */
     @SerialName("v") val version: Int = 1,
     /** When the file was built, epoch milliseconds. */
     @SerialName("b") val built: Long,
+    /** Epoch day of the closing prices most assets were refreshed with, or null in files from before Dec 2026. */
+    @SerialName("pd") val pricesDay: Long? = null,
     /** Euros per one unit of each currency, e.g. "USD" to 0.95. */
     @SerialName("fx") val fx: Map<String, Double> = emptyMap(),
     @SerialName("a") val assets: List<RankedAsset>,
@@ -51,7 +53,13 @@ data class RankedAsset(
     @SerialName("ed") val earnings: Long? = null,
     /** Belongs to the slowly refreshed long tail rather than the core list. */
     @SerialName("x") val extended: Boolean = false,
+    /** Set when the price history looks wrong (see [DataCheck]); such assets aren't scored or ranked. */
+    @SerialName("q") val suspect: String? = null,
+    /** Epoch day of the latest price in the history. */
+    @SerialName("ld") val lastDay: Long? = null,
 ) {
+    val issue: DataCheck.Issue? get() = DataCheck.Issue.decode(suspect)
+
     fun toAsset() = Asset(symbol = symbol, name = name, isin = isin, type = assetType, brokers = brokers, region = region)
 
     val assetType: AssetType get() = kind ?: type
@@ -112,7 +120,7 @@ data class RankedDividends(
     val ry: Int = 0,
     val pg: Double? = null,
 ) {
-    fun toStats() = DividendStats(yield = y, last12m = l, paymentsPerYear = n, yearly = emptyList(), growth = g, raisedYears = ry, priceGrowth = pg)
+    fun toStats() = DividendStats(yield = y?.takeIf { it <= DataCheck.MAX_YIELD }, last12m = l, paymentsPerYear = n, yearly = emptyList(), growth = g, raisedYears = ry, priceGrowth = pg)
 
     companion object {
         fun of(d: DividendStats) = RankedDividends(d.yield?.let(::r), sig(d.last12m), d.paymentsPerYear, d.growth?.let(::r), d.raisedYears, d.priceGrowth?.let(::r))
@@ -120,7 +128,13 @@ data class RankedDividends(
 }
 
 object Ranked {
-    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = false }
+    /** Highest file format this code reads. Raise it only for changes old apps would misread. */
+    const val FORMAT = 1
+
+    /** A file this app can show: not from a newer format. */
+    fun readable(f: RankedFile) = f.version <= FORMAT
+
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = false; coerceInputValues = true }
 
     fun encode(f: RankedFile): String = json.encodeToString(RankedFile.serializer(), f)
     fun decode(text: String): RankedFile = json.decodeFromString(RankedFile.serializer(), text)
@@ -154,6 +168,8 @@ object Ranked {
             dividends = d?.let(RankedDividends::of),
             updated = today,
             extended = extended,
+            suspect = DataCheck.check(asset.type, months, m, d)?.encode(),
+            lastDay = last?.epochDay,
         )
     }
 

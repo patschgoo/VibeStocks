@@ -101,7 +101,7 @@ fun RankingScreen(
     val listState = rememberLazyListState()
     // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
     // Coming back from a detail page or another tab is not a change, so the list stays where it was.
-    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice).joinToString("|")
+    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice, state.onePerIndex).joinToString("|")
     var lastListKey by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(listKey) {
         if (lastListKey != null && lastListKey != listKey) listState.scrollToItem(0)
@@ -156,24 +156,26 @@ fun RankingScreen(
             ) {
                 val divSort = state.sort.dividend
                 // When sorting by dividends, the assets that pay nothing follow under their own heading.
-                val firstNonPayer = if (divSort) visible.indexOfFirst { it.metrics != null && !it.pays } else -1
-                val nonPayers = if (firstNonPayer >= 0) visible.count { it.metrics != null && !it.pays } else 0
+                val firstNonPayer = if (divSort) visible.indexOfFirst { it.score != null && !state.divLeads(it) } else -1
+                val nonPayers = if (firstNonPayer >= 0) visible.count { it.score != null && !state.divLeads(it) } else 0
                 itemsIndexed(visible, key = { _, r -> r.asset.symbol }) { i, r ->
                     if (i == firstNonPayer) {
                         Text(
-                            "Don't pay out · $nonPayers",
+                            if (state.sort == SortKey.DIV_YIELD) "Don't pay out, or yield unknown · $nonPayers" else "Don't pay out · $nonPayers",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = if (classic) 16.dp else 4.dp, top = 12.dp, bottom = 4.dp),
                         )
                     }
-                    val rank = if (r.metrics != null && (!divSort || r.pays)) i + 1 else null
+                    val rank = if (r.score != null && (!divSort || state.divLeads(r))) i + 1 else null
                     val watched = r.asset.symbol in state.watchlist
+                    // Shown only because of the search: say it has less history than the filter asks for.
+                    val young = r.metrics?.takeIf { it.years < state.minYears }?.let { years(it.years) }
                     if (classic) {
-                        ClassicRow(rank = rank, row = r, price = sharePrice(state, r), watched = watched, dim = divSort && !r.pays, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
+                        ClassicRow(rank = rank, row = r, price = sharePrice(state, r), watched = watched, dim = divSort && !state.divLeads(r), young = young, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
                         HorizontalDivider()
                     } else {
-                        AssetRow(rank = rank, row = r, price = sharePrice(state, r), sort = state.sort, watched = watched, dim = divSort && !r.pays, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
+                        AssetRow(rank = rank, row = r, price = sharePrice(state, r), sort = state.sort, watched = watched, dim = divSort && !state.divLeads(r), young = young, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
                     }
                 }
                 item {
@@ -253,6 +255,8 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
             Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // The same index from many fund companies (and one company listed twice) fills the top; one is enough.
+            VibeChip(selected = state.onePerIndex, onClick = { vm.setOnePerIndex(!state.onePerIndex) }, label = "One per index")
             Preset.entries.forEach { p ->
                 VibeChip(
                     selected = state.collection == p,
@@ -306,6 +310,14 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
             } else {
                 Spacer(Modifier.height(40.dp))
             }
+        }
+        if (state.sort == SortKey.DIV_YIELD && state.doubtfulYields > 0) {
+            Text(
+                "Yields over 25 % look like data errors and are left out of this sort and High dividends.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+            )
         }
     }
 }
@@ -389,7 +401,7 @@ private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) 
 }
 
 @Composable
-private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watched: Boolean, dim: Boolean, earningsDay: Long?, onClick: () -> Unit) {
+private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watched: Boolean, dim: Boolean, young: String?, earningsDay: Long?, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f)) {
         Row(
@@ -404,15 +416,18 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                 fontSize = 15.sp,
                 color = c.onSurfaceVariant,
             )
-            val m = row.metrics
+            // Numbers from prices that look wrong aren't shown in the list at all.
+            val m = row.metrics?.takeIf { row.issue == null }
             Column(Modifier.weight(1f)) {
                 val (name, tag) = nameAndTag(row.asset)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
+                    if (young != null) YoungTag(young, Modifier.padding(start = 6.dp))
                 }
                 val type = Kinds.label(row.asset.type)
                 val sub = when {
+                    row.issue != null -> "${row.asset.symbol} · $type · prices look wrong, not ranked"
                     m != null -> "${row.asset.symbol} · $type · ${years(m.years)}"
                     row.loading -> "${row.asset.symbol} · $type · loading…"
                     row.tooShort -> "${row.asset.symbol} · $type · not scored yet (under 2 y)"
@@ -461,7 +476,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
 
 /** The denser list style: every key figure in one line and the score in a box. */
 @Composable
-private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, dim: Boolean, earningsDay: Long?, onClick: () -> Unit) {
+private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, dim: Boolean, young: String?, earningsDay: Long?, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -474,6 +489,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
                 if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
+                if (young != null) YoungTag(young, Modifier.padding(start = 6.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     Kinds.label(row.asset.type),
@@ -484,6 +500,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             }
             val m = row.metrics
             val sub = when {
+                row.issue != null -> "${row.asset.symbol} · prices look wrong, not ranked"
                 m != null -> "${row.asset.symbol}${price?.let { " · $it" } ?: ""} · ${pct(m.cagr, signed = true)}/yr${dividendLabel(row)?.let { " · $it" } ?: ""} · ${pct(m.positiveYears, 0)} years up · deepest fall ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
                 row.loading -> "${row.asset.symbol} · loading…"
                 row.tooShort -> "${row.asset.symbol} · not scored yet (under 2 y)"
@@ -508,6 +525,23 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             row.loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
     }
+}
+
+/** Amber "3 y" on a search hit with less history than the ranking's filter asks for. */
+@Composable
+private fun YoungTag(text: String, modifier: Modifier = Modifier) {
+    val dark = LocalDark.current
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        color = if (dark) Color(0xFFFFC56B) else Color(0xFF7A4B00),
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (dark) Color(0xFF3A2A0A) else Color(0xFFFFE8C2))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }
 
 /**
@@ -673,6 +707,12 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
 /** "3,512 ranked · updated today 05:20" once the big list is in, else the app's tagline. */
 private fun rankingSubtitle(state: UiState): String {
     val built = state.rankingBuilt ?: return "Steady growers, ranked"
+    val ranked = state.rows.count { it.score != null }
+    // The day of the closing prices, so an old list never passes for today's.
+    state.pricesDay?.let { d ->
+        val day = java.time.LocalDate.ofEpochDay(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
+        return String.format(Locale.US, "%,d ranked · prices %s", ranked, day)
+    }
     val zone = java.time.ZoneId.systemDefault()
     val t = java.time.Instant.ofEpochMilli(built).atZone(zone)
     val today = java.time.LocalDate.now(zone)
@@ -681,5 +721,5 @@ private fun rankingSubtitle(state: UiState): String {
         today.minusDays(1) -> "yesterday"
         else -> t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
     }
-    return String.format(Locale.US, "%,d ranked · %s", state.rows.count { it.metrics != null }, whenText)
+    return String.format(Locale.US, "%,d ranked · %s", ranked, whenText)
 }

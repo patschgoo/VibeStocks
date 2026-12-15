@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
                 }
                 var tab by rememberSaveable {
                     val asked = intent.getStringExtra("tab")?.let { t -> Tab.entries.firstOrNull { it.name == t } }
-                    val filtered = intent.hasExtra("type") || intent.hasExtra("broker") || intent.hasExtra("maxprice") || intent.hasExtra("pricesheet")
+                    val filtered = intent.hasExtra("type") || intent.hasExtra("broker") || intent.hasExtra("maxprice") || intent.hasExtra("pricesheet") || intent.hasExtra("query") || intent.hasExtra("oneper")
                     mutableStateOf(asked ?: if (filtered) Tab.RANKING else Tab.HOME)
                 }
                 LaunchedEffect(Unit) {
@@ -123,6 +123,8 @@ class MainActivity : ComponentActivity() {
                     intent.getStringExtra("broker")?.let(vm::setBroker)
                     intent.getStringExtra("sort")?.let { k -> SortKey.entries.firstOrNull { it.name == k }?.let(vm::setSort) }
                     intent.getStringExtra("maxprice")?.toDoubleOrNull()?.let(vm::setMaxPrice)
+                    intent.getStringExtra("query")?.let(vm::setQuery)
+                    if (intent.getStringExtra("oneper") != null) vm.setOnePerIndex(true)
                     intent.getStringExtra("compare")?.let { vm.setCompare(it.split(',').map { sym -> sym.trim() }.filter { sym -> sym.isNotEmpty() }) }
                 }
                 // "Added …" / "Removed …" with Undo, over whichever screen is showing.
@@ -156,6 +158,7 @@ class MainActivity : ComponentActivity() {
                 val insights by vm.insights.collectAsStateWithLifecycle()
                 val news by vm.news.collectAsStateWithLifecycle()
                 val newsGerman by vm.newsGerman.collectAsStateWithLifecycle()
+                val yahooDeclined by vm.yahooDeclined.collectAsStateWithLifecycle()
                 // Analysts, earnings and headlines load when a page opens (saved for a day, headlines for an hour).
                 LaunchedEffect(row?.asset?.symbol, newsGerman) {
                     row?.asset?.let { a ->
@@ -186,6 +189,8 @@ class MainActivity : ComponentActivity() {
                             onGerman = { vm.setNewsGerman(it, row.asset) },
                             onRetryInsights = { vm.loadInsights(row.asset.symbol, force = true) },
                             onRetryNews = { vm.loadNews(row.asset, force = true) },
+                            consentDeclined = yahooDeclined,
+                            onConsent = { ok -> vm.answerYahooConsent(ok, row.asset.symbol) },
                         ),
                         startInside = intent.getStringExtra("inside") != null && intent.getStringExtra("symbol") == row.asset.symbol,
                     )
@@ -288,7 +293,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

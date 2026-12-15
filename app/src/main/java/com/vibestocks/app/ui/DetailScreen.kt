@@ -2,6 +2,7 @@ package com.vibestocks.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -165,7 +166,9 @@ fun DetailScreen(
                         if (rank != null) Text("Rank $rank", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                if (row.issue != null) NotRanked(Modifier.padding(start = 12.dp))
             }
+            row.issue?.let { WrongDataCard(it) }
 
             // Coins and currencies pay nothing, so the chart has no "With dividends" switch.
             val paysOut = a.type == AssetType.STOCK || a.type == AssetType.ETF
@@ -207,9 +210,12 @@ fun DetailScreen(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Growth / yr", pct(m.cagr, signed = true), Modifier.weight(1f), if (m.cagr >= 0) Positive else Negative) { explain = Explain.GROWTH }
-                StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f)) { explain = Explain.YEARS_UP }
-                StatTile("Deepest fall", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative) { explain = Explain.MAX_DROP }
+                // Numbers from prices that look wrong would mislead at a glance: "?" until Yahoo fixes them.
+                val bad = row.issue != null
+                val muted = MaterialTheme.colorScheme.onSurfaceVariant
+                StatTile("Growth / yr", if (bad) "?" else pct(m.cagr, signed = true), Modifier.weight(1f), if (bad) muted else if (m.cagr >= 0) Positive else Negative) { explain = Explain.GROWTH }
+                StatTile("Years up", if (bad) "?" else pct(m.positiveYears, 0), Modifier.weight(1f), if (bad) muted else MaterialTheme.colorScheme.onSurface) { explain = Explain.YEARS_UP }
+                StatTile("Deepest fall", if (bad) "?" else pct(m.maxDrawdown, 0), Modifier.weight(1f), if (bad) muted else Negative) { explain = Explain.MAX_DROP }
             }
             GoodToKnow(row)
             if (a.type == AssetType.CRYPTO) CryptoRiskCard()
@@ -222,7 +228,9 @@ fun DetailScreen(
             val stockLike = a.type == AssetType.STOCK
             if (stockLike || a.type == AssetType.ETF) {
                 val failed = ins != null && !ins.loading && ins.error != null && data == null
-                if (ins == null || (ins.loading && data == null) || failed) {
+                if (ins != null && ins.needsConsent && data == null) {
+                    Section(if (stockLike) "Analysts and earnings" else "Inside") { ConsentCard(extras.consentDeclined, extras.onConsent) }
+                } else if (ins == null || (ins.loading && data == null) || failed) {
                     Section(if (stockLike) "Analysts and earnings" else "Inside") {
                         LoadNote(ins == null || ins.loading, ins?.error, if (stockLike) "Analyst views and earnings" else "Holdings", extras.onRetryInsights)
                     }
@@ -536,5 +544,34 @@ private fun YearBars(years: List<YearReturn>) {
             }
         }
         if (years.any { it.partial }) Text("* year to date", style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** Grey ring with a dash in place of the score, for an asset whose prices look wrong. */
+@Composable
+private fun NotRanked(modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(76.dp).border(7.dp, c.surfaceContainerHighest, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            Text("–", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.onSurfaceVariant)
+        }
+        Text("Not ranked", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+    }
+}
+
+/** Red note on top of a detail page whose price history looks wrong (see [com.vibestocks.core.DataCheck]). */
+@Composable
+private fun WrongDataCard(issue: com.vibestocks.core.DataCheck.Issue) {
+    val c = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = c.errorContainer) {
+        Column(Modifier.padding(14.dp)) {
+            Text("Price history looks wrong", style = MaterialTheme.typography.titleSmall, color = c.onErrorContainer)
+            Text(
+                issue.explain() + " So it isn't scored or ranked, and the numbers below may be wrong.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = c.onErrorContainer,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }

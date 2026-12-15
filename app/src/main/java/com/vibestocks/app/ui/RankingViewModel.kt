@@ -14,6 +14,8 @@ import com.vibestocks.core.Insights
 import com.vibestocks.core.AssetType
 import com.vibestocks.core.Broker
 import com.vibestocks.core.BrokerRules
+import com.vibestocks.core.Clones
+import com.vibestocks.core.DataCheck
 import com.vibestocks.core.YahooParser
 import com.vibestocks.core.DividendStats
 import com.vibestocks.core.Dividends
@@ -50,6 +52,8 @@ data class Row(
     val summary: RankedAsset? = null,
     /** Why the full price history of a big-list asset couldn't be loaded, or null. */
     val fullError: String? = null,
+    /** Why the prices look wrong (see [DataCheck]), or null. Such rows aren't scored or ranked, only found by search. */
+    val issue: DataCheck.Issue? = null,
 ) {
     /** Paid a dividend in the last 12 months. */
     val pays: Boolean get() = dividends?.pays == true
@@ -66,9 +70,10 @@ data class Row(
         /** A row straight from the big ranked list: numbers ready, full history loaded on demand. */
         fun of(r: RankedAsset): Row {
             val m = r.metrics?.toMetrics()
+            val issue = r.issue
             return Row(
-                asset = r.toAsset(), metrics = m, score = m?.let(Scoring::score), loading = false,
-                tooShort = m == null, dividends = r.dividends?.toStats(), summary = r,
+                asset = r.toAsset(), metrics = m, score = if (issue == null) m?.let(Scoring::score) else null, loading = false,
+                tooShort = m == null, dividends = r.dividends?.toStats(), summary = r, issue = issue,
             )
         }
     }
@@ -152,6 +157,10 @@ data class UiState(
     val rankingSize: Int = 0,
     /** The "savings plans buy fractions" hint was dismissed with Got it. */
     val fractionHintSeen: Boolean = false,
+    /** Day of the closing prices in the big ranked list, or null if the file doesn't say. */
+    val pricesDay: Long? = null,
+    /** Show only the best fund per index (and each company once). */
+    val onePerIndex: Boolean = false,
 ) {
     /** Price per share in euros, or null when the price or its exchange rate is unknown. */
     fun priceEur(r: Row): Double? {
@@ -162,7 +171,7 @@ data class UiState(
 
     /** Symbols that belong to [c], judged on all loaded assets. */
     fun members(c: Preset): Set<String> {
-        val ok = rows.filter { it.metrics != null }
+        val ok = rows.filter { it.score != null }
         val picked = when (c) {
             Preset.NEVER_LOST_5Y -> ok.filter { (it.metrics!!.positive5y ?: 0.0) >= 0.999 }
             Preset.SMOOTHEST -> ok.filter { it.metrics!!.cagr > 0 }.sortedByDescending { it.metrics!!.trendR2 }.take(10)
@@ -188,10 +197,28 @@ data class UiState(
     /** Nothing could be loaded and nothing was saved before: a first start without internet. */
     val noData get() = rows.isNotEmpty() && rows.none { it.loading || it.history != null || it.summary != null } && rows.any { it.error != null }
 
-    /** Filtered and sorted rows; assets without metrics sink to the end. */
+    /**
+     * How many members of [c] the ranking shows with the current history filter, and how many more it hides
+     * for having less history.
+     */
+    fun memberCounts(c: Preset): Pair<Int, Int> {
+        val m = members(c)
+        val shown = rows.count { it.asset.symbol in m && (it.metrics?.years ?: 0.0) >= minYears }
+        return shown to (m.size - shown)
+    }
+
+    /** Leads a dividend sort: pays, and for the yield sort has a believable yield. */
+    fun divLeads(r: Row): Boolean = r.pays && (sort != SortKey.DIV_YIELD || r.dividends?.yield != null)
+
+    /** Payers whose yield is too high to be real, so the yield sort leaves them out of its order. */
+    val doubtfulYields: Int get() = rows.count { it.pays && it.dividends?.yield == null }
+
+    /** Filtered and sorted rows; assets without a score sink to the end. */
     val visible: List<Row>
         get() {
             val q = query.trim().lowercase()
+            // A search shows every match: young assets and ones whose prices look wrong too.
+            val searching = q.isNotEmpty()
             val inCollection = collection?.let(::members)
             val filtered = rows.filter { r ->
                 (inCollection == null || r.asset.symbol in inCollection) &&
@@ -200,14 +227,17 @@ data class UiState(
                     (!watchOnly || r.asset.symbol in watchlist) &&
                     (q.isEmpty() || r.asset.name.lowercase().contains(q) || r.asset.symbol.lowercase().contains(q) ||
                         (r.asset.isin?.lowercase()?.contains(q) == true)) &&
-                    (r.metrics == null || r.metrics.years >= minYears) &&
+                    (searching || r.metrics == null || r.metrics.years >= minYears) &&
+                    (searching || r.issue == null) &&
                     // Unknown prices stay in: better one too many than a good one hidden.
                     (maxPrice == null || (priceEur(r)?.let { it <= maxPrice } ?: true))
             }
-            val (ok, rest) = filtered.partition { it.metrics != null }
+            val (ok, rest) = filtered.partition { it.score != null }
+            val one: (List<Row>) -> List<Row> = { if (onePerIndex) Clones.onePer(it) { r -> r.asset } else it }
             if (sort.dividend) {
                 // Payers first; funds that reinvest and stocks that pay nothing follow, by score.
-                val (payers, others) = ok.partition { it.pays }
+                // A yield too high to be real is unknown and left out of the yield order.
+                val (payers, others) = ok.partition { divLeads(it) }
                 val byDiv = when (sort) {
                     SortKey.DIV_GROWTH -> payers.sortedWith(
                         compareByDescending<Row> { it.dividends!!.growth ?: Double.NEGATIVE_INFINITY }
@@ -215,7 +245,7 @@ data class UiState(
                     )
                     else -> payers.sortedByDescending { it.dividends!!.yield ?: 0.0 }
                 }
-                return byDiv + others.sortedByDescending { it.score!!.total } + rest.sortedBy { it.asset.name }
+                return one(byDiv + others.sortedByDescending { it.score!!.total }) + rest.sortedBy { it.asset.name }
             }
             val sorted = when (sort) {
                 SortKey.SCORE -> ok.sortedByDescending { it.score!!.total }
@@ -229,13 +259,13 @@ data class UiState(
                 SortKey.HISTORY -> ok.sortedByDescending { it.metrics!!.years }
                 SortKey.DIV_YIELD, SortKey.DIV_GROWTH -> ok
             }
-            return sorted + rest.sortedBy { it.asset.name }
+            return one(sorted) + rest.sortedBy { it.asset.name }
         }
 
     /** True when any filter, sort, search or collection differs from how the ranking starts. */
     val filtered: Boolean
         get() = sort != DEFAULT_SORT || type != TypeFilter.ALL || broker != null || query.isNotBlank() ||
-            watchOnly || minYears != DEFAULT_MIN_YEARS || collection != null || maxPrice != null
+            watchOnly || minYears != DEFAULT_MIN_YEARS || collection != null || maxPrice != null || onePerIndex
 
     companion object {
         const val MAX_COMPARE = 4
@@ -253,7 +283,13 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     private val updater = AppUpdate(app)
 
     /** Per symbol: what Yahoo said, or why it couldn't. */
-    data class InsightsState(val loading: Boolean = true, val data: Insights? = null, val error: String? = null)
+    data class InsightsState(
+        val loading: Boolean = true,
+        val data: Insights? = null,
+        val error: String? = null,
+        /** Yahoo asks for cookie consent (EU) and the person hasn't said yes in the app. */
+        val needsConsent: Boolean = false,
+    )
     data class NewsState(val loading: Boolean = true, val german: Boolean = false, val items: List<Headline> = emptyList(), val error: String? = null)
 
     private val _insights = MutableStateFlow<Map<String, InsightsState>>(emptyMap())
@@ -288,7 +324,8 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 .onFailure { e ->
                     Log.w(YahooClient.TAG, "$symbol: insights failed", e)
-                    _insights.update { it + (symbol to InsightsState(false, cur?.data, reason(e))) }
+                    val consent = e is YahooClient.ConsentNeeded || e.cause is YahooClient.ConsentNeeded
+                    _insights.update { it + (symbol to InsightsState(false, cur?.data, reason(e), needsConsent = consent)) }
                 }
         }
     }
@@ -312,6 +349,17 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                     _news.update { it + (asset.symbol to NewsState(false, german, emptyList(), reason(e))) }
                 }
         }
+    }
+
+    private val _yahooDeclined = MutableStateFlow(repo.yahooConsent() == false)
+    /** The person said Not now to Yahoo's cookie question. */
+    val yahooDeclined: StateFlow<Boolean> = _yahooDeclined
+
+    /** The answer to Yahoo's EU cookie question, asked on the first detail page that needs it. */
+    fun answerYahooConsent(ok: Boolean, symbol: String) {
+        repo.setYahooConsent(ok)
+        _yahooDeclined.value = !ok
+        if (ok) loadInsights(symbol, force = true)
     }
 
     fun setNewsGerman(on: Boolean, asset: Asset) {
@@ -396,6 +444,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                 rows = kept + f.assets.filter { it.symbol !in have }.map(Row::of),
                 fx = f.fx,
                 rankingBuilt = f.built,
+                pricesDay = f.pricesDay,
                 rankingSize = f.assets.size,
             )
         }
@@ -429,10 +478,12 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                     val div = runCatching { Dividends.compute(h) }
                         .onFailure { e -> Log.w(TAG, "${asset.symbol}: dividends failed", e) }.getOrNull()
                     if (div != null) Log.i(TAG, "${asset.symbol}: dividend yield ${div.yield}, growth ${div.growth}, raised ${div.raisedYears} y")
+                    val issue = DataCheck.check(asset.type, h, m, div)
+                    if (issue != null) Log.w(TAG, "${asset.symbol}: prices look wrong: ${issue.encode()}")
                     Row(
-                        asset = asset, history = h, metrics = m, score = m?.let(Scoring::score),
+                        asset = asset, history = h, metrics = m, score = if (issue == null) m?.let(Scoring::score) else null,
                         loading = false, tooShort = m == null, staleSince = stale, dividends = div,
-                        summary = summaryOf(asset.symbol),
+                        summary = summaryOf(asset.symbol), issue = issue,
                     )
                 } catch (e: Exception) {
                     // Prices arrived but scoring tripped over them: keep the prices, say what went wrong.
@@ -469,9 +520,10 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setMinYears(y: Int) = _state.update { it.copy(minYears = y) }
     fun setWatchOnly(on: Boolean) = _state.update { it.copy(watchOnly = on) }
     fun setCollection(c: Preset?) = _state.update { it.copy(collection = c) }
+    fun setOnePerIndex(on: Boolean) = _state.update { it.copy(onePerIndex = on) }
     fun resetFilters() = _state.update {
         it.copy(sort = UiState.DEFAULT_SORT, type = TypeFilter.ALL, broker = null, query = "", watchOnly = false,
-            minYears = UiState.DEFAULT_MIN_YEARS, collection = null, maxPrice = null)
+            minYears = UiState.DEFAULT_MIN_YEARS, collection = null, maxPrice = null, onePerIndex = false)
     }
 
     fun setCompare(symbols: List<String>) {

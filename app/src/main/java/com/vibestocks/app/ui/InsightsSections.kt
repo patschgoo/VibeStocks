@@ -34,6 +34,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -80,7 +82,45 @@ class DetailExtras(
     val onGerman: (Boolean) -> Unit = {},
     val onRetryInsights: () -> Unit = {},
     val onRetryNews: () -> Unit = {},
+    /** The person said Not now to Yahoo's cookie question. */
+    val consentDeclined: Boolean = false,
+    /** Their answer to Yahoo's cookie question: true = Accept. */
+    val onConsent: (Boolean) -> Unit = {},
 )
+
+/**
+ * In the EU, Yahoo asks to accept cookies before it shares analyst views, earnings and holdings. Asked once,
+ * here; after Not now a short line stays with a way to change one's mind.
+ */
+@Composable
+internal fun ConsentCard(declined: Boolean, onAnswer: (Boolean) -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(14.dp)).padding(14.dp)) {
+        if (declined) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Off: you said Not now to Yahoo's cookies, which this data needs.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = { onAnswer(true) }) { Text("Accept") }
+            }
+            return@Column
+        }
+        Text("Analysts and earnings need Yahoo's OK", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Yahoo asks you to accept cookies before it shares this data. VibeStocks only uses them to load these sections; nothing about you is sent.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.weight(1f)) { Text("Not now") }
+            Button(onClick = { onAnswer(true) }, modifier = Modifier.weight(1f)) { Text("Accept") }
+        }
+    }
+}
 
 private val Grey = Color(0xFF9AA6BA)
 

@@ -14,7 +14,7 @@ on:
         default: "2500"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ranking
@@ -22,6 +22,7 @@ concurrency:
 
 jobs:
   rank:
+    # Read-only token: the third-party Gradle action runs here, never next to a token that can publish.
     runs-on: ubuntu-latest
     timeout-minutes: 220
     steps:
@@ -31,27 +32,53 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Fetch last night's list
+      - name: Test the ranker
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew :core:test :ranker:test --console=plain
+      - name: Fetch the published list
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p prev
-          gh release download data -p ranking.json.gz -D prev || echo "No earlier list yet"
+          # Only a missing release means "first run". Any other failure stops here: ranking without the
+          # old list would drop every long-tail asset not refreshed tonight.
+          if gh release view data --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release download data --repo "$GITHUB_REPOSITORY" -p ranking.json.gz -D prev
+          else
+            echo "No earlier list yet"
+          fi
       - name: Rank
+        env:
+          EXTENDED: ${{ github.event.inputs.extended || '2500' }}
         run: |
+          case "$EXTENDED" in ''|*[!0-9]*) echo "::error::extended must be a number"; exit 1;; esac
           # No Android SDK needed here: leave the app module out of the build.
+          # Exits with an error, publishing nothing, when tonight's list is much smaller than the last one.
           env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew :ranker:run --console=plain --args="\
             --curated $PWD/app/src/main/assets/assets.json \
             --previous $PWD/prev/ranking.json.gz \
             --out $PWD/ranking.json.gz \
             --minutes 190 \
-            --extended ${{ github.event.inputs.extended || '2500' }}"
+            --extended $EXTENDED"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ranking
+          path: ranking.json.gz
+
+  publish:
+    needs: rank
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ranking
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view data > /dev/null 2>&1; then
-            gh release create data --prerelease --latest=false --title "Ranked list (data for the app)" \
+          if ! gh release view data --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create data --repo "$GITHUB_REPOSITORY" --prerelease --latest=false --title "Ranked list (data for the app)" \
               --notes "Rebuilt every night by the Ranked list workflow. The app downloads ranking.json.gz from here. Not an app version."
           fi
-          gh release upload data ranking.json.gz --clobber
+          gh release upload data ranking.json.gz --repo "$GITHUB_REPOSITORY" --clobber

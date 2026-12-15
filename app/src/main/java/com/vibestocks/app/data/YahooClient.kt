@@ -73,10 +73,17 @@ class YahooClient(
     private var crumb: String? = null
     private val crumbLock = Mutex()
 
+    /** The person's answer to Yahoo's EU cookie question: true = accept for them, false = said Not now, null = not asked yet. */
+    @Volatile var consentAnswer: Boolean? = null
+
+    /** Yahoo wants cookie consent (EU) and the person hasn't said yes in the app. */
+    class ConsentNeeded : IOException("Yahoo asks to accept cookies first")
+
     /**
      * Earnings, analyst views and fund holdings for one symbol. Yahoo wants a cookie and a matching
-     * "crumb" token for this endpoint; in the EU it first shows a consent page, which is accepted
-     * the way a browser would. One retry with a fresh crumb if Yahoo refuses the old one.
+     * "crumb" token for this endpoint; in the EU it first shows a consent page, which is accepted the way a
+     * browser would, but only once the person said yes in the app ([ConsentNeeded] until then).
+     * One retry with a fresh crumb if Yahoo refuses the old one.
      */
     suspend fun fetchInsights(symbol: String): Insights = withContext(Dispatchers.IO) {
         var lastError: Exception? = null
@@ -119,6 +126,7 @@ class YahooClient(
     private fun consent() {
         val (url, page) = runCatching { sendRaw("https://finance.yahoo.com/") }.getOrNull() ?: return
         if (!url.contains("consent")) return
+        if (consentAnswer != true) throw ConsentNeeded()
         fun hidden(name: String) = Regex("""name="$name"\s+value="([^"]*)"""").find(page)?.groupValues?.get(1)
         val csrf = hidden("csrfToken") ?: return
         val sessionId = hidden("sessionId") ?: Regex("""sessionId=([^&"]+)""").find(url)?.groupValues?.get(1) ?: return

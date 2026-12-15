@@ -100,6 +100,12 @@ long the way back took. One score from 0 to 100, explained point by point.
 <td align="center" width="25%"><img src="docs/screenshots/detail-news.png" width="200" alt="News in English or German"><br><sub>News</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/detail-trend.png" width="200" alt="Long and short term trend"><br><sub>Trend</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/etf-inside.png" width="200" alt="What's inside an ETF"><br><sub>What's inside an ETF</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/search-young.png" width="200" alt="Search shows young listings with an amber tag"><br><sub>Search finds young listings</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/one-per-index.png" width="200" alt="One fund per index"><br><sub>One per index</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/wrong-data.png" width="200" alt="A price history that looks wrong is not ranked"><br><sub>Wrong data: not ranked</sub></td>
+<td></td>
 <td></td>
 </tr>
 </table>
@@ -113,6 +119,11 @@ long the way back took. One score from 0 to 100, explained point by point.
 3. That's it. From now on the app **updates itself**: when a new version is out, a card on Home (and
    the Settings dialog) offers it, and one tap downloads and installs it. On Android 12+ that happens
    without the installer screen after the first time. The app restarts and says "Updated to …".
+
+Before a version is offered, the build installs it **over the previous release** on an emulator (the way
+your phone updates) and checks it starts without crashing; only then is the release published. Signing
+happens in its own step with the fixed release key, whose certificate is checked
+(SHA-256 `ca0d2472…c5a7`), and each release lists the APK's SHA-256.
 
 Your watchlist and added assets survive updates. (Coming from 0.1.17 or older? Uninstall once, those
 used a different signing key.)
@@ -172,6 +183,16 @@ and Yahoo never sees thousands of requests from one phone.
 - Lists come from Deutsche Börse's [all tradable instruments](https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra)
   file and Nasdaq Trader's symbol directory. Companies already in the list through Xetra are left out of
   the US long tail.
+- **Safety checks before publishing**: leveraged, short and knock-out products are left out by every name
+  an asset has (Xetra's short one and Yahoo's long one, including LevDAX/ShortDAX), listings without a
+  price for two months are dropped, and a list more than 20 % smaller than the published one is not
+  published at all (the app also keeps its bigger saved list). The header shows the day of the prices.
+- **Prices that can't be real** (a fund moving 3x in a month, a share quadrupling, a spike undone the next
+  month, or growth with dividends far above what the price and the dividends explain) are marked in the
+  file. The app doesn't score or rank them; search still finds them, with a red note. Yields over 25 % are
+  treated as unknown.
+- **One per index**: a chip in the ranking keeps only the best fund for each index (the S&P 500 comes
+  from 20+ fund companies) and each company once.
 - Open any asset and its full history loads on the spot, for the chart, crash test, dividends and
   calendar years. The hand-picked assets and the ones you add still load fully when the app starts.
 - **Price per share**: tap **Filters** in the ranking for a slider (with a chart of how many assets cost
@@ -208,7 +229,8 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
 
 - **Analysts, earnings and ETF holdings** come from Yahoo's quoteSummary data, loaded on the phone when you
   open an asset and saved for a day. Yahoo wants a cookie and a small token ("crumb") for it, and in the EU
-  it can put a consent page in front, which the app accepts the way a browser would. It is unofficial and
+  it can put a consent page in front. The app asks you once ("Analysts and earnings need Yahoo's OK") and
+  accepts it the way a browser would only after you tap Accept. It is unofficial and
   breaks more easily than prices; when it does, the page says so and offers Try again. European companies
   have fewer analysts, and Yahoo lists only an ETF's top 10 holdings and its sectors.
 - **Earnings calls**: no free source has transcripts or recordings, so the app links to the company's investor page.

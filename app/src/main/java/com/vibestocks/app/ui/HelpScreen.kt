@@ -120,6 +120,8 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
             "Prices are saved for 24 hours, so the app also works offline. A card on Home and Ranking says when assets couldn't load, and Retry tries again.",
             "The big list (every ETF and nearly every share on Xetra, plus the US market) is ranked every night on GitHub and downloaded as one small file. Open an asset and its full history loads on the spot.",
             "Search with + to add any stock or ETF Yahoo knows, by name, symbol or ISIN. Adding and removing can be undone.",
+            "Some of Yahoo's histories can't be real, like a fund jumping tenfold in one month. Those aren't scored or ranked; search still finds them, with a red note saying why. Dividend yields over 25 % are treated as unknown for the same reason.",
+            "In the EU, Yahoo asks to accept cookies before it shares analyst views, earnings and fund holdings. The app asks you once, the first time a page needs them, and only accepts if you tap Accept.",
         ),
     ),
     KINDS(
@@ -142,7 +144,7 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
 
 private val FAQ = listOf(
     "Why is my stock not in the ranking?" to
-        "The ranking starts with History ≥ 5 y, so younger listings are hidden. Set the history filter lower, or tap + to add any stock or ETF by name, symbol or ISIN.",
+        "The ranking starts with History ≥ 5 y, so younger listings are hidden while you browse. Searching shows every match, with an amber tag such as “3 y” on younger ones. Or tap + to add any stock or ETF by name, symbol or ISIN.",
     "Can I see only shares I can afford?" to
         "Tap Filters above the ranking and set a price per share, for example up to 50 €. Savings plans at Trade Republic and Scalable buy parts of a share, so for a monthly plan the price hardly matters.",
     "Where do the prices come from?" to

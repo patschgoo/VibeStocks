@@ -124,6 +124,17 @@ adb shell am start -S -W -n $PKG --es pricesheet 1 --es theme dark
 sleep 15
 shot price-sheet
 
+# Review fixes: search shows young listings (amber tag), one fund per index, and a history that looks wrong.
+adb shell am start -S -W -n $PKG --es query arm --es theme dark
+sleep 15
+shot search-young
+adb shell am start -S -W -n $PKG --es oneper 1 --es theme dark
+sleep 15
+shot one-per-index
+adb shell am start -S -W -n $PKG --es symbol DHY --es theme dark
+sleep 20
+shot wrong-data
+
 # An ETF's holdings: the What's inside screen.
 adb shell am start -S -W -n $PKG --es symbol EUNL.DE --es inside 1 --es theme dark
 sleep 20

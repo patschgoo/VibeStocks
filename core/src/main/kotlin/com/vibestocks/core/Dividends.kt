@@ -34,7 +34,8 @@ object Dividends {
         val recent = divs.filter { it.epochDay > lastDay - 365 }
         val last12m = recent.sumOf { it.amount }
         val price = lastPt?.price
-        val yld = if (price != null && price > 0) last12m / price else null
+        // A yield above 25 % is a data error in practice (e.g. a payout in the wrong unit): shown as unknown.
+        val yld = (if (price != null && price > 0) last12m / price else null)?.takeIf { it <= DataCheck.MAX_YIELD }
 
         val lastFullYear = LocalDate.ofEpochDay(lastDay).year - 1
         val byYear = divs.groupBy { LocalDate.ofEpochDay(it.epochDay).year }

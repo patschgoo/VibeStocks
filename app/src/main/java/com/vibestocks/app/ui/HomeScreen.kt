@@ -73,15 +73,20 @@ fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) 
             Text("Collections", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Preset.entries.forEach { col ->
+                    // The number is what the ranking shows when tapped; younger members are mentioned, not counted.
+                    val (shown, younger) = state.memberCounts(col)
                     Surface(onClick = { onCollection(col) }, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(40.dp).background(c.primaryContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                Text(state.members(col).size.toString(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.onPrimaryContainer)
+                                Text(shown.toString(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.onPrimaryContainer)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(col.label, style = MaterialTheme.typography.titleSmall)
-                                Text(col.sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (younger > 0) String.format(java.util.Locale.US, "%,d shown · %,d more under %d years", shown, younger, state.minYears) else col.sub,
+                                    style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
                             }
                             Icon(Icons.Default.ChevronRight, null, tint = c.onSurfaceVariant)
                         }
@@ -113,7 +118,14 @@ private fun WatchCard(row: Row, earningsDay: Long?, onClick: () -> Unit) {
             }
             Sparkline(row.spark, Modifier.padding(vertical = 8.dp).fillMaxWidth().height(40.dp), months = 12)
             val year = row.metrics?.yearReturns?.lastOrNull()
-            if (year == null) {
+            val perYear = row.metrics?.cagr?.takeIf { row.issue == null }
+            if (year == null && perYear != null) {
+                // A big-list asset carries no calendar years until its full history loads.
+                Row {
+                    Text("Per year ", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(pct(perYear, signed = true), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (perYear >= 0) Positive else Negative)
+                }
+            } else if (year == null) {
                 Text(if (row.loading) "Loading…" else "No data", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             } else {
                 Row {

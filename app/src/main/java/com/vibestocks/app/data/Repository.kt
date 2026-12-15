@@ -22,6 +22,8 @@ import java.util.zip.GZIPInputStream
 class Repository(private val context: Context, private val client: YahooClient = YahooClient()) {
 
     private val prefs = context.getSharedPreferences("vibestocks", Context.MODE_PRIVATE)
+    init { client.consentAnswer = yahooConsent() }
+
     private val cacheDir = File(context.filesDir, "history").apply { mkdirs() }
 
     fun loadUniverse(): Universe {
@@ -36,12 +38,25 @@ class Repository(private val context: Context, private val client: YahooClient =
         prefs.getString(KEY_CUSTOM, null)?.let { runCatching { UniverseParser.decodeAssets(it) }.getOrNull() }
             ?: emptyList()
 
+    /**
+     * Saved added assets that can't be read (a newer format, damaged settings) are kept aside instead of
+     * being overwritten with an empty list on the next add or remove.
+     */
+    private fun backUpUnreadableCustom() {
+        val raw = prefs.getString(KEY_CUSTOM, null) ?: return
+        if (runCatching { UniverseParser.decodeAssets(raw) }.isFailure) {
+            prefs.edit().putString(KEY_CUSTOM + "_unreadable_" + System.currentTimeMillis(), raw).apply()
+        }
+    }
+
     fun addCustom(asset: Asset) {
+        backUpUnreadableCustom()
         val list = customAssets().filter { !it.symbol.equals(asset.symbol, true) } + asset.copy(custom = true)
         prefs.edit().putString(KEY_CUSTOM, UniverseParser.encodeAssets(list)).apply()
     }
 
     fun removeCustom(symbol: String) {
+        backUpUnreadableCustom()
         val list = customAssets().filter { !it.symbol.equals(symbol, true) }
         prefs.edit().putString(KEY_CUSTOM, UniverseParser.encodeAssets(list)).apply()
         fileFor(symbol).delete()
@@ -110,6 +125,14 @@ class Repository(private val context: Context, private val client: YahooClient =
         return list
     }
 
+    /** The answer to Yahoo's EU cookie question: true, false (Not now) or null (never asked). */
+    fun yahooConsent(): Boolean? = prefs.getString(KEY_YAHOO_CONSENT, null)?.let { it == "yes" }
+
+    fun setYahooConsent(ok: Boolean) {
+        prefs.edit().putString(KEY_YAHOO_CONSENT, if (ok) "yes" else "no").apply()
+        client.consentAnswer = ok
+    }
+
     fun newsGerman() = prefs.getBoolean(KEY_NEWS_DE, false)
     fun setNewsGerman(on: Boolean) = prefs.edit().putBoolean(KEY_NEWS_DE, on).apply()
 
@@ -135,6 +158,11 @@ class Repository(private val context: Context, private val client: YahooClient =
         }
         // Check it reads before it replaces the saved one.
         val parsed = Ranked.decode(GZIPInputStream(tmp.inputStream()).bufferedReader().use { it.readText() })
+        // A newer format this version can't fully understand: keep showing the saved list.
+        if (!Ranked.readable(parsed)) { tmp.delete(); return@withContext null }
+        // A list much smaller than the saved one means a bad night on GitHub: keep the bigger one.
+        val saved = savedRanking()
+        if (saved != null && parsed.assets.size < saved.assets.size * 0.8) { tmp.delete(); return@withContext null }
         tmp.renameTo(rankedFile)
         parsed
     }
@@ -162,6 +190,7 @@ class Repository(private val context: Context, private val client: YahooClient =
         private const val KEY_CUSTOM = "custom_assets"
         private const val KEY_WATCH = "watchlist"
         private const val KEY_NEWS_DE = "news_german"
+        private const val KEY_YAHOO_CONSENT = "yahoo_consent"
         private const val KEY_FRACTION_HINT = "fraction_hint_seen"
         const val DAY_MS = 24L * 60 * 60 * 1000
         const val RANKING_URL = "https://github.com/patschgoo/VibeStocks/releases/download/data/ranking.json.gz"

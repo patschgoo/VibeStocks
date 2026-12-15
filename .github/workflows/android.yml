@@ -1,5 +1,12 @@
 name: Android build
 
+# build   : tests, then an APK (debug-signed). Runs for pull requests too. No secrets, read-only token.
+# sign    : re-signs that APK with the release key. Only GitHub's own actions run here; the key file is
+#           deleted in the same step. Fails on main when the key is missing, so no unusable update ships.
+# check   : on an emulator, installs the version on the Releases page, then the new one over it (the way
+#           the in-app updater does), checks it starts without crashing, then takes the README screenshots.
+# release : only after all that, publishes the GitHub Release the app offers as an update.
+
 on:
   push:
     branches: [ main ]
@@ -7,7 +14,17 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+# One release at a time, in push order, so an older run can't become "latest" after a newer one.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Release signing certificate (SHA-256) of every version since 0.1.19. A different key would make
+  # Android refuse the update, so signing stops if this doesn't match.
+  RELEASE_CERT_SHA256: ca0d247252cb86a32538e9bbfaa8cd3797c08c1d0cd47c93f3567c33f896c5a7
 
 jobs:
   build:
@@ -22,47 +39,62 @@ jobs:
           java-version: 17
       # ubuntu-latest ships an Android SDK and sets ANDROID_HOME.
       - uses: gradle/actions/setup-gradle@v4
-      - name: Test scoring engine
-        run: ./gradlew :core:test --console=plain
-      - name: Unlock the release signing key
-        env:
-          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
-        run: |
-          if [ -z "$RELEASE_KEYSTORE_B64" ]; then
-            echo "::warning::Secret RELEASE_KEYSTORE_B64 is not set, so this APK is signed with a throwaway debug key and will not install over the previous version."
-            exit 0
-          fi
-          echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          echo "RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Test scoring engine and ranker
+        run: ./gradlew :core:test :ranker:test --console=plain
       - name: Build APK
-        env:
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
-          ./gradlew :app:assembleRelease --console=plain
+          ./gradlew :app:assembleRelease --console=plain --no-daemon
           mv app/build/outputs/apk/release/app-release.apk "VibeStocks-0.1.${BUILD_NUMBER}.apk"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: VibeStocks-apk
+          name: VibeStocks-unsigned
           path: VibeStocks-*.apk
-      - name: Publish GitHub Release
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: VibeStocks 0.1.${{ github.run_number }}
-          target_commitish: ${{ github.sha }}
-          generate_release_notes: true
-          make_latest: true
-          files: VibeStocks-*.apk
-          body: |
-            Download **VibeStocks-0.1.${{ github.run_number }}.apk** below and open it on your Android phone (allow installs from unknown sources).
-            Display only, not financial advice.
 
-  screenshots:
-    # Runs the new APK in an emulator and commits fresh README screenshots.
+  sign:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VibeStocks-unsigned
+          path: in
+      - name: Sign with the release key
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: |
+          set -eu
+          if [ -z "$RELEASE_KEYSTORE_B64" ] || [ -z "$RELEASE_KEY_PASSWORD" ]; then
+            echo "::error::Secret RELEASE_KEYSTORE_B64 or RELEASE_KEY_PASSWORD is missing. Not publishing: an APK signed with another key won't install over the app on phones."
+            exit 1
+          fi
+          KS="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$KS"' EXIT
+          echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$KS"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n1)
+          mkdir -p out
+          for f in in/*.apk; do
+            "$BT/apksigner" sign --ks "$KS" --ks-key-alias vibestocks \
+              --ks-pass env:RELEASE_KEY_PASSWORD --key-pass env:RELEASE_KEY_PASSWORD \
+              --out "out/$(basename "$f")" "$f"
+          done
+          rm -f "$KS"
+          for f in out/*.apk; do
+            CERT=$("$BT/apksigner" verify --print-certs "$f" | sed -n 's/.*certificate SHA-256 digest: //p' | head -n1)
+            if [ "$CERT" != "$RELEASE_CERT_SHA256" ]; then
+              echo "::error::$f is signed with $CERT, not the release key $RELEASE_CERT_SHA256"
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VibeStocks-apk
+          path: out/*.apk
+
+  check:
+    needs: sign
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +102,12 @@ jobs:
         with:
           name: VibeStocks-apk
           path: apk
+      - name: Fetch the version on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p prev
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.apk' -D prev || echo "No earlier release to update from"
       - name: Install ffmpeg (for the README demo GIF)
         run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
       - name: Enable KVM
@@ -77,7 +115,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Take screenshots
+      - name: Update over the old version, check it starts, take screenshots
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -85,7 +123,41 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: sh scripts/screenshots.sh "$(ls apk/*.apk | head -n1)"
+          script: sh scripts/update-check.sh "$(ls prev/*.apk 2>/dev/null | head -n1)" "$(ls apk/*.apk | head -n1)" && sh scripts/screenshots.sh "$(ls apk/*.apk | head -n1)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: docs/screenshots
+
+  release:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: VibeStocks-apk
+          path: apk
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.run_number }}
+        run: |
+          set -eu
+          # Never let an older run take "latest" back from a newer one.
+          LATEST=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName -q .tagName 2>/dev/null | sed 's/^v0\.1\.//' || true)
+          MAKE_LATEST=true
+          if [ -n "$LATEST" ] && [ "$LATEST" -gt "$N" ] 2>/dev/null; then MAKE_LATEST=false; fi
+          SHA=$(sha256sum apk/*.apk | cut -d' ' -f1)
+          printf 'Download **VibeStocks-0.1.%s.apk** below and open it on your Android phone (allow installs from unknown sources).\n\nChecked before publishing: installed over the previous version on an emulator and started without crashing.\n\nSHA-256 of the APK: `%s`\n\nDisplay only, not financial advice.\n' "$N" "$SHA" > notes.md
+          gh release create "v0.1.$N" apk/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "VibeStocks 0.1.$N" --notes-file notes.md --generate-notes --latest="$MAKE_LATEST"
+      - uses: actions/download-artifact@v4
+        with:
+          name: screenshots
+          path: docs/screenshots
       - name: Commit screenshots
         run: |
           git config user.name "github-actions[bot]"
@@ -93,6 +165,9 @@ jobs:
           git add docs/screenshots
           if git diff --cached --quiet; then echo "No changes"; exit 0; fi
           git commit -m "Update README screenshots for v0.1.${{ github.run_number }} [skip ci]"
-          # Another run may have pushed screenshots meanwhile: this run's newer ones win.
-          git pull --rebase -X theirs origin main
-          git push origin HEAD:main
+          # Another run may have pushed meanwhile: retry a few times, this run's newer screenshots win.
+          for i in 1 2 3 4; do
+            git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

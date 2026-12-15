@@ -42,17 +42,28 @@ object Kinds {
         ),
     }
 
-    private val KNOCK = Regex("""\b(knock[- ]?out|turbo|mini[- ]?future|optionsschein|warrant|faktor|factor certificate|\bko\b)""", RegexOption.IGNORE_CASE)
-    // "Short Duration", "Short-Term" and "Ultrashort" bond funds are ordinary funds.
-    private val SHORT = Regex("""(\bshort\b(?![- ]?(duration|term|dated|maturity|date))|\binverse\b|\bbear\b|-\s?[1-9](\.\d)?\s?x\b|\bx\s?-[1-9]\b)""", RegexOption.IGNORE_CASE)
-    private val LEVER = Regex("""(leverag|\blev\b|\b[2-9](\.\d)?\s?x\b|\bx\s?[2-9]\b|\b[2-9]x\b|\bultra(?!short)\b|\bbull\b)""", RegexOption.IGNORE_CASE)
+    // Words that say the name belongs to a traded product rather than a company ("Build-A-Bear", "Turbo Energy").
+    private val PRODUCT = Regex("""\b(etf|etp|etn|etc|ucits|daily|certificate|zertifikat|tracker|index|swap|fund|futures?|long|short|call|put|x)\b|\d\s?x\b""", RegexOption.IGNORE_CASE)
+    private val KNOCK = Regex("""\b(knock[- ]?out|mini[- ]?future|optionsschein|warrant|faktor|factor certificate|ko)\b""", RegexOption.IGNORE_CASE)
+    private val TURBO = Regex("""\bturbo\b""", RegexOption.IGNORE_CASE)
+    // Short-dated bond funds ("Short Duration", "Ultra-Short Bond", "Short-Term Treasury") are ordinary funds.
+    private val SHORT = Regex(
+        """((?<!ultra[- ])(?<!ultra)\bshort\b(?![- ]?(duration|term|dated|maturity|date|bond|income|treasur|government|govt|corporate|credit|euro (gov|corp)))|\bshort ?(dax|mdax|tecdax|sdax)\b|\binverse\b|-\s?[1-9](\.\d)?\s?x\b|\bx\s?-[1-9]\b)""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val BEAR = Regex("""\bbear\b""", RegexOption.IGNORE_CASE)
+    private val LEVER = Regex("""(leverag|\blev\b|\blev ?(dax|mdax|tecdax|sdax)\b|\b[2-9](\.\d)?\s?x\b|\bx\s?[2-9]\b|\b[2-9]x\b|\bultra ?pro\b)""", RegexOption.IGNORE_CASE)
+    private val BULL = Regex("""\bbull\b""", RegexOption.IGNORE_CASE)
 
     /** Why the product named [name] doesn't belong in a long-term ranking, or null for an ordinary one. */
-    fun risk(name: String): Risk? = when {
-        KNOCK.containsMatchIn(name) -> Risk.KNOCKOUT
-        SHORT.containsMatchIn(name) -> Risk.SHORT
-        LEVER.containsMatchIn(name) -> Risk.LEVERAGE
-        else -> null
+    fun risk(name: String): Risk? {
+        val product = PRODUCT.containsMatchIn(name)
+        return when {
+            KNOCK.containsMatchIn(name) || (product && TURBO.containsMatchIn(name)) -> Risk.KNOCKOUT
+            SHORT.containsMatchIn(name) || (product && BEAR.containsMatchIn(name)) -> Risk.SHORT
+            LEVER.containsMatchIn(name) || (product && BULL.containsMatchIn(name)) -> Risk.LEVERAGE
+            else -> null
+        }
     }
 
     // ---------- commodities ----------
