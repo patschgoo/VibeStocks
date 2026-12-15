@@ -1,6 +1,7 @@
 package com.vibestocks.app.ui
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vibestocks.app.data.AppRelease
@@ -110,6 +111,9 @@ data class UiState(
     /** Assets whose download failed this time (some of them show saved prices instead). */
     val failedCount get() = rows.count { !it.loading && (it.error != null || it.staleSince != null) }
 
+    /** Names of the assets counted in [failedCount]. */
+    val failedNames get() = rows.filter { !it.loading && (it.error != null || it.staleSince != null) }.map { it.asset.name }
+
     /** The oldest saved prices on show after a failed download, or null. */
     val savedSince get() = rows.mapNotNull { it.staleSince }.minOrNull()
 
@@ -213,14 +217,21 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val loaded = repo.history(asset.symbol, if (force) 0 else Repository.DAY_MS)
                 val h = loaded.history
-                val m = MetricsCalculator.compute(h)
-                Row(
-                    asset = asset, history = h, metrics = m, score = m?.let(Scoring::score),
-                    loading = false, tooShort = m == null,
-                    staleSince = if (loaded.stale) loaded.savedAt else null,
-                )
+                val stale = if (loaded.stale) loaded.savedAt else null
+                try {
+                    val m = MetricsCalculator.compute(h)
+                    Row(
+                        asset = asset, history = h, metrics = m, score = m?.let(Scoring::score),
+                        loading = false, tooShort = m == null, staleSince = stale,
+                    )
+                } catch (e: Exception) {
+                    // Prices arrived but scoring tripped over them: keep the prices, say what went wrong.
+                    Log.w(TAG, "${asset.symbol}: scoring failed", e)
+                    Row(asset, history = h, error = "Couldn't score: ${reason(e)}", loading = false, staleSince = stale)
+                }
             } catch (e: Exception) {
-                Row(asset, error = "Couldn't load prices", loading = false)
+                Log.w(TAG, "${asset.symbol}: download failed", e)
+                Row(asset, error = "Couldn't load: ${reason(e)}", loading = false)
             }
         }
         _state.update { s ->
@@ -309,4 +320,12 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Tries again after a failed download; saved prices younger than a day are kept. */
     fun retry() = load(force = false)
+
+    private companion object {
+        const val TAG = "VibeStocks"
+
+        /** A short, readable cause without the symbol prefix the client adds. */
+        fun reason(e: Throwable): String =
+            (e.message ?: e.javaClass.simpleName).substringAfter(": ").take(80)
+    }
 }

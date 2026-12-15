@@ -1,5 +1,6 @@
 package com.vibestocks.app.data
 
+import android.util.Log
 import com.vibestocks.core.PriceHistory
 import com.vibestocks.core.YahooParser
 import kotlinx.coroutines.Dispatchers
@@ -23,14 +24,22 @@ class YahooClient(
         .build(),
 ) {
     suspend fun fetchHistory(symbol: String): PriceHistory = withContext(Dispatchers.IO) {
-        val monthly = YahooParser.parseChart(get(YahooParser.chartUrl(symbol, "max", "1mo")))
-        val daily = YahooParser.parseChart(get(YahooParser.chartUrl(symbol, "5y", "1d")))
+        val monthly = try {
+            YahooParser.parseChart(get(YahooParser.chartUrl(symbol, "max", "1mo")))
+        } catch (e: Exception) {
+            // Some listings reject the explicit 1900 start date; Yahoo's own "max" range still works for them.
+            runCatching { YahooParser.parseChart(get(YahooParser.chartUrl(symbol, "max", "1mo", explicitPeriod = false))) }
+                .getOrElse { throw IOException("$symbol: ${e.message ?: e.javaClass.simpleName}", e) }
+        }
+        // Daily bars only sharpen the chart and the "positive days" figure; never lose an asset over them.
+        val daily = runCatching { YahooParser.parseChart(get(YahooParser.chartUrl(symbol, "5y", "1d"))).points }
+            .getOrElse { e -> Log.w(TAG, "$symbol: daily prices failed, using monthly only", e); emptyList() }
         PriceHistory(
             symbol = symbol,
             currency = monthly.currency,
             name = monthly.name,
             monthly = monthly.points,
-            daily = daily.points,
+            daily = daily,
         )
     }
 
@@ -47,16 +56,30 @@ class YahooClient(
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36")
                 .header("Accept", "application/json")
                 .build()
-            http.newCall(req).execute().use { resp ->
-                val body = resp.body?.string().orEmpty()
-                when {
-                    resp.isSuccessful -> return body
+            val failure: IOException = try {
+                http.newCall(req).execute().use { resp ->
+                    val body = resp.body?.string().orEmpty()
                     // 404 bodies still carry Yahoo's error description, let the parser surface it.
-                    resp.code == 404 && body.contains("\"chart\"") -> return body
-                    resp.code == 429 && attempt < 3 -> { attempt++; delay(1500L * attempt) }
-                    else -> throw IOException("HTTP ${resp.code} from Yahoo Finance")
+                    if (resp.isSuccessful || (resp.code == 404 && body.contains("\"chart\""))) return body
+                    val busy = resp.code == 429 || resp.code >= 500
+                    if (!busy) throw HttpError(resp.code)
+                    IOException("HTTP ${resp.code} from Yahoo Finance")
                 }
+            } catch (e: HttpError) {
+                throw e
+            } catch (e: IOException) {
+                // Timeouts and dropped connections are worth another try, like a busy server.
+                e
             }
+            if (attempt >= 3) throw failure
+            attempt++
+            delay(1500L * attempt)
         }
+    }
+
+    private class HttpError(code: Int) : IOException("HTTP $code from Yahoo Finance")
+
+    companion object {
+        const val TAG = "VibeStocks"
     }
 }

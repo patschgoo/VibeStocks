@@ -84,3 +84,6 @@ adb shell am start -S -W -n $PKG --es symbol MSFT --es crash 1
 sleep 15
 shot crash-test
 ls -la "$OUT"
+
+# Print any download or scoring failures into the CI log, so a failing asset is named there.
+adb logcat -d -s VibeStocks:W || true
