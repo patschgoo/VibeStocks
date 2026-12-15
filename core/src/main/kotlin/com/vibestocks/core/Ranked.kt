@@ -28,7 +28,10 @@ data class RankedAsset(
     @SerialName("s") val symbol: String,
     @SerialName("n") val name: String,
     @SerialName("i") val isin: String? = null,
+    /** STOCK or ETF only, so app versions that know just those two can still read the file; see [kind]. */
     @SerialName("t") val type: AssetType = AssetType.STOCK,
+    /** The real type when it is a newer one (commodity, crypto, currency); older apps ignore this key. */
+    @SerialName("kd") val kind: AssetType? = null,
     @SerialName("r") val region: String? = null,
     /** Broker ids if known by hand; empty = broker rules decide; ["-"] = not at the usual German brokers. */
     @SerialName("k") val brokers: List<String> = emptyList(),
@@ -47,7 +50,19 @@ data class RankedAsset(
     /** Belongs to the slowly refreshed long tail rather than the core list. */
     @SerialName("x") val extended: Boolean = false,
 ) {
-    fun toAsset() = Asset(symbol = symbol, name = name, isin = isin, type = type, brokers = brokers, region = region)
+    fun toAsset() = Asset(symbol = symbol, name = name, isin = isin, type = assetType, brokers = brokers, region = region)
+
+    val assetType: AssetType get() = kind ?: type
+
+    companion object {
+        /** The "t" value for [type]: a commodity ETC reads as an ETF in old apps, coins and currencies as stocks. */
+        fun legacy(type: AssetType) = when (type) {
+            AssetType.ETF, AssetType.COMMODITY -> AssetType.ETF
+            else -> AssetType.STOCK
+        }
+
+        fun kindOf(type: AssetType) = type.takeIf { it != AssetType.STOCK && it != AssetType.ETF }
+    }
 
     /** The mini chart's points, rebuilt from [spark]. */
     fun sparkPoints(): List<PricePoint> = spark.mapIndexed { i, v -> PricePoint(sparkStart + i * 30L, v) }
@@ -125,7 +140,8 @@ object Ranked {
             symbol = asset.symbol,
             name = asset.name,
             isin = asset.isin,
-            type = asset.type,
+            type = RankedAsset.legacy(asset.type),
+            kind = RankedAsset.kindOf(asset.type),
             region = asset.region,
             brokers = asset.brokers,
             currency = h.currency,

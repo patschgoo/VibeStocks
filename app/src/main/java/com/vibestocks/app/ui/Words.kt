@@ -50,6 +50,8 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vibestocks.core.AssetType
+import com.vibestocks.core.Kinds
 import com.vibestocks.core.Listing
 
 /** Groups of the word list, for the filter chips. */
@@ -87,6 +89,21 @@ enum class Word(val title: String, val aka: String?, val body: String, val group
     STOCK("Stock", "share",
         "A small piece of one company. Its price follows how that company does, so it can rise or fall much more than a fund that holds hundreds of companies.",
         WordGroup.NAMES),
+    COMMODITY("Commodity", "ETC, exchange-traded commodity, Rohstoff",
+        "Gold, silver, oil and the like, bought like a share as an ETC. Physical ones (tagged Gold or Silver) are backed by metal in a vault, so they follow the metal price. A commodity pays no dividends and has no profits; its price is only what others pay for it.",
+        WordGroup.FUNDS),
+    FUTURES("Rolls futures", "futures-based ETC, roll costs, contango",
+        "Oil, gas or wheat can't sit in a vault, so these ETCs hold futures contracts and swap them for later ones every month. That swap often costs money, so over years the ETC can lag far behind the commodity itself. Oil ETCs lost money over long stretches when oil didn't.",
+        WordGroup.FUNDS),
+    CRYPTO("Crypto", "cryptocurrency, coins, Bitcoin",
+        "Digital coins like Bitcoin and Ether. There is no company, profit or dividend behind them: the price is only what the next buyer pays. Bitcoin has fallen by 75 % or more several times. Trade Republic, Scalable and others sell them directly.",
+        WordGroup.BUYING),
+    LEVERAGE("Leverage", "leveraged ETF, 2x, 3x, derivative",
+        Kinds.Risk.LEVERAGE.body, WordGroup.BUYING),
+    SHORT("Short", "inverse, bear, derivative",
+        Kinds.Risk.SHORT.body, WordGroup.BUYING),
+    KNOCKOUT("Knock-out", "turbo, mini future, warrant, derivative",
+        Kinds.Risk.KNOCKOUT.body, WordGroup.BUYING),
     INDEX("Index", null,
         "A list of companies picked by a fixed rule, like the 500 biggest in the US (S&P 500). An index fund simply holds all of them.",
         WordGroup.FUNDS),
@@ -180,7 +197,27 @@ enum class Word(val title: String, val aka: String?, val body: String, val group
             "Dist" -> DIST
             "Acc" -> ACC
             "US-listed" -> US_LISTED
+            Kinds.FUTURES_TAG -> FUTURES
+            "Gold", "Silver", "Platinum", "Palladium", "Metals" -> COMMODITY
+            Kinds.Risk.LEVERAGE.tag -> LEVERAGE
+            Kinds.Risk.SHORT.tag -> SHORT
+            Kinds.Risk.KNOCKOUT.tag -> KNOCKOUT
             else -> null
+        }
+
+        /** The word for an asset's type, shown next to its symbol. */
+        fun forType(t: AssetType): Word = when (t) {
+            AssetType.STOCK -> STOCK
+            AssetType.ETF -> ETF
+            AssetType.COMMODITY -> COMMODITY
+            AssetType.CRYPTO -> CRYPTO
+            AssetType.CURRENCY -> CURRENCY
+        }
+
+        fun forRisk(r: Kinds.Risk): Word = when (r) {
+            Kinds.Risk.LEVERAGE -> LEVERAGE
+            Kinds.Risk.SHORT -> SHORT
+            Kinds.Risk.KNOCKOUT -> KNOCKOUT
         }
     }
 }

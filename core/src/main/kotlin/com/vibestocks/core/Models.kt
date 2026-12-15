@@ -29,7 +29,11 @@ data class PriceHistory(
     val dividends: List<Dividend>? = null,
 )
 
-enum class AssetType { STOCK, ETF }
+/**
+ * What an asset is. COMMODITY = an exchange-traded commodity (ETC) such as physical gold; CRYPTO = a coin
+ * priced in euros (BTC-EUR); CURRENCY = a foreign currency priced in euros (USDEUR=X), i.e. holding dollars.
+ */
+enum class AssetType { STOCK, ETF, COMMODITY, CRYPTO, CURRENCY }
 
 /** An entry of the asset universe, as curated in assets.json or added by the user. */
 @Serializable
@@ -110,6 +114,9 @@ object BrokerRules {
     fun segment(a: Asset): Segment = when (a.type) {
         AssetType.ETF -> if (a.isin?.startsWith("US") == true) Segment.ETF_US else Segment.ETF_UCITS
         AssetType.STOCK -> if (a.region == "US") Segment.STOCK_US else Segment.STOCK_EU
+        // ETCs trade on Xetra like funds; coins and currencies carry their broker list by hand.
+        AssetType.COMMODITY -> Segment.ETF_UCITS
+        AssetType.CRYPTO, AssetType.CURRENCY -> Segment.STOCK_EU
     }
 
     /** Whether [a] is (probably) tradable at [b]: explicit per-asset list wins, otherwise segment rules. */

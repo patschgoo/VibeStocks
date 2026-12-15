@@ -105,7 +105,8 @@ enum class Preset(val label: String, val sub: String) {
     HIGH_DIVIDEND("High dividends", "Pay out 3 % or more of the price each year"),
 }
 
-enum class TypeFilter(val label: String) { ALL("All"), STOCK("Stocks"), ETF("ETFs") }
+/** Type chips; names match [com.vibestocks.core.AssetType]. "All" holds every type, mixed by score. */
+enum class TypeFilter(val label: String) { ALL("All"), STOCK("Stocks"), ETF("ETFs"), COMMODITY("Commodities"), CRYPTO("Crypto"), CURRENCY("Currencies") }
 
 data class UiState(
     val brokers: List<Broker> = emptyList(),

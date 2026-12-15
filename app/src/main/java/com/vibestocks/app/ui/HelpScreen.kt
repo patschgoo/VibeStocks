@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -121,6 +122,15 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
             "Search with + to add any stock or ETF Yahoo knows, by name, symbol or ISIN. Adding and removing can be undone.",
         ),
     ),
+    KINDS(
+        "Gold, crypto, currencies", "What else is ranked, and what never is", Icons.Default.Category,
+        listOf(
+            "Besides stocks and ETFs, the ranking holds commodities (ETCs on Xetra such as Xetra-Gold), Bitcoin and Ether in euros, and a few currencies in euros. They mix into “All” by score; the Commodities, Crypto and Currencies chips show each on its own.",
+            "Commodities tagged Gold or Silver are backed by metal in a vault. Those tagged “Rolls futures” hold futures contracts that are swapped every month, which often costs money, so they can lag the commodity itself by a lot.",
+            "Coins swing hard: Bitcoin has fallen 75 % or more several times, so its score stays low despite the huge growth. Currencies swing but don't grow, so their scores are near zero; they show how holding dollars or francs would have done in euros.",
+            "Derivatives are never ranked: leveraged (2x, 3x), short and knock-out products are bets on short moves. Leverage loses value when markets go up and down, knock-outs can drop to zero in a day, and many expire. Search still finds them, with a red tag that explains why.",
+        ),
+    ),
     UPDATES(
         "Updates", "New versions from inside the app", Icons.Default.SystemUpdate,
         listOf(
@@ -143,6 +153,8 @@ private val FAQ = listOf(
         "Growth per year includes reinvested dividends. Switch the chart to “Price” to see the price alone.",
     "How do I keep an eye on a few?" to
         "Tap the star on a detail page. Starred assets show on Home and under the Watchlist chip.",
+    "Why no derivatives?" to
+        "Options, knock-outs and leveraged or short products are built for short trades. Leverage loses value when markets go up and down, knock-outs can drop to zero in a day, and many expire, so a long-term ranking can't judge them. Search marks them with a red tag.",
     "Is this investment advice?" to
         "No. The app shows how things did in the past, which doesn't predict the future.",
 )

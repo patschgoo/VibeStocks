@@ -2,6 +2,7 @@ package com.vibestocks.ranker
 
 import com.vibestocks.core.Asset
 import com.vibestocks.core.AssetType
+import com.vibestocks.core.Kinds
 
 /** One stock or ETF to rank, and whether it is in the nightly core list or the slow long tail. */
 data class Candidate(val asset: Asset, val extended: Boolean, val source: String)
@@ -75,6 +76,16 @@ object Sources {
         if (t.contains("ETC") || t.contains("ETN") || g.contains("ETC") || g.contains("ETN")) return false
         return t == "ETF" || t.contains("EXCHANGE TRADED FUND") || g.contains("ETF") || g.contains("EXCHANGE TRADED FUND")
     }
+
+    /** Exchange-traded commodities (gold, oil, ...); crypto notes are left out, coins come from the curated list. */
+    fun isCommodity(r: XetraRow): Boolean {
+        val t = r.type.uppercase(); val g = r.group.uppercase()
+        val etc = t == "ETC" || t.contains("EXCHANGE TRADED COMMODIT") || (g.contains("ETC") && !t.contains("ETN"))
+        return etc && !Kinds.isCrypto(r.name)
+    }
+
+    /** Leveraged, short and knock-out products: never ranked (see [Kinds.risk]). */
+    fun isGeared(r: XetraRow): Boolean = Kinds.risk(r.name) != null
 
     fun isShare(r: XetraRow): Boolean {
         val t = r.type.uppercase()

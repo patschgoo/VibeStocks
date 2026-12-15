@@ -31,6 +31,8 @@ long the way back took. One score from 0 to 100, explained point by point.
 - **Savings plan**: what a monthly amount would have become
 - **Broker fees** for 27 brokers, and where each asset is available
 - **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start
+- **Gold, crypto, currencies**: commodity ETCs (Xetra-Gold and co.), Bitcoin and Ether, the dollar, pound, franc and yen in euros, all scored and mixed into the ranking, each with its own chip and an honest warning
+- **No derivatives**: leveraged, short and knock-out products are never ranked; search marks them red and says why
 - **Beginner-friendly words**: “Pays out” instead of Dist, “Reinvests” instead of Acc, plain labels
   like “Deepest fall”; tap any underlined word or tag for what it means, or browse **Words explained**
   (38 words, from ISIN and .DE to TER and Class A vs C). A **Good to know** card on each page has tips
@@ -83,6 +85,11 @@ long the way back took. One score from 0 to 100, explained point by point.
 <td align="center" width="25%"><img src="docs/screenshots/words.png" width="200" alt="Words explained: a plain-language word list"><br><sub>Words explained</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/word.png" width="200" alt="Tap a tag like Pays out for its meaning"><br><sub>Tap a word for its meaning</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/tips.png" width="200" alt="Good to know: tips for this stock"><br><sub>Good to know: tips</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/commodities.png" width="200" alt="Commodities: gold, silver and futures-based ETCs"><br><sub>Commodities</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/crypto-detail.png" width="200" alt="Bitcoin with its risk card"><br><sub>Bitcoin, with a risk card</sub></td>
+<td></td><td></td>
 </tr>
 </table>
 
@@ -142,6 +149,12 @@ and Yahoo never sees thousands of requests from one phone.
   the DAX, MDAX and SDAX, and every foreign share traded on Xetra (the big names of the US, Europe and
   Asia, in euros). That is everything you can buy on Germany's main exchange, so nearly all of it is
   also at Trade Republic and Scalable.
+- **Commodities, coins and currencies**: every commodity ETC on Xetra (physical gold and silver tagged by
+  metal, futures-based ones tagged “Rolls futures” because the monthly swap of contracts costs money),
+  plus Bitcoin, Ether and four currencies priced in euros from the hand-picked list. Leveraged, short and
+  knock-out products are left out on purpose. The file still marks commodities as ETFs and coins and
+  currencies as stocks in its old field (`t`), with the real type in a new one (`kd`), so older app
+  versions keep working.
 - **The long tail, slowly**: every other common stock listed in the US and Germany's smaller shares,
   2,500 a night in turns (the ones never loaded first, then the oldest). The first full pass takes a few
   nights; after that each is a few days old at most.

@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibestocks.core.AssetType
+import com.vibestocks.core.Kinds
 import com.vibestocks.core.Metrics
 import com.vibestocks.core.YahooParser
 import kotlinx.coroutines.delay
@@ -405,12 +406,12 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
             )
             val m = row.metrics
             Column(Modifier.weight(1f)) {
-                val (name, tag) = splitNameTag(row.asset.name)
+                val (name, tag) = nameAndTag(row.asset)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
                 }
-                val type = if (row.asset.type == AssetType.ETF) "ETF" else "Stock"
+                val type = Kinds.label(row.asset.type)
                 val sub = when {
                     m != null -> "${row.asset.symbol} · $type · ${years(m.years)}"
                     row.loading -> "${row.asset.symbol} · $type · loading…"
@@ -422,7 +423,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                     if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
                 }
                 // The price of one share, so "can I buy a whole one?" is answered at a glance.
-                if (price != null) Text("$price per share", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                if (price != null) Text("$price per ${Kinds.unit(row.asset.type)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             }
             if (m != null) {
                 Spacer(Modifier.width(10.dp))
@@ -467,14 +468,14 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
     ) {
         Text(rank?.toString() ?: "", modifier = Modifier.width(30.dp), style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
-            val (name, tag) = splitNameTag(row.asset.name)
+            val (name, tag) = nameAndTag(row.asset)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
                 if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    if (row.asset.type == AssetType.ETF) "ETF" else "Stock",
+                    Kinds.label(row.asset.type),
                     fontSize = 10.sp,
                     color = c.onSecondaryContainer,
                     modifier = Modifier.background(c.secondaryContainer, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
@@ -516,16 +517,17 @@ fun NameTag(tag: String, row: Row, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     val open = LocalOpenWord.current
     val word = Word.forTag(tag)
+    val warn = isWarningTag(tag)
     Text(
         plainTag(tag),
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
-        color = c.onPrimaryContainer,
+        color = if (warn) c.onErrorContainer else c.onPrimaryContainer,
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
             .then(if (word != null) Modifier.clickable { open(WordAsk(word, tagFacts(word, row))) } else Modifier)
-            .background(c.primaryContainer)
+            .background(if (warn) c.errorContainer else c.primaryContainer)
             .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }
@@ -608,7 +610,7 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a stock or ETF") },
+        title = { Text("Add a stock, ETF or coin") },
         confirmButton = {
             TextButton(enabled = query.isNotBlank(), onClick = { onAdd(query, AssetType.STOCK, null) }) { Text("Add as symbol") }
         },
@@ -627,9 +629,27 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
                         Column(
                             Modifier.fillMaxWidth().clickable { onAdd(h.symbol, h.type, h.name) }.padding(vertical = 8.dp),
                         ) {
-                            Text(h.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val risk = Kinds.risk(h.name)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(h.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                // Leveraged, short and knock-out products: a red tag that explains why the app doesn't rank them.
+                                if (risk != null) {
+                                    val open = LocalOpenWord.current
+                                    Text(
+                                        risk.tag,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                        color = MaterialTheme.colorScheme.onErrorContainer,
+                                        modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(6.dp))
+                                            .clickable { open(WordAsk(Word.forRisk(risk))) }
+                                            .background(MaterialTheme.colorScheme.errorContainer)
+                                            .padding(horizontal = 6.dp, vertical = 1.dp),
+                                    )
+                                }
+                            }
                             Text(
-                                listOfNotNull(h.symbol, if (h.type == AssetType.ETF) "ETF" else "Stock", h.exchange).joinToString(" · "),
+                                listOfNotNull(h.symbol, Kinds.label(h.type), h.exchange).joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )

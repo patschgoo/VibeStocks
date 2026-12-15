@@ -910,6 +910,68 @@
    "isin": "US8085247976",
    "type": "ETF",
    "region": "US"
+  },
+  {
+   "symbol": "BTC-EUR",
+   "name": "Bitcoin",
+   "type": "CRYPTO",
+   "brokers": [
+    "TR",
+    "SC",
+    "BITPANDA",
+    "N26",
+    "REVOLUT",
+    "ETORO"
+   ]
+  },
+  {
+   "symbol": "ETH-EUR",
+   "name": "Ether",
+   "type": "CRYPTO",
+   "brokers": [
+    "TR",
+    "SC",
+    "BITPANDA",
+    "N26",
+    "REVOLUT",
+    "ETORO"
+   ]
+  },
+  {
+   "symbol": "USDEUR=X",
+   "name": "US dollar",
+   "type": "CURRENCY",
+   "brokers": [
+    "-"
+   ],
+   "region": "US"
+  },
+  {
+   "symbol": "GBPEUR=X",
+   "name": "British pound",
+   "type": "CURRENCY",
+   "brokers": [
+    "-"
+   ],
+   "region": "GB"
+  },
+  {
+   "symbol": "CHFEUR=X",
+   "name": "Swiss franc",
+   "type": "CURRENCY",
+   "brokers": [
+    "-"
+   ],
+   "region": "CH"
+  },
+  {
+   "symbol": "JPYEUR=X",
+   "name": "Japanese yen",
+   "type": "CURRENCY",
+   "brokers": [
+    "-"
+   ],
+   "region": "JP"
   }
  ]
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
@@ -51,6 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vibestocks.core.AssetType
+import com.vibestocks.core.Kinds
 import com.vibestocks.core.Broker
 import com.vibestocks.core.BrokerRules
 import com.vibestocks.core.Listing
@@ -104,7 +106,7 @@ fun DetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Term(a.symbol, WordAsk(Word.SYMBOL, symFacts), style = st, color = col)
                         Text(" · ", style = st, color = col)
-                        Term(if (a.type == AssetType.ETF) "ETF" else "Stock", WordAsk(if (a.type == AssetType.ETF) Word.ETF else Word.STOCK), style = st, color = col)
+                        Term(Kinds.label(a.type), WordAsk(Word.forType(a.type)), style = st, color = col)
                         if (a.custom) Text(" · added", style = st, color = col)
                     }
                 },
@@ -125,7 +127,7 @@ fun DetailScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    val (shortName, tag) = splitNameTag(a.name)
+                    val (shortName, tag) = nameAndTag(a)
                     Text(shortName, style = MaterialTheme.typography.headlineMedium)
                     if (tag != null) NameTag(tag, row, Modifier.padding(top = 2.dp, bottom = 4.dp))
                     val rest = listOfNotNull(row.currency, a.region).joinToString(" · ")
@@ -198,7 +200,10 @@ fun DetailScreen(
                 StatTile("Deepest fall", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative) { explain = Explain.MAX_DROP }
             }
             GoodToKnow(row)
-            if (full != null) row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
+            if (a.type == AssetType.CRYPTO) CryptoRiskCard()
+            // Coins, currencies and commodities never pay out, so the card would only say "no dividend".
+            val canPay = a.type == AssetType.STOCK || a.type == AssetType.ETF
+            if (full != null && canPay) row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
             if (full != null) Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
             Section("Key numbers", onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown", onInfo = { explain = Explain.SCORE }) { Breakdown(it) } }
@@ -412,6 +417,26 @@ private fun MetricsGrid(m: Metrics) {
                 else Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
             }
+        }
+    }
+}
+
+/** The red card on a coin's page: big swings and nothing behind the price. */
+@Composable
+private fun CryptoRiskCard() {
+    val c = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.errorContainer, contentColor = c.onErrorContainer) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.AutoMirrored.Filled.TrendingDown, null, Modifier.size(20.dp))
+                Text("Big swings, no company behind it", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+            }
+            Text(
+                "Bitcoin has fallen by 75 % or more several times, and smaller coins worse. There are no profits or dividends: " +
+                    "the price is only what the next buyer pays. The high growth comes from tiny early prices and is unlikely to repeat. " +
+                    "Only put in money you could lose completely.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
     }
 }

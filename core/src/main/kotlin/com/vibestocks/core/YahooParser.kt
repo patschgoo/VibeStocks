@@ -109,7 +109,7 @@ object YahooParser {
 
     data class SearchHit(val symbol: String, val name: String, val type: AssetType, val exchange: String?)
 
-    /** Parses https://query2.finance.yahoo.com/v1/finance/search results; keeps stocks and ETFs only. */
+    /** Parses https://query2.finance.yahoo.com/v1/finance/search results; keeps stocks, ETFs, coins and currencies. */
     fun parseSearch(body: String): List<SearchHit> {
         val quotes = Json.parseToJsonElement(body).jsonObject["quotes"] as? JsonArray ?: return emptyList()
         return quotes.mapNotNull { q ->
@@ -119,6 +119,8 @@ object YahooParser {
             val type = when (str("quoteType")) {
                 "EQUITY" -> AssetType.STOCK
                 "ETF" -> AssetType.ETF
+                "CRYPTOCURRENCY" -> AssetType.CRYPTO
+                "CURRENCY" -> AssetType.CURRENCY
                 else -> return@mapNotNull null
             }
             SearchHit(symbol, str("longname") ?: str("shortname") ?: symbol, type, str("exchDisp") ?: str("exchange"))

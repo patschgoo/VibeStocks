@@ -103,7 +103,7 @@ class Ranker(
 
     /** Keeps names, types and broker hints from tonight's sources over the stored ones. */
     private fun RankedAsset.withAsset(c: Candidate) =
-        copy(name = c.asset.name.takeIf { it.isNotBlank() } ?: name, type = c.asset.type, isin = c.asset.isin ?: isin,
+        copy(name = c.asset.name.takeIf { it.isNotBlank() } ?: name, type = RankedAsset.legacy(c.asset.type), kind = RankedAsset.kindOf(c.asset.type), isin = c.asset.isin ?: isin,
             region = c.asset.region ?: region, brokers = c.asset.brokers, extended = c.extended)
 
     // ---------- universe ----------
@@ -119,13 +119,16 @@ class Ranker(
         val xetraUsNames = HashSet<String>()
         if (xetra.isNotEmpty()) {
             log("Xetra: ${xetra.size} instruments; types: " + xetra.groupingBy { it.type }.eachCount().entries.sortedByDescending { it.value }.take(15).joinToString { "${it.key}=${it.value}" })
-            val etfs = xetra.filter(Sources::isEtf)
+            val etfs = xetra.filter { Sources.isEtf(it) && !Sources.isGeared(it) }
+            val etcs = xetra.filter { Sources.isCommodity(it) && !Sources.isGeared(it) && it.isin !in curatedIsins }
+            log("Xetra: left out ${xetra.count { (Sources.isEtf(it) || Sources.isCommodity(it)) && Sources.isGeared(it) }} leveraged, short or knock-out products")
             val german = xetra.filter { Sources.isShare(it) && it.isin.startsWith("DE") }
             // Foreign shares on Xetra: the big names of the US, Europe and beyond, quoted in euros.
             val foreign = xetra.filter { Sources.isShare(it) && !it.isin.startsWith("DE") && it.isin !in curatedIsins }
             val haveGroups = german.any(Sources::inDaxFamily)
-            log("Xetra: ${etfs.size} ETFs, ${german.size} German shares (DAX family known: $haveGroups), ${foreign.size} foreign shares")
+            log("Xetra: ${etfs.size} ETFs, ${etcs.size} commodity ETCs, ${german.size} German shares (DAX family known: $haveGroups), ${foreign.size} foreign shares")
             list += etfs.map { Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.ETF, region = "EU"), false, "Xetra ETFs") }
+            list += etcs.map { Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.COMMODITY, region = "EU"), false, "Xetra ETCs") }
             list += german.map {
                 Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.STOCK, region = "DE"),
                     haveGroups && !Sources.inDaxFamily(it), "Xetra shares")

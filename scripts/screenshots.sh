@@ -111,6 +111,14 @@ adb shell am start -S -W -n $PKG --es pricesheet 1 --es theme dark
 sleep 15
 shot price-sheet
 
+# Gold, crypto and currencies: the Commodities chip and Bitcoin's page with its risk card.
+adb shell am start -S -W -n $PKG --es tab RANKING --es type COMMODITY --es theme dark
+sleep 15
+shot commodities
+adb shell am start -S -W -n $PKG --es symbol BTC-EUR --es theme dark
+sleep 15
+shot crypto-detail
+
 # A short demo video for the README: scroll the ranking, open the top asset, read the chart, visit the tabs.
 # Recorded with the emulator's screenrecord, turned into a small GIF with ffmpeg (installed by the workflow).
 adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark

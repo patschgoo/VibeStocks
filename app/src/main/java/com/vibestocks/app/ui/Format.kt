@@ -46,3 +46,13 @@ private val NAME_TAG = Regex("""^(.*\S)\s*\((Acc|Dist|US-listed)\)$""")
 /** Splits "Vanguard S&P 500 (Dist)" into the name and the short tag that tells share classes apart. */
 fun splitNameTag(name: String): Pair<String, String?> =
     NAME_TAG.matchEntire(name)?.let { it.groupValues[1] to it.groupValues[2] } ?: (name to null)
+
+/** Name and tag for a row: the share-class tag from the name, or for a commodity what backs it (Gold, Rolls futures). */
+fun nameAndTag(a: com.vibestocks.core.Asset): Pair<String, String?> {
+    val (name, tag) = splitNameTag(a.name)
+    if (tag != null || a.type != com.vibestocks.core.AssetType.COMMODITY) return name to tag
+    return name to com.vibestocks.core.Kinds.commodityTag(a.name)
+}
+
+/** Tags that warn rather than describe. */
+fun isWarningTag(tag: String) = tag == com.vibestocks.core.Kinds.FUTURES_TAG || com.vibestocks.core.Kinds.Risk.entries.any { it.tag == tag }

@@ -140,6 +140,27 @@ object Listing {
             "What “1C” means",
             "Xtrackers names its share classes like this: 1 is the class number, C means it reinvests (capitalising), D means it pays out (distributing).",
         )
+        when (asset.type) {
+            AssetType.COMMODITY -> out += if (Kinds.backedMetal(name) != null) Tip(
+                "Backed by metal",
+                "Each share is backed by metal in a vault, so it follows the metal price. It pays no dividend and has no profits, " +
+                    "so it grows only when others pay more for the metal. Many hold some gold as a calm part next to shares.",
+            ) else Tip(
+                "Rolls futures",
+                "This ETC holds futures contracts instead of the commodity and swaps them for later ones every month. " +
+                    "That often costs money, so over years it can lag far behind the commodity's own price.",
+            )
+            AssetType.CURRENCY -> out += Tip(
+                "Holding a currency",
+                "This shows what one unit is worth in euros over time, as if you held it in cash. A currency swings but doesn't grow by itself, " +
+                    "and these brokers don't sell it as an investment. It matters most for how your US or Swiss shares do in euros.",
+            )
+            AssetType.CRYPTO -> out += Tip(
+                "Coins or a note?",
+                "Trade Republic, Scalable and others sell the coins directly. Crypto notes (ETNs) on Xetra are bought like a share but cost about 1 to 2.5 % a year.",
+            )
+            else -> {}
+        }
         if (currency != null && currency != "EUR") out += Tip(
             "Priced in ${currencyName(currency)}",
             "In euros, what you hold also moves with the exchange rate: when the euro rises, it is worth a little less to you, and the other way round.",
