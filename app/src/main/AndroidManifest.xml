@@ -23,5 +23,25 @@
             </intent-filter>
         </activity>
         <receiver android:name=".data.UpdateReceiver" android:exported="false" />
+
+        <!-- Home screen widgets (widget/). They read filesDir/widgets.json, refreshed once a day. -->
+        <receiver android:name=".widget.WatchlistWidgetReceiver" android:exported="true" android:label="Watchlist">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_watchlist" />
+        </receiver>
+        <receiver android:name=".widget.AssetWidgetReceiver" android:exported="true" android:label="One asset">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_asset" />
+        </receiver>
+        <receiver android:name=".widget.PickWidgetReceiver" android:exported="true" android:label="Pick of the day">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pick" />
+        </receiver>
+        <activity
+            android:name=".widget.WidgetConfigActivity"
+            android:exported="true"
+            android:theme="@style/Theme.VibeStocks">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
     </application>
 </manifest>

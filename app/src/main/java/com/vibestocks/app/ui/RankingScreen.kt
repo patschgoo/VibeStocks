@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -734,7 +735,7 @@ private fun SettingsDialog(
         dismissButton = { TextButton(onClick = onShowInfo) { Text("Help") } },
         title = { Text("Settings") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("List style", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Cards show a mini chart and a score ring. Classic shows every key figure in one line and fits more rows.",
@@ -752,6 +753,8 @@ private fun SettingsDialog(
                     modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                 )
                 androidx.compose.material3.OutlinedButton(onClick = onOpenFees) { Text("Compare broker fees") }
+                HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
+                WidgetBackgroundSetting()
                 HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
                 Text("App version ${state.appVersion}", style = MaterialTheme.typography.titleSmall)
                 val release = state.newVersion
@@ -871,4 +874,24 @@ private fun rankingSubtitle(state: UiState): String {
         else -> t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
     }
     return String.format(Locale.US, "%,d ranked · %s", ranked, whenText)
+}
+
+/** Solid or see-through background for the home screen widgets; placed widgets redraw at once. */
+@Composable
+private fun WidgetBackgroundSetting() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var clear by remember { mutableStateOf(com.vibestocks.app.widget.WidgetStore.transparent(context)) }
+    Text("Home screen widgets", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Watchlist, One asset and Pick of the day: long-press your home screen, then Widgets, VibeStocks. Their background:",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+    )
+    Segmented(listOf(false, true), clear, label = { if (it) "See-through" else "Solid" }, onPick = { on ->
+        clear = on
+        com.vibestocks.app.widget.WidgetStore.setTransparent(context, on)
+        scope.launch { com.vibestocks.app.widget.WidgetStore.redraw(context) }
+    })
 }

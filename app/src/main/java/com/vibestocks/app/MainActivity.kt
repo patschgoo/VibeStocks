@@ -73,6 +73,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val prefs = getSharedPreferences("ui", MODE_PRIVATE)
+        intent.getStringExtra("widgetbg")?.let { com.vibestocks.app.widget.WidgetStore.setTransparent(this, it == "clear") }
+        // Placed widgets refresh once a day; make sure that is scheduled (does nothing without widgets).
+        com.vibestocks.app.widget.WidgetWork.ensureDaily(this)
         setContent {
             // "dark" or "light" once the user has chosen; until then the phone's setting decides.
             // CI can force it for screenshots with --es theme dark.
@@ -108,6 +111,8 @@ class MainActivity : ComponentActivity() {
                 var showHelp by rememberSaveable { mutableStateOf(intent.getStringExtra("help") != null) }
                 // The word list (--es words 1 for CI) and one word's sheet (--es word DIST for CI).
                 var showWords by rememberSaveable { mutableStateOf(intent.getStringExtra("words") != null) }
+                // The home screen widgets drawn in the app, for the README (--es widgets 1 or 2, --es widgetbg clear).
+                var galleryPage by rememberSaveable { mutableStateOf(intent.getStringExtra("widgets")?.toIntOrNull()) }
                 var wordAsk by remember {
                     mutableStateOf(intent.getStringExtra("word")?.let { w -> Word.entries.firstOrNull { it.name == w } }?.let { WordAsk(it) })
                 }
@@ -281,6 +286,10 @@ class MainActivity : ComponentActivity() {
                         WordsScreen(onBack = { showWords = false })
                     }
                 }
+                if (galleryPage != null) {
+                    BackHandler { galleryPage = null }
+                    com.vibestocks.app.widget.WidgetGallery(galleryPage!!, onBack = { galleryPage = null })
+                }
                 wordAsk?.let { ask ->
                     WordSheet(ask, onAll = { wordAsk = null; showWords = true }, onDismiss = { wordAsk = null })
                 }
@@ -304,7 +313,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection", "widgets")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

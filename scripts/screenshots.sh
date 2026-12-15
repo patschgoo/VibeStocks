@@ -95,7 +95,7 @@ sleep 2
 shot dividends-detail
 
 # The other tabs. Star two assets first so the Home watchlist has cards (stars are remembered).
-for SYM in EUNL.DE V; do
+for SYM in EUNL.DE V MSFT AAPL; do
   adb shell am start -S -W -n $PKG --es symbol $SYM
   sleep 12
   adb shell input tap 1005 212
@@ -129,6 +129,19 @@ shot price-filter
 adb shell am start -S -W -n $PKG --es pricesheet 1 --es theme dark
 sleep 15
 shot price-sheet
+
+# Home screen widgets, drawn by the app itself at fixed home screen sizes (a launcher can't be scripted).
+adb shell am start -S -W -n $PKG --es widgets 1 --es theme dark
+sleep 15
+shot widgets
+adb shell am start -S -W -n $PKG --es widgets 2 --es theme dark
+sleep 12
+shot widgets-2
+adb shell am start -S -W -n $PKG --es widgets 1 --es widgetbg clear --es theme dark
+sleep 12
+shot widgets-clear
+adb shell am start -S -W -n $PKG --es widgetbg solid --es theme dark
+sleep 3
 
 # Collections by calendar quarter: never lost one in 3 years, and the longest runs of rising quarters.
 adb shell am start -S -W -n $PKG --es collection NEVER_LOST_QUARTER --es theme dark

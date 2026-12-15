@@ -89,6 +89,12 @@ class Repository(private val context: Context, private val client: YahooClient =
         }
     }
 
+    /** The saved price history only, never a download (for the home screen widgets). */
+    fun savedHistory(symbol: String): PriceHistory? {
+        val f = fileFor(symbol)
+        return if (f.exists()) runCatching { UniverseParser.decodeHistory(f.readText()) }.getOrNull() else null
+    }
+
     // ---------- earnings, analysts, holdings and headlines ----------
 
     private val insightsDir = File(context.filesDir, "insights").apply { mkdirs() }

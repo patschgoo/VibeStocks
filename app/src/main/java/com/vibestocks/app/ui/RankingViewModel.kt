@@ -507,6 +507,8 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         val dates = f.assets.mapNotNull { a -> a.earnings?.takeIf { it >= today }?.let { a.symbol to it } }.toMap()
         // Yahoo's answer for an opened asset wins over the nightly list.
         _state.update { it.copy(earnings = dates + it.earnings) }
+        // Placed home screen widgets show the new prices too.
+        com.vibestocks.app.widget.WidgetWork.rebuildSoon(getApplication<Application>())
     }
 
     private val fullLoads = mutableSetOf<String>()
@@ -607,6 +609,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         val on = symbol !in _state.value.watchlist
         repo.setWatched(symbol, on)
         _state.update { it.copy(watchlist = if (on) it.watchlist + symbol else it.watchlist - symbol) }
+        com.vibestocks.app.widget.WidgetWork.rebuildSoon(getApplication<Application>())
     }
 
     /** Finds stocks and ETFs by name, symbol or ISIN on Yahoo Finance. */
