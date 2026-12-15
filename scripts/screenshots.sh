@@ -28,11 +28,12 @@ sleep 150
 shot ranking
 
 # Later launches read the 24 h cache, so they are quick.
-adb shell am start -S -W -n $PKG --es type ETF --es broker TR
+adb shell am start -S -W -n $PKG --es theme dark --es type ETF --es broker TR
 sleep 15
 shot etfs-trade-republic
 
-adb shell am start -S -W -n $PKG --es symbol MSFT
+# The README shows the app in dark mode (the light look is kept as ranking.png and detail-light.png).
+adb shell am start -S -W -n $PKG --es symbol MSFT --es theme dark
 sleep 15
 shot detail
 
@@ -56,13 +57,13 @@ adb shell input swipe 540 1900 540 300 400
 sleep 2
 shot detail-months
 
-# Dark mode (forced with a launch extra, so it does not depend on the emulator's setting).
+# Ranking in dark mode (forced with a launch extra, so it does not depend on the emulator's setting).
 adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark
 sleep 15
 shot ranking-dark
-adb shell am start -S -W -n $PKG --es symbol MSFT --es theme dark
+adb shell am start -S -W -n $PKG --es symbol MSFT --es theme light
 sleep 15
-shot detail-dark
+shot detail-light
 
 # Dividends: the ranking sorted by yield, and the dividend card on Coca-Cola's page.
 adb shell am start -S -W -n $PKG --es tab RANKING --es sort DIV_YIELD --es theme dark
@@ -81,16 +82,16 @@ for SYM in EUNL.DE V; do
   adb shell input tap 1005 212
   sleep 1
 done
-adb shell am start -S -W -n $PKG
+adb shell am start -S -W -n $PKG --es theme dark
 sleep 15
 shot home
-adb shell am start -S -W -n $PKG --es tab COMPARE --es compare EUNL.DE,MSFT,V
+adb shell am start -S -W -n $PKG --es tab COMPARE --es compare EUNL.DE,MSFT,V --es theme dark
 sleep 15
 shot compare
-adb shell am start -S -W -n $PKG --es tab PLAN
+adb shell am start -S -W -n $PKG --es tab PLAN --es theme dark
 sleep 15
 shot savings-plan
-adb shell am start -S -W -n $PKG --es symbol MSFT --es crash 1
+adb shell am start -S -W -n $PKG --es symbol MSFT --es crash 1 --es theme dark
 sleep 15
 shot crash-test
 
@@ -101,6 +102,44 @@ shot broker-fee-bar
 adb shell am start -S -W -n $PKG --es broker TR --es fees 1 --es theme dark
 sleep 15
 shot broker-fees
+
+# A short demo video for the README: scroll the ranking, open the top asset, read the chart, visit the tabs.
+# Recorded with the emulator's screenrecord, turned into a small GIF with ffmpeg (installed by the workflow).
+adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark
+sleep 12
+adb shell rm -f /sdcard/demo.mp4
+adb shell screenrecord --size 540x1200 --bit-rate 6000000 --time-limit 32 /sdcard/demo.mp4 &
+REC=$!
+sleep 2
+adb shell input swipe 540 1800 540 1000 900
+sleep 1.5
+adb shell input swipe 540 1000 540 1800 900
+sleep 1.5
+adb shell input tap 400 1080          # first row
+sleep 3.5
+adb shell input swipe 250 1160 950 1160 2500   # drag along the chart to read prices
+sleep 1
+adb shell input tap 330 1160
+sleep 1
+adb shell input tap 900 1160
+sleep 2.5
+adb shell input swipe 540 1900 540 700 900
+sleep 2.5
+adb shell input keyevent KEYCODE_BACK
+sleep 2
+adb shell input tap 127 2232          # Home tab
+sleep 3
+adb shell input tap 677 2232          # Compare tab
+sleep 3
+adb shell input tap 952 2232          # Plan tab
+sleep 3
+wait $REC || true
+sleep 2
+if adb pull /sdcard/demo.mp4 /tmp/demo.mp4 && command -v ffmpeg > /dev/null; then
+  ffmpeg -y -loglevel error -i /tmp/demo.mp4 -vf "fps=12,scale=320:-2:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle" "$OUT/demo.gif" || echo "Demo GIF failed"
+else
+  echo "No demo recording"
+fi
 ls -la "$OUT"
 
 # Print any download or scoring failures into the CI log, so a failing asset is named there.

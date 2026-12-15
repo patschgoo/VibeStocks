@@ -70,6 +70,8 @@ jobs:
         with:
           name: VibeStocks-apk
           path: apk
+      - name: Install ffmpeg (for the README demo GIF)
+        run: command -v ffmpeg || (sudo apt-get update -q && sudo apt-get install -yq ffmpeg)
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

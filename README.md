@@ -1,73 +1,100 @@
-# VibeStocks
+<p align="center">
+  <img src="docs/readme/banner.png" alt="VibeStocks: stocks and ETFs ranked by steady long-term growth" width="100%">
+</p>
 
-An Android app that ranks stocks and ETFs by **steady long-term growth**: how fast they grew, and how
-reliably they went up across days, months, years and 5-year periods, including how deep they fell in
-crises and how long they took to recover.
+<p align="center">
+  <a href="https://github.com/patschgoo/VibeStocks/releases/latest"><img src="https://img.shields.io/github/v/release/patschgoo/VibeStocks?label=download&color=3ddc97&labelColor=0e131c&style=for-the-badge" alt="Latest release"></a>
+  <a href="https://github.com/patschgoo/VibeStocks/actions/workflows/android.yml"><img src="https://img.shields.io/github/actions/workflow/status/patschgoo/VibeStocks/android.yml?branch=main&label=build&labelColor=0e131c&style=for-the-badge" alt="Build"></a>
+  <img src="https://img.shields.io/badge/Android-8%2B-3ddc97?labelColor=0e131c&style=for-the-badge&logo=android&logoColor=white" alt="Android 8+">
+  <img src="https://img.shields.io/badge/Kotlin-Compose-9db0ff?labelColor=0e131c&style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin + Jetpack Compose">
+</p>
 
-> Display only. Not financial advice. Past performance does not predict future returns.
+<table>
+<tr>
+<td width="300" align="center" valign="top">
+  <img src="docs/screenshots/demo.gif" width="280" alt="Short demo: scrolling the ranking, opening an ETF, reading the chart, switching tabs">
+</td>
+<td valign="top">
 
-**[Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
+### Find the steady growers
 
-| Home | Ranking | Detail | Compare | Savings plan | Crash test | Broker fees |
-| --- | --- | --- | --- | --- | --- | --- |
-| ![Home with watchlist and collections](docs/screenshots/home.png) | ![Ranking](docs/screenshots/ranking.png) | ![Detail](docs/screenshots/detail.png) | ![Compare screen](docs/screenshots/compare.png) | ![Savings plan](docs/screenshots/savings-plan.png) | ![Crash test](docs/screenshots/crash-test.png) | ![Brokers ranked by what one order costs](docs/screenshots/broker-fees.png) |
+VibeStocks ranks ~60 popular stocks and ETFs, plus anything you add, by **how fast and how
+reliably they grew**: up years, up months, every 5-year period, how deep they fell in crises and how
+long the way back took. One score from 0 to 100, explained point by point.
 
-| ETFs at Trade Republic | Fee bar for the picked broker | Sorted by dividend yield | Dividend card | Crash test card | Compare two dates | Calendar years | Every month | Dark mode | Dark detail |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Trade Republic's fees above the tabs](docs/screenshots/broker-fee-bar.png) | ![Ranking sorted by dividend yield](docs/screenshots/dividends-ranking.png) | ![Dividend card on Coca-Cola's page](docs/screenshots/dividends-detail.png) | ![Crash test card on the detail page](docs/screenshots/detail-crash-card.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) | ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
+- **Ranking** with a score ring and 5-year mini chart per asset
+- **Detail page**: drag the chart, compare two dates, every year and month
+- **Crash test**: each fall of 15 % or more, named (dot-com, 2008, Covid, …)
+- **Dividends**: yield, payout growth, years raised in a row
+- **Compare** up to four, side by side from the same start
+- **Savings plan**: what a monthly amount would have become
+- **Broker fees** for 27 brokers, and where each asset is available
+- **Dark mode**, watchlist, offline cache, in-app updates
 
-_Screenshots are taken automatically in an emulator with live data for every release._
+**[⬇ Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
 
-## What you see
+<sub>Display only. Not financial advice. Past performance does not predict future returns.</sub>
 
-- **Home**: your watchlist as cards and six ready-made collections (never lost over 5 years, smoothest
-  ride, quick to bounce back, shallow dips, steady dividend payers that raised their payout 10+ years in a
-  row, and high dividends of 3 % or more). The same collections are one-tap chips above the ranking.
-- **Ranked list** of ~60 curated stocks and ETFs (US and European large caps, popular UCITS ETFs, a few
-  US-listed ETFs for comparison), with a 0–100 score. Two list styles in the settings: cards with a
-  5-year mini chart and a score ring, or classic rows with every key figure in one line. Every row shows
-  the dividend yield ("2.9 % div"), or "Reinvests" for funds that keep their income (Acc) and "No dividend"
-  for stocks that pay none.
-- **Sort** by score, growth per year, % positive years, % positive 5-year periods, % positive months,
-  steadiness, smallest max drop, fastest recovery, history length, dividend yield or dividend growth.
-  Sorted by dividends, the assets that pay nothing follow at the end under "Don't pay out".
-- **Filter** by Stocks / ETFs, by one of 27 brokers, by your watchlist, by minimum history length, and
-  by search (name, symbol, ISIN). Filters that are on are drawn dark, a line shows how many assets are
-  shown, and Reset brings back the full list. Share classes (Acc, Dist, US-listed) show as small tags.
-- **Broker fees**: the broker menu shows what a 1,000 € order costs at each broker and its savings plan
-  fee, so you can compare while choosing. Once a broker is picked, a slim bar above the tabs keeps its
-  fees in view; tap it (or Settings → Compare broker fees) for every broker ranked by what one order
-  costs, switchable between 500 €, 1,000 € and 5,000 €, with savings plan, custody and the main catch.
-- **Detail page** per asset:
-  - interactive price chart (1M, 6M, 1Y, 3Y, 5Y, 10Y, Max): drag to read the price on any date, tap two
-    dates to see the change between them (and per year). It starts on "With dividends", so its growth
-    per year matches the Growth / yr tile; "Price" is one tap away
-  - a dividend card: yield, cash per share over the last 12 months, how often it pays, how many years
-    in a row it raised the payout, a bar per year for the last 10 years with the payout growth, and how
-    much of the growth per year came from the price and how much from dividends
-  - a crash test card: how far below its last high it was over time, and the deepest crises in one
-    line each
-  - all metrics and the score breakdown
-  - a bar for every calendar year and a month-by-month table (every month of every year, color-coded)
-  - where to buy it (estimated), cheapest broker first with the fee for a 1,000 € order
-- **Watchlist**: star any asset, then filter the ranking to your stars.
-- **Compare**: two to four stocks or ETFs side by side, as growth of the same 1,000 from a common start
-  and a table that marks the best value in each row. The table uses the common period by default (switch
-  to full history), and amounts show their currency.
-- **Savings plan**: what a monthly amount over 5 to 20 years would have become on the real price history,
-  with the hardest moment and how many months you were below what you paid in.
-- **Crash test**: every fall of 15 % or more from a high, named by crisis (dot-com bubble, financial
-  crisis, Covid crash, …), with how deep it went, how the MSCI World did over the same months and how
-  long the way back took. Opens from the card on the detail page.
-- **Dark mode** with a pure black background: follows your phone's setting, or switch it yourself with
-  the sun/moon button at the top. The app remembers your choice.
-- **Add anything**: search Yahoo Finance by name, symbol or ISIN and add the stock or ETF to the ranking.
-  Its page opens right away; under 2 years of history it shows the chart with a "not scored yet" note.
-  Adding and removing can be undone.
-- **Offline and loading status**: a card on Home and Ranking shows loading progress, or how many assets
-  couldn't load (by name, when only a few did) and the date of the saved prices, with Retry. Each failed
-  row says why (for example "Couldn't load: HTTP 404"), and failures are logged under the tag `VibeStocks`. A first start without internet gets its
-  own screen.
+</td>
+</tr>
+</table>
+
+## Screenshots
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/home.png" width="200" alt="Home: watchlist and collections"><br><sub>Home: watchlist and collections</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/ranking-dark.png" width="200" alt="Ranking with score rings"><br><sub>Ranking with score rings</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail.png" width="200" alt="Detail: chart you can drag"><br><sub>Detail: chart you can drag</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-crash-card.png" width="200" alt="Crash test card"><br><sub>Crash test card</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/compare.png" width="200" alt="Compare up to four"><br><sub>Compare up to four</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/savings-plan.png" width="200" alt="Savings plan on real prices"><br><sub>Savings plan on real prices</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/crash-test.png" width="200" alt="Every crash, named"><br><sub>Every crash, named</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/broker-fees.png" width="200" alt="Brokers ranked by cost"><br><sub>Brokers ranked by cost</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/dividends-ranking.png" width="200" alt="Sorted by dividend yield"><br><sub>Sorted by dividend yield</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/dividends-detail.png" width="200" alt="Dividend card"><br><sub>Dividend card</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-years.png" width="200" alt="Every calendar year"><br><sub>Every calendar year</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-months.png" width="200" alt="Every month, color-coded"><br><sub>Every month, color-coded</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/etfs-trade-republic.png" width="200" alt="ETFs at Trade Republic"><br><sub>ETFs at Trade Republic</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/broker-fee-bar.png" width="200" alt="Fee bar for your broker"><br><sub>Fee bar for your broker</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/ranking.png" width="200" alt="Light mode"><br><sub>Light mode</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-light.png" width="200" alt="Light detail page"><br><sub>Light detail page</sub></td>
+</tr>
+</table>
+
+<sub>Taken automatically in an emulator with live data on every release.</sub>
+
+## Install
+
+1. Open the [latest release](https://github.com/patschgoo/VibeStocks/releases/latest) on your Android phone and download `VibeStocks-0.1.x.apk`.
+2. Open it and allow installs from this source when Android asks.
+3. That's it. From now on the app **updates itself**: when a new version is out, a card on Home (and
+   the Settings dialog) offers it, and one tap downloads and installs it. On Android 12+ that happens
+   without the installer screen after the first time. The app restarts and says "Updated to …".
+
+Your watchlist and added assets survive updates. (Coming from 0.1.17 or older? Uninstall once, those
+used a different signing key.)
+
+## Quick start
+
+| I want to… | Do this |
+| --- | --- |
+| See the best steady growers | **Ranking** tab. Tap a row for its page |
+| Only ETFs, or only what my broker sells | Chips **Stocks / ETFs** and the **broker** menu above the list |
+| Find something specific | Search by name, symbol or ISIN. Not in the list? **+** adds any Yahoo Finance symbol |
+| Keep an eye on a few | Tap the **star** on its page. They show on **Home** |
+| See how bad it got in crises | On its page, the **Crash test** card. Tap it for every fall |
+| Compare two or more | **Compare** tab, pick up to four |
+| Check a monthly savings plan | **Plan** tab: amount, years, asset |
+| Find the cheapest broker | **Settings → Compare broker fees** |
+| Understand the score | **Settings → How the score works**, or the score breakdown on any page |
+| Switch dark / light | The sun/moon button at the top |
 
 ## How the score works
 
@@ -109,7 +136,7 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   count as a cut. One-off special dividends (over 3x the usual payment) are left out, and the payout
   growth starts at the first year Yahoo lists in full. Withholding tax is not taken off.
 
-## Broker availability (estimated)
+## Brokers and fees (estimated)
 
 Brokers like Trade Republic or Scalable Capital don't publish a machine-readable instrument list. So
 each of the 27 brokers in [`assets.json`](app/src/main/assets/assets.json) lists the **segments** it
@@ -123,7 +150,7 @@ DKB, flatex, onvista bank (closed, shown greyed out), maxblue, S Broker, 1822dir
 LYNX, Saxo, Trading 212, XTB, Freedom24, eToro, Revolut, N26, Bitpanda, Robinhood (EU) and US brokers.
 Always confirm in the broker's own app. ISINs are listed for convenience and should also be checked.
 
-### Broker fees
+**Broker fees**
 
 Each broker in `assets.json` also has its fees, looked up by hand on **15 Dec 2026** (`feesChecked`) from
 broker price lists and comparison sites (finalarm.de, capitalo.de, BrokerChooser and others). They are
@@ -135,27 +162,24 @@ check the broker's price list before opening an account.
 
 ## Roadmap
 
-Next up: an MSCI World benchmark line on the chart and an EUR view for US stocks. Later: a much bigger ranked universe (S&P 500, DAX,
-STOXX 600, ~300 ETFs) via a nightly ranking file, ETF facts (TER, size), sectors, and a
-simple portfolio tracker.
+Next up: an MSCI World benchmark line on the chart and an EUR view for US stocks. Later: a much bigger
+ranked universe (S&P 500, DAX, STOXX 600, ~300 ETFs) via a nightly ranking file, ETF facts (TER, size),
+sectors, and a simple portfolio tracker.
 
-## Build
+## Build it yourself
 
-- **Updates inside the app**: the app checks the Releases page when it opens. A card on Home (and the
-  Settings dialog) says when a new version is ready; one tap downloads and installs it. On Android 12+
-  it installs without Android's installer screen (the first in-app update still asks once; older phones
-  confirm each time). The app restarts and says "Updated to …".
-- **Download**: every push to `main` publishes a new version on the
-  [Releases page](https://github.com/patschgoo/VibeStocks/releases/latest) with the APK attached.
-  Open it on your phone and install (allow installs from unknown sources). Releases are meant to be
-  signed with one fixed key, so a new version installs over the old one and keeps your watchlist and
-  added assets. (Versions up to 0.1.17 used a different key each time: going from one of those to a
-  newer version needs one last uninstall.)
+- Open in Android Studio, or run `./gradlew :app:assembleRelease` with an Android SDK.
+- `./gradlew :core:test` runs the scoring tests without an Android SDK.
+- Every push to `main` builds in GitHub Actions, publishes a release with the APK, then takes fresh
+  screenshots and the demo GIF in an emulator ([`scripts/screenshots.sh`](scripts/screenshots.sh)).
 - **Signing**: CI signs with the release key from the `RELEASE_KEYSTORE_B64` and `RELEASE_KEY_PASSWORD`
   repository secrets. Without them it falls back to a throwaway debug key and warns.
-- **Locally**: open in Android Studio, or run `./gradlew :app:assembleRelease` with an Android SDK.
-  `./gradlew :core:test` runs the scoring tests without an Android SDK.
+
+Project layout: [`core/`](core/src/main/kotlin/com/vibestocks/core) is the pure-Kotlin engine (score,
+crash test, dividends, savings plan, fees, Yahoo parser), unit tested. [`app/`](app/src/main/java/com/vibestocks/app)
+is the Android app. The asset list and broker data live in [`assets.json`](app/src/main/assets/assets.json).
 
 Stack: Kotlin, Jetpack Compose (Material 3), OkHttp, kotlinx.serialization. minSdk 26 (Android 8).
 Titles and big numbers use [Space Grotesk](https://github.com/floriankarsten/space-grotesk)
-([SIL Open Font License](docs/licenses/SpaceGrotesk-OFL.txt)).
+([SIL Open Font License](docs/licenses/SpaceGrotesk-OFL.txt)). The banner's source is
+[`docs/readme/banner.html`](docs/readme/banner.html).

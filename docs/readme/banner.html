@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><!-- Source of banner.png. Render at 1280x420, device scale 2 (e.g. Playwright screenshot). --><head><meta charset="utf-8"><style>
+@font-face{font-family:SG;src:url(../../app/src/main/res/font/space_grotesk_bold.ttf);font-weight:700}
+@font-face{font-family:SG;src:url(../../app/src/main/res/font/space_grotesk_medium.ttf);font-weight:500}
+*{margin:0;box-sizing:border-box}
+body{width:1280px;height:420px;background:#05080d;font-family:SG,sans-serif;color:#eef2f8;overflow:hidden;position:relative}
+.bg{position:absolute;inset:0;background:
+ radial-gradient(600px 300px at 85% 60%,rgba(61,220,151,.18),transparent 70%),
+ radial-gradient(500px 260px at 10% 0%,rgba(157,176,255,.10),transparent 70%);}
+.grid{position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);background-size:40px 40px;mask-image:linear-gradient(90deg,transparent,#000 40%,#000)}
+.left{position:absolute;left:72px;top:78px}
+.brand{display:flex;align-items:center;gap:22px}
+.icon{width:92px;height:92px;border-radius:26px;background:#3ddc97;display:grid;place-items:center;box-shadow:0 12px 40px rgba(61,220,151,.35)}
+h1{font-size:76px;font-weight:700;letter-spacing:-2px}
+.tag{margin-top:22px;font-size:28px;font-weight:500;color:#c9d3e3;max-width:560px;line-height:1.25}
+.tag b{color:#3ddc97;font-weight:700}
+.pills{margin-top:28px;display:flex;gap:10px;flex-wrap:wrap;max-width:600px}
+.pill{font:500 17px SG;padding:8px 14px;border-radius:999px;background:#0e131c;border:1px solid #263247;color:#9aa6ba}
+.card{position:absolute;right:64px;top:62px;width:500px;height:296px;border-radius:28px;background:linear-gradient(180deg,#121a27,#0b111c);border:1px solid #222c3d;box-shadow:0 30px 80px rgba(0,0,0,.6);padding:26px 28px}
+.ct{display:flex;justify-content:space-between;align-items:flex-start}
+.n{font-size:26px;font-weight:700}.s{font-size:16px;color:#9aa6ba;margin-top:4px;font-weight:500}
+.g{color:#3ddc97;font-size:20px;font-weight:700;margin-top:10px}
+.ring{position:relative;width:86px;height:86px}
+.ring span{position:absolute;inset:0;display:grid;place-items:center;font-size:30px;font-weight:700}
+.mini{position:absolute;right:-28px;bottom:-34px;width:250px;border-radius:20px;background:#0e131c;border:1px solid #263247;padding:14px 16px;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.mini .l{font-size:13px;color:#9aa6ba;font-weight:500}.mini .v{font-size:22px;font-weight:700;margin-top:2px}
+</style></head><body><div class="bg"></div><div class="grid"></div>
+<div class="left">
+ <div class="brand"><div class="icon"><svg width="72" height="72" viewBox="0 0 108 108"><g transform="translate(54 54) scale(1.35) translate(-54 -54)"><path d="M25,66C32,54 38,54 44,62S56,67 62,55S73,37 83,37" fill="none" stroke="#0F172A" stroke-width="7" stroke-linecap="round"/></g></svg></div><h1>VibeStocks</h1></div>
+ <div class="tag">Stocks and ETFs ranked by <b>steady</b> <span style="white-space:nowrap">long-term</span> growth, not by hype.</div>
+ <div class="pills"><span class="pill">Score 0–100</span><span class="pill">Crash test</span><span class="pill">Dividends</span><span class="pill">Savings plan</span><span class="pill">Broker fees</span><span class="pill">Compare</span></div>
+</div>
+<div class="card">
+ <div class="ct"><div><div class="n">iShares Nasdaq 100</div><div class="s">SXRV.DE · ETF · 17 y</div><div class="g">+17.3 %/yr</div></div>
+ <div class="ring"><svg width="86" height="86" viewBox="0 0 86 86"><circle cx="43" cy="43" r="36" fill="none" stroke="#222c3d" stroke-width="7"/><circle cx="43" cy="43" r="36" fill="none" stroke="#3ddc97" stroke-width="7" stroke-linecap="round" stroke-dasharray="201.3 226.2" transform="rotate(-90 43 43)"/></svg><span>89</span></div></div>
+ <svg id="ch" width="444" height="150" style="margin-top:8px"></svg>
+ <div class="mini"><div class="l">Crash test</div><div class="v" style="font-size:18px">Dot-com · 2008 · Covid</div><div class="l" style="margin-top:6px">How deep it fell, how long the way back took</div></div>
+</div>
+<script>
+// deterministic smooth upward series with dips
+let s=7,r=()=>(s=(s*9301+49297)%233280)/233280,v=[],x=0.0;
+for(let i=0;i<90;i++){x+=0.012+(r()-0.45)*0.05; if(i>52&&i<57)x-=0.06; v.push(x)}
+const W=444,H=150,mn=Math.min(...v),mx=Math.max(...v);
+const pts=v.map((y,i)=>[i*W/(v.length-1),H-8-(y-mn)/(mx-mn)*(H-20)]);
+const d=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join('');
+document.getElementById('ch').innerHTML=`<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3ddc97" stop-opacity=".35"/><stop offset="1" stop-color="#3ddc97" stop-opacity="0"/></linearGradient></defs><path d="${d}L${W},${H}L0,${H}Z" fill="url(#f)"/><path d="${d}" fill="none" stroke="#3ddc97" stroke-width="3" stroke-linejoin="round"/>`;
+</script></body></html>
