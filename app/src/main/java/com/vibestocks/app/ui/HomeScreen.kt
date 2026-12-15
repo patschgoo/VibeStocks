@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
 
 /** Start screen: the watchlist as cards and the ready-made lists. */
 @Composable
-fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit, onRetry: () -> Unit) {
+fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit, onRetry: () -> Unit, onUpdate: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Scaffold(topBar = { ScreenTitle("Home", "Your watchlist and ready-made lists") }) { pad ->
         if (state.noData) {
@@ -43,6 +43,7 @@ fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) 
             return@Scaffold
         }
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            UpdateCard(state, onUpdate = onUpdate, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             StatusCard(state, onRetry = onRetry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             Text("Watchlist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
             val watched = state.rows.filter { it.asset.symbol in state.watchlist }

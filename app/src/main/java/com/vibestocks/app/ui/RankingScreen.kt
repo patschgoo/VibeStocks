@@ -151,6 +151,9 @@ fun RankingScreen(
     }
     if (showInfo) InfoDialog { showInfo = false }
     if (showSettings) SettingsDialog(
+        state = state,
+        onUpdate = vm::installUpdate,
+        onCheck = vm::checkForUpdate,
         classic = classic,
         onSetClassic = onSetClassic,
         onShowInfo = { showSettings = false; showInfo = true },
@@ -415,7 +418,15 @@ private fun NameTag(text: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingsDialog(classic: Boolean, onSetClassic: (Boolean) -> Unit, onShowInfo: () -> Unit, onDismiss: () -> Unit) {
+private fun SettingsDialog(
+    state: UiState,
+    onUpdate: () -> Unit,
+    onCheck: () -> Unit,
+    classic: Boolean,
+    onSetClassic: (Boolean) -> Unit,
+    onShowInfo: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
@@ -431,6 +442,26 @@ private fun SettingsDialog(classic: Boolean, onSetClassic: (Boolean) -> Unit, on
                     modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
                 )
                 Segmented(listOf(false, true), classic, label = { if (it) "Classic" else "Cards" }, onPick = onSetClassic)
+                HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
+                Text("App version ${state.appVersion}", style = MaterialTheme.typography.titleSmall)
+                val release = state.newVersion
+                Text(
+                    when {
+                        state.updateError != null -> state.updateError
+                        state.updating && release != null -> "Installing version ${release.name}…"
+                        release != null -> "Version ${release.name} is ready."
+                        state.updateChecked -> "You have the latest version."
+                        else -> "Checking for updates…"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.updateError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
+                )
+                if (release != null && !state.updating) {
+                    androidx.compose.material3.Button(onClick = onUpdate) { Text("Update now") }
+                } else if (release == null) {
+                    androidx.compose.material3.OutlinedButton(onClick = onCheck) { Text("Check for updates") }
+                }
             }
         },
     )
