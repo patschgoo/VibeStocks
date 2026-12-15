@@ -1,0 +1,150 @@
+package com.vibestocks.core
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import com.vibestocks.core.Ranked.r
+import com.vibestocks.core.Ranked.sig
+import kotlin.math.roundToLong
+
+/**
+ * The big, ready-ranked list: built every night on GitHub (see the ranker module) and downloaded
+ * by the app as one small file, so the phone never has to fetch thousands of price histories.
+ * Field names are short to keep the file small.
+ */
+@Serializable
+data class RankedFile(
+    /** Format version; the app ignores files with a newer major format. */
+    @SerialName("v") val version: Int = 1,
+    /** When the file was built, epoch milliseconds. */
+    @SerialName("b") val built: Long,
+    /** Euros per one unit of each currency, e.g. "USD" to 0.95. */
+    @SerialName("fx") val fx: Map<String, Double> = emptyMap(),
+    @SerialName("a") val assets: List<RankedAsset>,
+)
+
+@Serializable
+data class RankedAsset(
+    @SerialName("s") val symbol: String,
+    @SerialName("n") val name: String,
+    @SerialName("i") val isin: String? = null,
+    @SerialName("t") val type: AssetType = AssetType.STOCK,
+    @SerialName("r") val region: String? = null,
+    /** Broker ids if known by hand; empty = broker rules decide; ["-"] = not at the usual German brokers. */
+    @SerialName("k") val brokers: List<String> = emptyList(),
+    /** Listing currency after minor units are fixed (GBP, not GBp). */
+    @SerialName("c") val currency: String? = null,
+    /** Latest traded price per share in [currency]. */
+    @SerialName("p") val price: Double? = null,
+    /** Epoch day of the first point in [spark]. */
+    @SerialName("d0") val sparkStart: Long = 0,
+    /** Up to 60 month-end total-return closes, oldest first (about one month apart). */
+    @SerialName("sp") val spark: List<Double> = emptyList(),
+    @SerialName("m") val metrics: RankedMetrics? = null,
+    @SerialName("dv") val dividends: RankedDividends? = null,
+    /** Epoch day these numbers were last refreshed. */
+    @SerialName("u") val updated: Long = 0,
+    /** Belongs to the slowly refreshed long tail rather than the core list. */
+    @SerialName("x") val extended: Boolean = false,
+) {
+    fun toAsset() = Asset(symbol = symbol, name = name, isin = isin, type = type, brokers = brokers, region = region)
+
+    /** The mini chart's points, rebuilt from [spark]. */
+    fun sparkPoints(): List<PricePoint> = spark.mapIndexed { i, v -> PricePoint(sparkStart + i * 30L, v) }
+}
+
+/** The scalar part of [Metrics]; calendar years and daily figures are left out to keep the file small. */
+@Serializable
+data class RankedMetrics(
+    val y: Double,
+    val g: Double,
+    val tr: Double,
+    val py: Double,
+    val fy: Int,
+    val pm: Double,
+    val p5: Double? = null,
+    val w5: Double? = null,
+    val dd: Double,
+    val rec: Int,
+    val open: Boolean = false,
+    val cd: Double = 0.0,
+    val r2: Double,
+    val vol: Double,
+) {
+    fun toMetrics() = Metrics(
+        years = y, cagr = g, totalReturn = tr, yearReturns = emptyList(), positiveYears = py, fullYears = fy,
+        positiveMonths = pm, positiveDays = null, positive5y = p5, worst5yCagr = w5, maxDrawdown = dd,
+        longestRecoveryMonths = rec, stillRecovering = open, currentDrawdown = cd, trendR2 = r2, volatility = vol,
+    )
+
+    companion object {
+        fun of(m: Metrics) = RankedMetrics(
+            y = r(m.years), g = r(m.cagr), tr = r(m.totalReturn), py = r(m.positiveYears), fy = m.fullYears,
+            pm = r(m.positiveMonths), p5 = m.positive5y?.let(::r), w5 = m.worst5yCagr?.let(::r), dd = r(m.maxDrawdown),
+            rec = m.longestRecoveryMonths, open = m.stillRecovering, cd = r(m.currentDrawdown), r2 = r(m.trendR2), vol = r(m.volatility),
+        )
+    }
+}
+
+@Serializable
+data class RankedDividends(
+    val y: Double? = null,
+    val l: Double,
+    val n: Int,
+    val g: Double? = null,
+    val ry: Int = 0,
+    val pg: Double? = null,
+) {
+    fun toStats() = DividendStats(yield = y, last12m = l, paymentsPerYear = n, yearly = emptyList(), growth = g, raisedYears = ry, priceGrowth = pg)
+
+    companion object {
+        fun of(d: DividendStats) = RankedDividends(d.yield?.let(::r), sig(d.last12m), d.paymentsPerYear, d.growth?.let(::r), d.raisedYears, d.priceGrowth?.let(::r))
+    }
+}
+
+object Ranked {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = false }
+
+    fun encode(f: RankedFile): String = json.encodeToString(RankedFile.serializer(), f)
+    fun decode(text: String): RankedFile = json.decodeFromString(RankedFile.serializer(), text)
+
+    /** Summarizes one downloaded history; null when it has no usable prices. */
+    fun summarize(
+        asset: Asset,
+        h: PriceHistory,
+        today: Long,
+        extended: Boolean = false,
+    ): RankedAsset? {
+        val months = MetricsCalculator.toMonthEnds(h.monthly)
+        if (months.isEmpty()) return null
+        val m = MetricsCalculator.compute(h)
+        val d = runCatching { Dividends.compute(h) }.getOrNull()
+        val spark = months.takeLast(60)
+        val last = h.monthly.maxByOrNull { it.epochDay }
+        return RankedAsset(
+            symbol = asset.symbol,
+            name = asset.name,
+            isin = asset.isin,
+            type = asset.type,
+            region = asset.region,
+            brokers = asset.brokers,
+            currency = h.currency,
+            price = last?.shownPrice?.let(::sig),
+            sparkStart = spark.first().epochDay,
+            spark = spark.map { sig(it.close) },
+            metrics = m?.let(RankedMetrics::of),
+            dividends = d?.let(RankedDividends::of),
+            updated = today,
+            extended = extended,
+        )
+    }
+
+    /** Four decimals: plenty for percentages kept as fractions. */
+    fun r(v: Double): Double = if (v.isFinite()) (v * 10_000).roundToLong() / 10_000.0 else 0.0
+
+    /** Five significant digits: plenty for a price or a chart point. */
+    fun sig(v: Double): Double {
+        if (v == 0.0 || !v.isFinite()) return 0.0
+        return java.math.BigDecimal(v).round(java.math.MathContext(5)).toDouble()
+    }
+}

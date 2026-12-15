@@ -27,6 +27,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "VibeStocks"
 include(":core")
+include(":ranker")
 
 // The Android app needs an Android SDK. Skip it on machines without one so the
 // pure-Kotlin scoring engine (:core) can still be built and tested anywhere.

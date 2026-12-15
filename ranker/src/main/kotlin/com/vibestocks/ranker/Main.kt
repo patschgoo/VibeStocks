@@ -1,0 +1,275 @@
+package com.vibestocks.ranker
+
+import com.vibestocks.core.Asset
+import com.vibestocks.core.AssetType
+import com.vibestocks.core.PriceHistory
+import com.vibestocks.core.Ranked
+import com.vibestocks.core.RankedAsset
+import com.vibestocks.core.RankedFile
+import com.vibestocks.core.UniverseParser
+import com.vibestocks.core.YahooParser
+import java.io.File
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.time.Duration
+import java.time.LocalDate
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+
+/**
+ * Builds ranking.json.gz: every stock and ETF of the core list refreshed each night, plus a batch of
+ * the long tail (all US stocks, all developed and emerging market stocks iShares holds) refreshed in
+ * turns, so Yahoo never sees a burst of requests.
+ *
+ * Usage: ranker --curated assets.json --out ranking.json.gz [--previous old.json.gz] [--minutes 150]
+ *        [--extended 2500] [--rate 3]
+ */
+fun main(args: Array<String>) {
+    val opt = args.toList().zipWithNext().filter { it.first.startsWith("--") }.associate { it.first.drop(2) to it.second }
+    val curated = File(opt["curated"] ?: "app/src/main/assets/assets.json")
+    val out = File(opt["out"] ?: "ranking.json.gz")
+    val previous = opt["previous"]?.let(::File)?.takeIf { it.exists() && it.length() > 0 }
+    val minutes = opt["minutes"]?.toLong() ?: 150
+    val extendedBatch = opt["extended"]?.toInt() ?: 2500
+    val rate = opt["rate"]?.toDouble() ?: 3.0
+    Ranker(curated, out, previous, minutes, extendedBatch, rate).run()
+}
+
+class Ranker(
+    private val curatedFile: File,
+    private val out: File,
+    private val previousFile: File?,
+    minutes: Long,
+    private val extendedBatch: Int,
+    rate: Double,
+) {
+    private val started = System.currentTimeMillis()
+    private val deadline = started + minutes * 60_000
+    private val http = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(20))
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build()
+    private val gapMs = (1000 / rate).toLong()
+    private val today = LocalDate.now().toEpochDay()
+    private val busyStreak = AtomicInteger()
+    @Volatile private var blocked = false
+
+    fun run() {
+        val candidates = universe()
+        val prev = previousFile?.let { f ->
+            runCatching { Ranked.decode(GZIPInputStream(f.inputStream()).bufferedReader().readText()) }
+                .onFailure { log("Previous file unreadable: ${it.message}") }.getOrNull()
+        }
+        val prevBy = prev?.assets?.associateBy { it.symbol }.orEmpty()
+        log("Previous file: ${prevBy.size} assets")
+
+        val fx = fx(prev?.fx.orEmpty())
+        log("FX: ${fx.size} currencies")
+
+        val core = candidates.filter { !it.extended }
+        // Long tail: never fetched first, then the longest ago.
+        val ext = candidates.filter { it.extended }
+            .sortedBy { prevBy[it.asset.symbol]?.updated ?: Long.MIN_VALUE }
+            .take(extendedBatch)
+        val fresh = fetchAll(core, "core") + fetchAll(ext, "long tail")
+
+        val bySymbol = LinkedHashMap<String, RankedAsset>()
+        val wanted = candidates.associateBy { it.asset.symbol }
+        for (c in candidates) {
+            val r = fresh[c.asset.symbol] ?: prevBy[c.asset.symbol]?.withAsset(c) ?: continue
+            bySymbol[c.asset.symbol] = r
+        }
+        // A source that failed tonight must not wipe its assets: keep last month's numbers.
+        for ((s, r) in prevBy) if (s !in bySymbol && s !in wanted && today - r.updated <= 30) bySymbol[s] = r
+        val assets = bySymbol.values.filter { it.spark.size >= 2 }
+        val file = RankedFile(built = System.currentTimeMillis(), fx = fx, assets = assets)
+        GZIPOutputStream(out.outputStream()).bufferedWriter().use { it.write(Ranked.encode(file)) }
+
+        val scored = assets.count { it.metrics != null }
+        val fresh24 = assets.count { it.updated == today }
+        val summary = """
+            |Assets in file: ${assets.size} (${assets.count { !it.extended }} core, ${assets.count { it.extended }} long tail)
+            |Scored (2+ years of history): $scored
+            |Refreshed tonight: $fresh24 of ${core.size + ext.size} tried${if (blocked) " (stopped early: Yahoo kept saying busy)" else ""}
+            |Long tail still never loaded: ${candidates.count { it.extended && it.asset.symbol !in bySymbol }}
+            |File size: ${out.length() / 1024} KB, took ${(System.currentTimeMillis() - started) / 60_000} min
+        """.trimMargin()
+        log(summary)
+        System.getenv("GITHUB_STEP_SUMMARY")?.let { File(it).appendText("## Ranked list\n\n```\n$summary\n```\n") }
+    }
+
+    /** Keeps names, types and broker hints from tonight's sources over the stored ones. */
+    private fun RankedAsset.withAsset(c: Candidate) =
+        copy(name = c.asset.name.takeIf { it.isNotBlank() } ?: name, type = c.asset.type, isin = c.asset.isin ?: isin,
+            region = c.asset.region ?: region, brokers = c.asset.brokers, extended = c.extended)
+
+    // ---------- universe ----------
+
+    private fun universe(): List<Candidate> {
+        val list = ArrayList<Candidate>()
+        val curated = UniverseParser.parse(curatedFile.readText()).assets
+        list += curated.map { Candidate(it, false, "curated") }
+        log("Curated: ${curated.size}")
+
+        fun ishares(name: String, url: String, extended: Boolean) {
+            val unmapped = mutableMapOf<String, Int>()
+            val got = runCatching { Sources.parseIShares(get(url, csv = true), unmapped) }
+                .onFailure { log("$name: download failed: ${it.message}") }.getOrDefault(emptyList())
+            log("$name: ${got.size} equities" + if (unmapped.isNotEmpty()) ", unmapped exchanges: " + unmapped.entries.sortedByDescending { it.value }.take(12).joinToString { "${it.key}=${it.value}" } else "")
+            list += got.map { Candidate(it, extended, name) }
+        }
+        ishares("S&P 500 (IVV)", ISHARES.format("239726", "ishares-core-sp-500-etf", "IVV"), false)
+        ishares("MSCI World (URTH)", ISHARES.format("239696", "ishares-msci-world-etf", "URTH"), false)
+
+        val xetra = runCatching { xetraRows() }.onFailure { log("Xetra: failed: ${it.message}") }.getOrDefault(emptyList())
+        if (xetra.isNotEmpty()) {
+            log("Xetra: ${xetra.size} instruments; types: " + xetra.groupingBy { it.type }.eachCount().entries.sortedByDescending { it.value }.take(15).joinToString { "${it.key}=${it.value}" })
+            log("Xetra groups: " + xetra.groupingBy { it.group }.eachCount().entries.sortedByDescending { it.value }.take(25).joinToString { "${it.key}=${it.value}" })
+            val etfs = xetra.filter(Sources::isEtf)
+            val shares = xetra.filter { Sources.isShare(it) && it.isin.startsWith("DE") }
+            val haveGroups = shares.any(Sources::inDaxFamily)
+            log("Xetra: ${etfs.size} ETFs, ${shares.size} German shares (DAX family known: $haveGroups)")
+            list += etfs.map { Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.ETF, region = "EU"), false, "Xetra ETFs") }
+            list += shares.map {
+                Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.STOCK, region = "DE"),
+                    haveGroups && !Sources.inDaxFamily(it), "Xetra shares")
+            }
+        }
+        ishares("US total market (ITOT)", ISHARES.format("239724", "ishares-core-sp-total-us-stock-market-etf", "ITOT"), true)
+        ishares("World ex US (IXUS)", ISHARES.format("244048", "ishares-core-msci-total-international-stock-etf", "IXUS"), true)
+
+        // First source wins: curated names and ISINs beat the lists.
+        val seen = HashSet<String>()
+        val unique = list.filter { seen.add(it.asset.symbol.uppercase()) }
+        log("Universe: ${unique.size} (${unique.count { !it.extended }} core, ${unique.count { it.extended }} long tail)")
+        return unique
+    }
+
+    private fun xetraRows(): List<Sources.XetraRow> {
+        for (page in XETRA_PAGES) {
+            val html = runCatching { get(page) }.getOrNull() ?: continue
+            val link = Sources.xetraCsvLink(html) ?: continue
+            log("Xetra list: $link")
+            return Sources.parseXetra(get(link, csv = true))
+        }
+        throw IllegalStateException("no link to allTradableInstruments.csv found")
+    }
+
+    // ---------- prices ----------
+
+    private fun fx(previous: Map<String, Double>): Map<String, Double> {
+        val out = HashMap<String, Double>(previous)
+        out["EUR"] = 1.0
+        for (cur in CURRENCIES) {
+            val rate = runCatching { YahooParser.parseChart(yahoo(YahooParser.chartUrl("EUR$cur=X", "5d", "1d"))).points.lastOrNull()?.close }.getOrNull()
+            if (rate != null && rate > 0) out[cur] = Ranked.sig(1 / rate)
+            pause()
+        }
+        return out
+    }
+
+    private fun fetchAll(list: List<Candidate>, label: String): Map<String, RankedAsset> {
+        val result = java.util.concurrent.ConcurrentHashMap<String, RankedAsset>()
+        val done = AtomicInteger()
+        val failed = AtomicInteger()
+        val pool = Executors.newFixedThreadPool(3)
+        val next = AtomicInteger()
+        val lock = Object()
+        var lastStart = 0L
+        repeat(3) {
+            pool.submit {
+                while (true) {
+                    val i = next.getAndIncrement()
+                    if (i >= list.size || blocked || System.currentTimeMillis() > deadline) break
+                    // Global pacing: at most `rate` requests a second across all threads.
+                    synchronized(lock) {
+                        val wait = lastStart + gapMs - System.currentTimeMillis()
+                        if (wait > 0) Thread.sleep(wait)
+                        lastStart = System.currentTimeMillis()
+                    }
+                    val c = list[i]
+                    try {
+                        val h = history(c.asset.symbol)
+                        val named = c.asset.copy(name = if (c.source == "curated") c.asset.name else h.name?.takeIf { it.isNotBlank() } ?: c.asset.name)
+                        Ranked.summarize(named, h, today, c.extended)?.let { result[c.asset.symbol] = it }
+                    } catch (e: Exception) {
+                        failed.incrementAndGet()
+                        if (failed.get() <= 25) log("  ${c.asset.symbol}: ${e.message}")
+                    }
+                    val n = done.incrementAndGet()
+                    if (n % 250 == 0) log("$label: $n of ${list.size}, ${failed.get()} failed")
+                }
+            }
+        }
+        pool.shutdown()
+        pool.awaitTermination(1, java.util.concurrent.TimeUnit.DAYS)
+        log("$label: ${result.size} refreshed, ${failed.get()} failed, ${list.size - done.get()} not tried")
+        return result
+    }
+
+    private fun history(symbol: String): PriceHistory {
+        val chart = try {
+            YahooParser.parseChart(yahoo(YahooParser.chartUrl(symbol, "max", "1mo")))
+        } catch (e: YahooParser.YahooException) {
+            YahooParser.parseChart(yahoo(YahooParser.chartUrl(symbol, "max", "1mo", explicitPeriod = false)))
+        }
+        return PriceHistory(symbol, chart.currency, chart.name, chart.points, emptyList(), chart.dividends)
+    }
+
+    /** A Yahoo request with backoff; after many "busy" answers in a row the run stops asking. */
+    private fun yahoo(url: String): String {
+        var attempt = 0
+        while (true) {
+            if (blocked) throw IllegalStateException("stopped: Yahoo busy")
+            val resp = runCatching { send(url) }.getOrNull()
+            if (resp != null && (resp.statusCode() == 200 || (resp.statusCode() == 404 && resp.body().contains("\"chart\"")))) {
+                busyStreak.set(0)
+                return resp.body()
+            }
+            val code = resp?.statusCode() ?: -1
+            if (code in 400..499 && code != 429) throw IllegalStateException("HTTP $code")
+            if (busyStreak.incrementAndGet() > 40) { blocked = true; log("Yahoo keeps refusing (HTTP $code); stopping for tonight") }
+            if (attempt >= 3) throw IllegalStateException("HTTP $code after retries")
+            attempt++
+            Thread.sleep(5_000L * attempt * attempt)
+        }
+    }
+
+    private fun send(url: String, csv: Boolean = false): HttpResponse<String> {
+        val req = HttpRequest.newBuilder(URI(url))
+            .timeout(Duration.ofSeconds(40))
+            .header("User-Agent", UA)
+            .header("Accept", if (csv) "text/csv,text/plain,*/*" else "application/json,text/html,*/*")
+            .GET().build()
+        return http.send(req, HttpResponse.BodyHandlers.ofString())
+    }
+
+    private fun get(url: String, csv: Boolean = false): String {
+        val r = send(url, csv)
+        if (r.statusCode() != 200) throw IllegalStateException("HTTP ${r.statusCode()} for $url")
+        return r.body()
+    }
+
+    private fun pause() = Thread.sleep(gapMs)
+
+    private fun log(s: String) = println("[${(System.currentTimeMillis() - started) / 1000}s] $s")
+
+    companion object {
+        const val UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
+        const val ISHARES = "https://www.ishares.com/us/products/%1\$s/%2\$s/1467271812596.ajax?fileType=csv&fileName=%3\$s_holdings&dataType=fund"
+        val XETRA_PAGES = listOf(
+            "https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra/all-tradable-instruments",
+            "https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra",
+            "https://www.xetra.com/xetra-de/instrumente/alle-handelbaren-instrumente",
+        )
+        val CURRENCIES = listOf(
+            "USD", "GBP", "CHF", "JPY", "CAD", "AUD", "HKD", "SGD", "SEK", "NOK", "DKK", "ILS", "NZD", "PLN",
+            "KRW", "TWD", "INR", "CNY", "BRL", "ZAR", "MXN", "SAR", "HUF", "CZK", "TRY", "IDR", "THB", "MYR",
+            "CLP", "PHP", "QAR", "AED", "KWD", "PEN", "COP", "EGP", "ISK",
+        )
+    }
+}

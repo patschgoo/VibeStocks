@@ -1,0 +1,57 @@
+name: Ranked list
+
+# Every night: rank the big list of stocks and ETFs and publish it as ranking.json.gz on the
+# "data" pre-release, where the app downloads it. The core list (S&P 500, MSCI World, DAX family,
+# all ETFs on Xetra) is refreshed in full each night; the long tail (all US stocks, the rest of the
+# world) a batch at a time, so Yahoo never sees a big burst.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      extended:
+        description: "Long-tail assets to refresh in this run"
+        default: "2500"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ranking
+  cancel-in-progress: false
+
+jobs:
+  rank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 220
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Fetch last night's list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p prev
+          gh release download data -p ranking.json.gz -D prev || echo "No earlier list yet"
+      - name: Rank
+        run: |
+          # No Android SDK needed here: leave the app module out of the build.
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew :ranker:run --console=plain --args="\
+            --curated $PWD/app/src/main/assets/assets.json \
+            --previous $PWD/prev/ranking.json.gz \
+            --out $PWD/ranking.json.gz \
+            --minutes 190 \
+            --extended ${{ github.event.inputs.extended || '2500' }}"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view data > /dev/null 2>&1; then
+            gh release create data --prerelease --latest=false --title "Ranked list (data for the app)" \
+              --notes "Rebuilt every night by the Ranked list workflow. The app downloads ranking.json.gz from here. Not an app version."
+          fi
+          gh release upload data ranking.json.gz --clobber

@@ -44,6 +44,7 @@ object YahooParser {
         val (currency, scale) = when (rawCurrency) {
             "GBp", "GBX" -> "GBP" to 0.01
             "ZAc" -> "ZAR" to 0.01
+            "ILA" -> "ILS" to 0.01
             else -> rawCurrency to 1.0
         }
         // Yahoo stamps bars at the exchange's local time (monthly bars at local midnight), so a bar
