@@ -105,6 +105,8 @@ fun Sparkline(points: List<PricePoint>, modifier: Modifier = Modifier, months: I
 fun QuarterBars(quarters: List<com.vibestocks.core.Quarters.Quarter>, modifier: Modifier = Modifier, count: Int = 12) {
     val values = remember(quarters, count) { quarters.takeLast(count).map { it.change } }
     if (values.isEmpty()) { Box(modifier); return }
+    val up = Positive
+    val down = Negative
     Canvas(modifier) {
         val slot = size.width / count
         val gap = (slot * 0.25f).coerceAtMost(2.dp.toPx())
@@ -113,7 +115,7 @@ fun QuarterBars(quarters: List<com.vibestocks.core.Quarters.Quarter>, modifier: 
         values.forEachIndexed { i, v ->
             val h = ((kotlin.math.abs(v) / cap).coerceAtMost(1.0) * size.height).toFloat().coerceAtLeast(2.dp.toPx())
             drawRect(
-                if (v >= 0) Positive else Negative,
+                if (v >= 0) up else down,
                 topLeft = androidx.compose.ui.geometry.Offset((start + i) * slot + gap / 2, size.height - h),
                 size = androidx.compose.ui.geometry.Size(slot - gap, h),
             )
