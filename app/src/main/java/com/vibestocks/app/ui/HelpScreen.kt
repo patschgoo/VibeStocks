@@ -1,0 +1,335 @@
+package com.vibestocks.app.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Leaderboard
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StackedLineChart
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import com.vibestocks.app.R
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+/** The topics on the Help screen. Each opens a page of short paragraphs. */
+enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector, val body: List<String>) {
+    SCORE(
+        "The score", "What the 0–100 means, point by point", Icons.Default.Leaderboard,
+        listOf(
+            "The score rewards stocks and ETFs that grew fast AND steadily. It is made of six parts:",
+            "• Growth, 30 points: growth per year with dividends reinvested (CAGR). 0 %/yr gets nothing, 15 %/yr or more gets all 30.\n" +
+                "• Steadiness, 20 points: how closely the price follows a straight upward line on a log chart (R²). 1.0 is perfectly steady.\n" +
+                "• Positive years, 15 points: the share of full calendar years that ended higher.\n" +
+                "• Positive 5-year periods, 15 points: the share of all 5-year windows that ended higher.\n" +
+                "• Positive months, 10 points: 50 % of months up gets nothing, 75 % or more gets all 10.\n" +
+                "• Max drop, 10 points: no drop gets all 10, a fall of 60 % or worse gets nothing.",
+            "A short track record proves less, so histories under 10 years are scaled down a little (×0.85 at 2 years, up to ×1.0 at 10 years). Under 2 years of history an asset is shown but not scored.",
+            "On any detail page, the Score breakdown card shows each part. Tap ⓘ next to a number to see what it means for that asset.",
+        ),
+    ),
+    CRASH(
+        "Crash test", "How deep it fell and how long it took to recover", Icons.AutoMirrored.Filled.TrendingDown,
+        listOf(
+            "The crash test lists every fall of 15 % or more from a high, on month-end prices. Each one is named by the crisis it bottomed in: the dot-com bubble, the financial crisis, the Covid crash and so on.",
+            "For each fall you see how deep it went, how the MSCI World did over the same months, and how long it took to get back to the old high (or that it hasn't yet).",
+            "Open it from the Crash test card on a detail page. The card's line shows how far below its last high the price was over time.",
+        ),
+    ),
+    DIVIDENDS(
+        "Dividends", "Yield, payout growth, years raised", Icons.Default.Payments,
+        listOf(
+            "Yield is what was paid per share over the last 12 months, divided by today's price.",
+            "“Raised in a row” counts the calendar years in which the usual payment went up compared with the year before. A payment that slips into January doesn't count as a cut.",
+            "One-off special dividends (over 3× the usual payment) are left out. Withholding tax is not taken off.",
+            "Funds that keep their income (Acc) say “Reinvests”: the payouts are already inside their price. Sort the ranking by dividend yield or dividend growth to find payers.",
+        ),
+    ),
+    BROKERS(
+        "Brokers and fees", "Where to buy it and what an order costs", Icons.Default.AccountBalance,
+        listOf(
+            "Pick a broker above the ranking to see only what it likely sells. Brokers don't publish full lists, so this is estimated from what each one generally offers (US stocks, European stocks, UCITS ETFs, US ETFs). Check in the broker's app before buying.",
+            "Fees were looked up by hand for 27 brokers. Settings → Compare broker fees ranks them by what one order of 500 €, 1,000 € or 5,000 € costs, with the savings plan fee, custody and the main catch. A detail page lists the brokers for that asset, cheapest first.",
+        ),
+    ),
+    DATA(
+        "Prices and data", "Yahoo Finance, offline use, currencies", Icons.Default.CloudDownload,
+        listOf(
+            "Prices come from Yahoo Finance: end of day, adjusted for splits and dividends, in each listing's own currency (a US stock in USD, a Xetra ETF in EUR). Currency moves are not included.",
+            "Prices are saved for 24 hours, so the app also works offline. A card on Home and Ranking says when assets couldn't load, and Retry tries again.",
+            "Search with + to add any stock or ETF Yahoo knows, by name, symbol or ISIN. Adding and removing can be undone.",
+        ),
+    ),
+    UPDATES(
+        "Updates", "New versions from inside the app", Icons.Default.SystemUpdate,
+        listOf(
+            "The app checks for a new version when it opens. A card on Home (and Settings) says when one is ready: one tap downloads and installs it, and the app says “Updated to …” after the restart.",
+            "Your watchlist, added assets and settings stay. Every version is also on the project's GitHub Releases page.",
+        ),
+    ),
+}
+
+private val FAQ = listOf(
+    "Why is my stock not in the ranking?" to
+        "The ranking starts with History ≥ 5 y, so younger listings are hidden. Set the history filter lower, or tap + to add any stock or ETF by name, symbol or ISIN.",
+    "Where do the prices come from?" to
+        "Yahoo Finance, end of day, in each listing's own currency. Saved for 24 hours, so the app also works offline.",
+    "Can I buy it at my broker?" to
+        "Pick your broker above the ranking. Availability is estimated from what each broker usually offers, so check in its app.",
+    "Why do two growth numbers differ?" to
+        "Growth per year includes reinvested dividends. Switch the chart to “Price” to see the price alone.",
+    "How do I keep an eye on a few?" to
+        "Tap the star on a detail page. Starred assets show on Home and under the Watchlist chip.",
+    "Is this investment advice?" to
+        "No. The app shows how things did in the past, which doesn't predict the future.",
+)
+
+/** Help: topic cards, then common questions. A topic opens its own page. */
+@Composable
+fun HelpScreen(onBack: () -> Unit) {
+    var topic by rememberSaveable { mutableStateOf<HelpTopic?>(null) }
+    val open = topic
+    if (open != null) {
+        BackHandler { topic = null }
+        TopicPage(open, onBack = { topic = null })
+        return
+    }
+    val c = MaterialTheme.colorScheme
+    Scaffold(
+        topBar = {
+            ScreenTitle(
+                "Help",
+                "How VibeStocks works",
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            )
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            HelpTopic.entries.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { t -> TopicCard(t, Modifier.weight(1f)) { topic = t } }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+            Text("Common questions", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 10.dp, bottom = 8.dp))
+            Surface(shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    FAQ.forEachIndexed { i, (q, a) ->
+                        if (i > 0) HorizontalDivider(color = c.outlineVariant)
+                        Question(q, a)
+                    }
+                }
+            }
+            Text(
+                "Display only, not financial advice. Past performance does not predict future returns.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.padding(top = 14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopicCard(t: HelpTopic, modifier: Modifier, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = c.surfaceContainer, modifier = modifier.heightIn(min = 124.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.size(36.dp).background(c.primaryContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                Icon(t.icon, null, tint = c.onPrimaryContainer, modifier = Modifier.size(20.dp))
+            }
+            Text(t.title, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(t.blurb, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun Question(q: String, a: String) {
+    var open by rememberSaveable(q) { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().animateContentSize().clickable(role = Role.Button) { open = !open }.padding(vertical = 14.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(q, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Hide answer" else "Show answer")
+        }
+        if (open) Text(a, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+@Composable
+private fun TopicPage(t: HelpTopic, onBack: () -> Unit) {
+    Scaffold(
+        topBar = {
+            ScreenTitle(
+                t.title,
+                t.blurb,
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            )
+        },
+    ) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    t.body.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+    }
+}
+
+/** A small ⓘ that opens an explanation. */
+@Composable
+fun InfoButton(contentDescription: String, onClick: () -> Unit) {
+    Icon(
+        Icons.Outlined.Info,
+        contentDescription,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick).padding(4.dp).size(16.dp),
+    )
+}
+
+/** Three welcome pages on the very first start. */
+@Composable
+fun WelcomeScreen(onDone: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val pages = listOf(
+        Triple(
+            "Find the steady growers",
+            "VibeStocks ranks stocks and ETFs by how fast and how steadily they grew. One score from 0 to 100, explained point by point.",
+            listOf(
+                Triple(Icons.Default.Leaderboard, "Ranking", "The best steady growers first. Tap one for its page."),
+                Triple(Icons.AutoMirrored.Filled.TrendingDown, "Crash test", "How deep it fell in crises, and how long it took to recover."),
+                Triple(Icons.Default.Star, "Watchlist", "Star what you like, it shows on Home."),
+            ),
+        ),
+        Triple(
+            "Every number explained",
+            "Each detail page shows the chart, every year and month, dividends and where to buy it.",
+            listOf(
+                Triple(Icons.AutoMirrored.Filled.ShowChart, "Drag the chart", "Read the price on any date, or tap two dates to compare them."),
+                Triple(Icons.Outlined.Info, "Tap ⓘ", "Next to a number, it says what it means for that asset."),
+                Triple(Icons.Default.Payments, "Dividends and fees", "Yield, payout growth, and what an order costs at 27 brokers."),
+            ),
+        ),
+        Triple(
+            "Try things out",
+            "Prices are loading in the background. Meanwhile, here's what else is in the app.",
+            listOf(
+                Triple(Icons.Default.StackedLineChart, "Compare", "Up to four side by side, from the same start."),
+                Triple(Icons.Default.Savings, "Plan", "What a monthly amount would have become."),
+                Triple(Icons.Outlined.Info, "Help", "The ? on Home answers the common questions."),
+            ),
+        ),
+    )
+    val pager = rememberPagerState { pages.size }
+    val scope = rememberCoroutineScope()
+    Surface(Modifier.fillMaxSize(), color = c.background) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+            HorizontalPager(pager, Modifier.weight(1f)) { i ->
+                val (title, text, points) = pages[i]
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(32.dp))
+                    // The app icon: the wave on mint.
+                    Box(Modifier.size(96.dp).background(Color(0xFF3DDC97), RoundedCornerShape(28.dp)), contentAlignment = Alignment.Center) {
+                        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(132.dp))
+                    }
+                    Spacer(Modifier.height(26.dp))
+                    Text(title, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 34.sp, textAlign = TextAlign.Center)
+                    Text(text, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
+                    Spacer(Modifier.height(32.dp))
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        points.forEach { (icon, head, line) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(40.dp).background(c.primaryContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                                    Icon(icon, null, tint = c.onPrimaryContainer, modifier = Modifier.size(22.dp))
+                                }
+                                Column(Modifier.padding(start = 14.dp)) {
+                                    Text(head, fontWeight = FontWeight.SemiBold)
+                                    Text(line, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = onDone) { Text("Skip", color = c.onSurfaceVariant) }
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center) {
+                    repeat(pages.size) { i ->
+                        Box(
+                            Modifier.padding(3.dp).height(8.dp).width(if (i == pager.currentPage) 22.dp else 8.dp)
+                                .background(if (i == pager.currentPage) c.primary else c.outlineVariant, CircleShape),
+                        )
+                    }
+                }
+                val last = pager.currentPage == pages.size - 1
+                Button(onClick = { if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) {
+                    Text(if (last) "Start" else "Next")
+                }
+            }
+        }
+    }
+}

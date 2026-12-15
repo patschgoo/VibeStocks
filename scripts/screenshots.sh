@@ -138,6 +138,17 @@ if adb pull /sdcard/demo.mp4 /tmp/demo.mp4 && command -v ffmpeg > /dev/null; the
 else
   echo "No demo recording"
 fi
+
+# Help: the welcome pages of a first start, the Help screen, and the ⓘ explanation of a number.
+adb shell am start -S -W -n $PKG --es welcome 1 --es theme dark
+sleep 10
+shot welcome
+adb shell am start -S -W -n $PKG --es help 1 --es theme dark
+sleep 10
+shot help
+adb shell am start -S -W -n $PKG --es symbol MSFT --es explain MAX_DROP --es theme dark
+sleep 15
+shot explain
 ls -la "$OUT"
 
 # Print any download or scoring failures into the CI log, so a failing asset is named there.

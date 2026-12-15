@@ -87,9 +87,10 @@ fun RankingScreen(
     onOpen: (String) -> Unit,
     /** Opens the broker fee comparison. */
     onOpenFees: () -> Unit = {},
+    /** Opens the Help screen. */
+    onOpenHelp: () -> Unit = {},
 ) {
     var showSettings by remember { mutableStateOf(false) }
-    var showInfo by remember { mutableStateOf(false) }
     var showAdd by remember { mutableStateOf(false) }
     val visible = state.visible
     val listState = rememberLazyListState()
@@ -181,14 +182,13 @@ fun RankingScreen(
         )
         }
     }
-    if (showInfo) InfoDialog { showInfo = false }
     if (showSettings) SettingsDialog(
         state = state,
         onUpdate = vm::installUpdate,
         onCheck = vm::checkForUpdate,
         classic = classic,
         onSetClassic = onSetClassic,
-        onShowInfo = { showSettings = false; showInfo = true },
+        onShowInfo = { showSettings = false; onOpenHelp() },
         onOpenFees = { showSettings = false; onOpenFees() },
         onDismiss = { showSettings = false },
     )
@@ -519,7 +519,7 @@ private fun SettingsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onShowInfo) { Text("How the score works") } },
+        dismissButton = { TextButton(onClick = onShowInfo) { Text("Help") } },
         title = { Text("Settings") },
         text = {
             Column {
@@ -561,37 +561,6 @@ private fun SettingsDialog(
                     androidx.compose.material3.OutlinedButton(onClick = onCheck) { Text("Check for updates") }
                 }
             }
-        },
-    )
-}
-
-@Composable
-private fun InfoDialog(onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("OK") } },
-        title = { Text("How the score works") },
-        text = {
-            Text(
-                """
-                The score (0–100) rewards assets that grew fast AND steadily:
-
-                • Growth, 30 pts: yearly growth rate (CAGR). 15 %/yr or more = full points.
-                • Steadiness, 20 pts: how close the price follows a straight upward trend line (R² on a log chart).
-                • Positive years, 15 pts: share of calendar years that ended up.
-                • Positive 5-year periods, 15 pts: share of all 5-year windows that ended up.
-                • Positive months, 10 pts: 50 % = 0, 75 % or more = full.
-                • Max drop, 10 pts: no drop = full, a 60 % drop or worse = 0.
-
-                Less than 10 years of history lowers the score a little.
-
-                Prices: Yahoo Finance (free, unofficial, end-of-day, adjusted for dividends and splits, in each listing's own currency). Cached for 24 h.
-
-                Broker availability is estimated from what each broker generally offers (US/EU stocks, UCITS ETFs, US ETFs). Check the broker's app before buying.
-
-                Display only, not financial advice.
-                """.trimIndent(),
-            )
         },
     )
 }

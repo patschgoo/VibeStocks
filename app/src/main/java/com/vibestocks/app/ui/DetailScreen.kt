@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,7 +22,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -71,12 +75,16 @@ fun DetailScreen(
     benchmark: Row? = null,
     /** Open straight on the crash test (used for the README screenshots). */
     startInCrash: Boolean = false,
+    /** Open with one number's explanation showing, e.g. "MAX_DROP" (used for the README screenshots). */
+    startExplain: String? = null,
     /** When the broker fees were checked, e.g. "2026-12-15". */
     feesChecked: String? = null,
     onOpenFees: () -> Unit = {},
 ) {
     val a = row.asset
     var showCrash by rememberSaveable { mutableStateOf(startInCrash) }
+    // Which number's explanation is open in the bottom sheet (the ⓘ buttons).
+    var explain by rememberSaveable { mutableStateOf(Explain.entries.firstOrNull { it.name == startExplain }) }
     if (showCrash && row.history != null) {
         BackHandler { showCrash = false }
         CrashScreen(row = row, benchmark = benchmark, onBack = { showCrash = false })
@@ -153,16 +161,16 @@ fun DetailScreen(
 
             Section("Price") { InteractivePriceChart(row.history!!) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatTile("Growth / yr", pct(m.cagr, signed = true), Modifier.weight(1f), if (m.cagr >= 0) Positive else Negative)
-                StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f))
-                StatTile("Max drop", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative)
+                StatTile("Growth / yr", pct(m.cagr, signed = true), Modifier.weight(1f), if (m.cagr >= 0) Positive else Negative) { explain = Explain.GROWTH }
+                StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f)) { explain = Explain.YEARS_UP }
+                StatTile("Max drop", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative) { explain = Explain.MAX_DROP }
             }
-            row.dividends?.let { d -> Section("Dividends") { DividendCard(row, d) } }
-            Section("Crash test") { CrashCard(row.history!!.monthly, onOpen = { showCrash = true }) }
-            Section("Key numbers") { MetricsGrid(m) }
-            row.score?.let { Section("Score breakdown") { Breakdown(it) } }
-            Section("Calendar years") { YearBars(m.yearReturns) }
-            Section("Every month") {
+            row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
+            Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(row.history!!.monthly, onOpen = { showCrash = true }) }
+            Section("Key numbers", onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
+            row.score?.let { Section("Score breakdown", onInfo = { explain = Explain.SCORE }) { Breakdown(it) } }
+            Section("Calendar years", onInfo = { explain = Explain.YEARS }) { YearBars(m.yearReturns) }
+            Section("Every month", onInfo = { explain = Explain.MONTHS }) {
                 MonthlyTable(row.history!!.monthly, m.yearReturns.associate { it.year to it.returnPct })
             }
             val at = BrokerRules.brokersFor(a, brokers)
@@ -212,13 +220,21 @@ fun DetailScreen(
             )
         }
     }
+    val open = explain
+    val met = row.metrics
+    if (open != null && met != null) {
+        ExplainSheet(open, row.asset.name, met, row.score, onCrash = { explain = null; showCrash = true }, onDismiss = { explain = null })
+    }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun Section(title: String, onInfo: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (onInfo != null) InfoButton("What is $title?", onInfo)
+            }
             Spacer(Modifier.height(10.dp))
             content()
         }
@@ -226,11 +242,111 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface) {
-    Surface(modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+private fun StatTile(label: String, value: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface, onInfo: () -> Unit) {
+    Surface(onClick = onInfo, modifier = modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(12.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Icon(Icons.Outlined.Info, "What is $label?", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(14.dp))
+            }
             Text(value, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = color, maxLines = 1)
+        }
+    }
+}
+
+/** The numbers on the detail page that have an ⓘ. */
+private enum class Explain { GROWTH, YEARS_UP, MAX_DROP, DIVIDENDS, CRASH, KEY_NUMBERS, SCORE, YEARS, MONTHS }
+
+private fun pts(v: Double, max: Double) = String.format(java.util.Locale.US, "%.1f of %.0f", v, max)
+
+/** What a number means, with this asset's own figures and its points in the score. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakdown?, onCrash: () -> Unit, onDismiss: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    var value: String? = null
+    var valueColor: Color = c.onSurface
+    val facts = mutableListOf<Pair<String, String>>()
+    val title: String
+    val body: String
+    when (what) {
+        Explain.GROWTH -> {
+            title = "Growth per year"; value = pct(m.cagr, signed = true); valueColor = if (m.cagr >= 0) Positive else Negative
+            body = "How much $name grew per year on average over ${years(m.years)}, with dividends reinvested (CAGR). " +
+                "In total that is ${pct(m.totalReturn, 0, signed = true)}."
+            s?.let { facts += "Points in the score" to pts(it.growth, Scoring.W_GROWTH) }
+            facts += "Full points at" to "15 %/yr or more"
+            facts += "No points at" to "0 %/yr or less"
+        }
+        Explain.YEARS_UP -> {
+            title = "Years up"; value = pct(m.positiveYears, 0)
+            val up = Math.round(m.positiveYears * m.fullYears)
+            body = "The share of full calendar years that ended higher: $up of ${m.fullYears}. The year so far doesn't count yet."
+            s?.let { facts += "Points in the score" to pts(it.positiveYears, Scoring.W_POS_YEARS) }
+            facts += "Positive 5-year periods" to pct(m.positive5y, 0)
+            s?.let { facts += "Their points" to pts(it.positive5y, Scoring.W_POS_5Y) }
+            facts += "Positive months" to pct(m.positiveMonths, 0)
+        }
+        Explain.MAX_DROP -> {
+            title = "Max drop"; value = pct(m.maxDrawdown, 0); valueColor = Negative
+            body = "The deepest fall from a high, on month-end prices. The longest time $name stayed below an old high was " +
+                months(m.longestRecoveryMonths) + (if (m.stillRecovering) ", and it is still below it." else ".")
+            s?.let { facts += "Points in the score" to pts(it.drawdown, Scoring.W_DRAWDOWN) }
+            facts += "Full points at" to "no drop"
+            facts += "No points from" to "a 60 % drop"
+            facts += "Now below its high by" to pct(m.currentDrawdown, 0)
+        }
+        Explain.DIVIDENDS -> { title = "Dividends"; body = HelpTopic.DIVIDENDS.body.joinToString("\n\n") }
+        Explain.CRASH -> { title = "Crash test"; body = HelpTopic.CRASH.body.dropLast(1).joinToString("\n\n") }
+        Explain.KEY_NUMBERS -> {
+            title = "Key numbers"
+            body = "• Steadiness (R²): how closely the price follows a straight upward line on a log chart. 1.0 is perfectly steady.\n" +
+                "• Volatility / yr: how much the price swings in a typical year. Lower is calmer.\n" +
+                "• Worst 5-year period: the weakest growth per year over any 5 years in a row.\n" +
+                "• Longest time below a high: the longest wait to get back to an old high.\n" +
+                "• Positive days: the share of trading days that ended up, over the last 5 years."
+        }
+        Explain.SCORE -> {
+            title = "Score breakdown"; value = s?.let { String.format(java.util.Locale.US, "%.0f", it.total) }
+            body = "The score rewards growing fast AND steadily. Each bar shows how many of its points $name earned." +
+                if (m.years < 10) " Its history is under 10 years, so the total is scaled down a little (×0.85 at 2 years, up to ×1.0 at 10 years)." else ""
+            facts += "Growth" to "up to 30"
+            facts += "Steadiness" to "up to 20"
+            facts += "Positive years" to "up to 15"
+            facts += "Positive 5-year periods" to "up to 15"
+            facts += "Positive months" to "up to 10"
+            facts += "Max drop" to "up to 10"
+        }
+        Explain.YEARS -> {
+            title = "Calendar years"
+            body = "One bar per calendar year: how much it gained (green, right) or lost (red, left), with dividends reinvested. A year marked * is the year so far."
+        }
+        Explain.MONTHS -> {
+            title = "Every month"
+            body = "Every month of every year, green when it ended higher and red when it ended lower. Handy to spot bad stretches and how often they came."
+        }
+    }
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surfaceContainerHigh) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                value?.let { Text("  $it", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = valueColor) }
+            }
+            Text(body, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            if (facts.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                facts.forEach { (k, v) ->
+                    Row {
+                        Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                        Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+            if (what == Explain.MAX_DROP || what == Explain.CRASH) {
+                OutlinedButton(onClick = onCrash, modifier = Modifier.padding(top = 4.dp)) { Text("Open crash test") }
+            }
         }
     }
 }

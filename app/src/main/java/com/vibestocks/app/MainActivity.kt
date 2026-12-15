@@ -37,6 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Surface
 import com.vibestocks.app.ui.BrokerFeesScreen
+import com.vibestocks.app.ui.HelpScreen
+import com.vibestocks.app.ui.WelcomeScreen
 import com.vibestocks.app.ui.CompareScreen
 import com.vibestocks.app.ui.HomeScreen
 import com.vibestocks.app.ui.SavingsScreen
@@ -86,10 +88,17 @@ class MainActivity : ComponentActivity() {
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Optional launch extras (used by CI to take README screenshots):
                 // --es symbol MSFT, --es type ETF, --es broker TR, --es theme dark,
-                // --es tab COMPARE, --es compare EUNL.DE,MSFT,V, --es fees 1
+                // --es tab COMPARE, --es compare EUNL.DE,MSFT,V, --es fees 1, --es help 1, --es welcome 1, --es explain MAX_DROP
                 var selected by rememberSaveable { mutableStateOf(intent.getStringExtra("symbol")) }
                 // The broker fee comparison, drawn over whichever screen opened it (--es fees 1 for CI).
                 var showFees by rememberSaveable { mutableStateOf(intent.getStringExtra("fees") != null) }
+                // Help (--es help 1 for CI), and the welcome pages on the very first start (--es welcome 1 for CI).
+                // People updating from an older version already know the app: they have a saved "version".
+                var showHelp by rememberSaveable { mutableStateOf(intent.getStringExtra("help") != null) }
+                var showWelcome by rememberSaveable {
+                    val firstStart = prefs.getString("version", null) == null && !prefs.getBoolean("welcomed", false)
+                    mutableStateOf(intent.getStringExtra("welcome") != null || (firstStart && CI_EXTRAS.none(intent::hasExtra)))
+                }
                 var tab by rememberSaveable {
                     val asked = intent.getStringExtra("tab")?.let { t -> Tab.entries.firstOrNull { it.name == t } }
                     val filtered = intent.hasExtra("type") || intent.hasExtra("broker")
@@ -139,6 +148,7 @@ class MainActivity : ComponentActivity() {
                         onRemove = { vm.removeAsset(row.asset.symbol); selected = null },
                         benchmark = state.rows.firstOrNull { it.asset.symbol == "EUNL.DE" && it.history != null },
                         startInCrash = intent.getStringExtra("crash") != null && intent.getStringExtra("symbol") == row.asset.symbol,
+                        startExplain = intent.getStringExtra("explain")?.takeIf { intent.getStringExtra("symbol") == row.asset.symbol },
                         feesChecked = state.feesChecked,
                         onOpenFees = { showFees = true },
                     )
@@ -174,6 +184,7 @@ class MainActivity : ComponentActivity() {
                                     onCollection = { vm.setCollection(it); tab = Tab.RANKING },
                                     onRetry = vm::retry,
                                     onUpdate = vm::installUpdate,
+                                    onHelp = { showHelp = true },
                                 )
                                 Tab.RANKING -> RankingScreen(
                                     state = state,
@@ -184,6 +195,7 @@ class MainActivity : ComponentActivity() {
                                     onSetClassic = { classic = it; prefs.edit().putString("list", if (it) "classic" else "cards").apply() },
                                     onOpen = { selected = it },
                                     onOpenFees = { showFees = true },
+                                    onOpenHelp = { showHelp = true },
                                 )
                                 Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
                                 Tab.PLAN -> SavingsScreen(state = state)
@@ -203,6 +215,20 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                if (showHelp) {
+                    BackHandler { showHelp = false }
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        HelpScreen(onBack = { showHelp = false })
+                    }
+                }
+                if (showWelcome) {
+                    val done = {
+                        showWelcome = false
+                        prefs.edit().putBoolean("welcomed", true).apply()
+                    }
+                    BackHandler(onBack = done)
+                    WelcomeScreen(onDone = done)
+                }
                 SnackbarHost(
                     snackbar,
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (row == null) 80.dp else 8.dp),
@@ -212,6 +238,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {
