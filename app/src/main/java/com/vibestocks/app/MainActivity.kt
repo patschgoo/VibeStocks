@@ -58,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibestocks.app.ui.DetailScreen
+import com.vibestocks.app.ui.DetailExtras
+import com.vibestocks.core.AssetType
 import com.vibestocks.app.ui.RankingScreen
 import com.vibestocks.app.ui.RankingViewModel
 import com.vibestocks.app.ui.SortKey
@@ -151,6 +153,16 @@ class MainActivity : ComponentActivity() {
                 // A big-list asset loads its full price history when its page opens.
                 LaunchedEffect(selected, state.rankingBuilt) { selected?.let(vm::ensureFull) }
                 val row = selected?.let { s -> state.rows.firstOrNull { it.asset.symbol == s } }
+                val insights by vm.insights.collectAsStateWithLifecycle()
+                val news by vm.news.collectAsStateWithLifecycle()
+                val newsGerman by vm.newsGerman.collectAsStateWithLifecycle()
+                // Analysts, earnings and headlines load when a page opens (saved for a day, headlines for an hour).
+                LaunchedEffect(row?.asset?.symbol, newsGerman) {
+                    row?.asset?.let { a ->
+                        if (a.type == AssetType.STOCK || a.type == AssetType.ETF) vm.loadInsights(a.symbol)
+                        vm.loadNews(a)
+                    }
+                }
                 if (row != null) {
                     BackHandler { selected = null }
                     DetailScreen(
@@ -167,6 +179,15 @@ class MainActivity : ComponentActivity() {
                         startExplain = intent.getStringExtra("explain")?.takeIf { intent.getStringExtra("symbol") == row.asset.symbol },
                         feesChecked = state.feesChecked,
                         onOpenFees = { showFees = true },
+                        extras = DetailExtras(
+                            insights = insights[row.asset.symbol],
+                            news = news[row.asset.symbol],
+                            german = newsGerman,
+                            onGerman = { vm.setNewsGerman(it, row.asset) },
+                            onRetryInsights = { vm.loadInsights(row.asset.symbol, force = true) },
+                            onRetryNews = { vm.loadNews(row.asset, force = true) },
+                        ),
+                        startInside = intent.getStringExtra("inside") != null && intent.getStringExtra("symbol") == row.asset.symbol,
                     )
                 } else screens.SaveableStateProvider("tabs") {
                     val tabScreens = rememberSaveableStateHolder()
@@ -267,7 +288,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

@@ -8,6 +8,9 @@ import com.vibestocks.app.data.AppRelease
 import com.vibestocks.app.data.AppUpdate
 import com.vibestocks.app.data.Repository
 import com.vibestocks.core.Asset
+import com.vibestocks.app.data.YahooClient
+import com.vibestocks.core.Headline
+import com.vibestocks.core.Insights
 import com.vibestocks.core.AssetType
 import com.vibestocks.core.Broker
 import com.vibestocks.core.BrokerRules
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -115,6 +119,8 @@ data class UiState(
     val rows: List<Row> = emptyList(),
     val sort: SortKey = DEFAULT_SORT,
     val type: TypeFilter = TypeFilter.ALL,
+    /** Next results date (epoch day) per symbol, from the nightly list or a saved Yahoo answer. */
+    val earnings: Map<String, Long> = emptyMap(),
     /** Broker id, or null for any broker. */
     val broker: String? = null,
     val query: String = "",
@@ -246,12 +252,83 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
 
     private val updater = AppUpdate(app)
 
+    /** Per symbol: what Yahoo said, or why it couldn't. */
+    data class InsightsState(val loading: Boolean = true, val data: Insights? = null, val error: String? = null)
+    data class NewsState(val loading: Boolean = true, val german: Boolean = false, val items: List<Headline> = emptyList(), val error: String? = null)
+
+    private val _insights = MutableStateFlow<Map<String, InsightsState>>(emptyMap())
+    val insights: StateFlow<Map<String, InsightsState>> = _insights
+    private val _news = MutableStateFlow<Map<String, NewsState>>(emptyMap())
+    val news: StateFlow<Map<String, NewsState>> = _news
+    private val _newsGerman = MutableStateFlow(repo.newsGerman())
+    val newsGerman: StateFlow<Boolean> = _newsGerman
+
+
+
     init {
         _state.update { it.copy(watchlist = repo.watchlist(), appVersion = updater.currentName, fractionHintSeen = repo.fractionHintSeen()) }
         load(force = false)
         checkForUpdate()
         viewModelScope.launch {
             AppUpdate.failure.collect { msg -> if (msg != null) _state.update { it.copy(updating = false, updateError = msg) } }
+        }
+    }
+
+    // ---------- earnings, analysts, holdings, headlines ----------
+
+    fun loadInsights(symbol: String, force: Boolean = false) {
+        val cur = _insights.value[symbol]
+        if (!force && cur != null && (cur.loading || cur.data != null)) return
+        _insights.update { it + (symbol to InsightsState(loading = true, data = cur?.data)) }
+        viewModelScope.launch {
+            runCatching { repo.insights(symbol, if (force) 0 else Repository.DAY_MS) }
+                .onSuccess { i ->
+                    _insights.update { it + (symbol to InsightsState(false, i)) }
+                    rememberEarnings(symbol, i)
+                }
+                .onFailure { e ->
+                    Log.w(YahooClient.TAG, "$symbol: insights failed", e)
+                    _insights.update { it + (symbol to InsightsState(false, cur?.data, reason(e))) }
+                }
+        }
+    }
+
+    private fun rememberEarnings(symbol: String, i: Insights?) {
+        val next = i?.earnings?.next ?: return
+        val day = next / 86_400
+        if (day >= java.time.LocalDate.now().toEpochDay()) _state.update { it.copy(earnings = it.earnings + (symbol to day)) }
+    }
+
+    fun loadNews(asset: Asset, force: Boolean = false) {
+        val german = _newsGerman.value
+        val cur = _news.value[asset.symbol]
+        if (!force && cur != null && cur.german == german && (cur.loading || cur.error == null)) return
+        _news.update { it + (asset.symbol to NewsState(true, german, cur?.items.orEmpty().takeIf { cur?.german == german }.orEmpty())) }
+        viewModelScope.launch {
+            runCatching { repo.news(asset, german) }
+                .onSuccess { list -> _news.update { it + (asset.symbol to NewsState(false, german, list)) } }
+                .onFailure { e ->
+                    Log.w(YahooClient.TAG, "${asset.symbol}: news failed", e)
+                    _news.update { it + (asset.symbol to NewsState(false, german, emptyList(), reason(e))) }
+                }
+        }
+    }
+
+    fun setNewsGerman(on: Boolean, asset: Asset) {
+        repo.setNewsGerman(on)
+        _newsGerman.value = on
+        loadNews(asset)
+    }
+
+    /** Results dates for the watchlist on Home: saved answers at once, then a quiet refresh one by one. */
+    private fun loadWatchlistEarnings() = viewModelScope.launch {
+        val watched = _state.value.watchlist
+        watched.forEach { sym -> rememberEarnings(sym, repo.savedInsights(sym)) }
+        for (sym in watched) {
+            val row = _state.value.rows.firstOrNull { it.asset.symbol == sym } ?: continue
+            if (row.asset.type != AssetType.STOCK) continue
+            runCatching { repo.insights(sym) }.onSuccess { i -> rememberEarnings(sym, i); _insights.update { m -> if (sym in m) m else m + (sym to InsightsState(false, i)) } }
+            delay(800)
         }
     }
 
@@ -292,6 +369,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         }
         universe.assets.forEach { fetch(it, force) }
         loadRanking(force)
+        loadWatchlistEarnings()
     }
 
     /** Shows the saved big list at once, then fetches tonight's from GitHub if the saved one is old. */
@@ -321,6 +399,10 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                 rankingSize = f.assets.size,
             )
         }
+        val today = java.time.LocalDate.now().toEpochDay()
+        val dates = f.assets.mapNotNull { a -> a.earnings?.takeIf { it >= today }?.let { a.symbol to it } }.toMap()
+        // Yahoo's answer for an opened asset wins over the nightly list.
+        _state.update { it.copy(earnings = dates + it.earnings) }
     }
 
     private val fullLoads = mutableSetOf<String>()

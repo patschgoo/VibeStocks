@@ -84,7 +84,9 @@ class Ranker(
         }
         // A source that failed tonight must not wipe its assets: keep last month's numbers.
         for ((s, r) in prevBy) if (s !in bySymbol && s !in wanted && today - r.updated <= 30) bySymbol[s] = r
-        val assets = bySymbol.values.filter { it.spark.size >= 2 }
+        val dates = runCatching { earningsCalendar() }.onFailure { log("Earnings calendar: failed: ${it.message}") }.getOrDefault(emptyMap())
+        val assets = bySymbol.values.filter { it.spark.size >= 2 }.map { a -> a.copy(earnings = Sources.earningsFor(a, dates)) }
+        log("Earnings dates: ${dates.size} companies in the calendar, ${assets.count { it.earnings != null }} assets tagged")
         val file = RankedFile(built = System.currentTimeMillis(), fx = fx, assets = assets)
         GZIPOutputStream(out.outputStream()).bufferedWriter().use { it.write(Ranked.encode(file)) }
 
@@ -155,6 +157,30 @@ class Ranker(
         val unique = list.filter { seen.add(it.asset.symbol.uppercase()) }
         log("Universe: ${unique.size} (${unique.count { !it.extended }} core, ${unique.count { it.extended }} long tail)")
         return unique
+    }
+
+    /**
+     * Upcoming results dates of US-listed companies from Nasdaq's public earnings calendar, one request
+     * per weekday for the next 8 weeks. Keyed by ticker and by [Sources.nameKey], so Xetra listings of
+     * the same companies (MSF.DE for Microsoft) get them too.
+     */
+    private fun earningsCalendar(): Map<String, Long> {
+        val out = HashMap<String, Long>()
+        var day = LocalDate.now()
+        var failures = 0
+        repeat(56) {
+            day = day.plusDays(1)
+            if (day.dayOfWeek.value >= 6) return@repeat
+            val body = runCatching { get("https://api.nasdaq.com/api/calendar/earnings?date=$day") }
+                .onFailure { e -> if (++failures <= 2) log("Earnings calendar $day: ${e.message}") }.getOrNull() ?: return@repeat
+            for ((sym, name) in Sources.parseNasdaqEarnings(body)) {
+                out.putIfAbsent("T:" + sym.uppercase(), day.toEpochDay())
+                out.putIfAbsent("N:" + Sources.nameKey(name), day.toEpochDay())
+            }
+            Thread.sleep(300)
+            if (failures > 10) return out
+        }
+        return out
     }
 
     private fun xetraRows(): List<Sources.XetraRow> {

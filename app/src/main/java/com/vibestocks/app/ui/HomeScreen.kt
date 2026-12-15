@@ -67,7 +67,7 @@ fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) 
                 }
             } else {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(watched, key = { it.asset.symbol }) { r -> WatchCard(r) { onOpen(r.asset.symbol) } }
+                    items(watched, key = { it.asset.symbol }) { r -> WatchCard(r, state.earnings[r.asset.symbol]) { onOpen(r.asset.symbol) } }
                 }
             }
             Text("Collections", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
@@ -99,7 +99,7 @@ fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) 
 }
 
 @Composable
-private fun WatchCard(row: Row, onClick: () -> Unit) {
+private fun WatchCard(row: Row, earningsDay: Long?, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = RoundedCornerShape(20.dp), color = c.surfaceContainer, modifier = Modifier.width(160.dp)) {
         Column(Modifier.padding(14.dp)) {
@@ -126,6 +126,7 @@ private fun WatchCard(row: Row, onClick: () -> Unit) {
                     )
                 }
             }
+            earningsDay?.let { ResultsTag(it, Modifier.padding(top = 6.dp)) }
         }
     }
 }

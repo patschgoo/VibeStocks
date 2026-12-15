@@ -3,6 +3,13 @@ package com.vibestocks.ranker
 import com.vibestocks.core.Asset
 import com.vibestocks.core.AssetType
 import com.vibestocks.core.Kinds
+import com.vibestocks.core.RankedAsset
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 
 /** One stock or ETF to rank, and whether it is in the nightly core list or the slow long tail. */
 data class Candidate(val asset: Asset, val extended: Boolean, val source: String)
@@ -101,6 +108,28 @@ object Sources {
         val m = Regex("""href="([^"]*allTradableInstruments[^"]*\.csv)"""", RegexOption.IGNORE_CASE).find(html) ?: return null
         val href = m.groupValues[1].replace("&amp;", "&")
         return if (href.startsWith("http")) href else base + href
+    }
+
+    // ---------- Nasdaq earnings calendar ----------
+
+    /** (ticker, company name) pairs from api.nasdaq.com/api/calendar/earnings?date=... */
+    fun parseNasdaqEarnings(json: String): List<Pair<String, String>> {
+        val root = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull() ?: return emptyList()
+        val rows = ((root["data"] as? JsonObject)?.get("rows") as? JsonArray) ?: return emptyList()
+        return rows.mapNotNull { r ->
+            val o = r as? JsonObject ?: return@mapNotNull null
+            val sym = (o["symbol"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            sym to ((o["name"] as? JsonPrimitive)?.contentOrNull ?: "")
+        }
+    }
+
+    /** The calendar date for a US stock: by ticker for a US listing, by name for its Xetra listing. */
+    fun earningsFor(a: RankedAsset, dates: Map<String, Long>): Long? {
+        if (a.assetType != AssetType.STOCK || dates.isEmpty()) return null
+        val us = a.region == "US" || a.isin?.startsWith("US") == true
+        if (!us) return null
+        if (!a.symbol.contains('.')) dates["T:" + a.symbol.replace('-', '.').uppercase()]?.let { return it }
+        return nameKey(a.name).takeIf { it.length >= 3 }?.let { dates["N:$it"] }
     }
 
     // ---------- helpers ----------

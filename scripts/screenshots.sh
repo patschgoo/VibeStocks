@@ -43,6 +43,19 @@ sleep 1
 adb shell input tap 900 1160
 sleep 2
 shot detail-compare
+# Analysts, earnings, news and the trend card sit between the dividends and the crash test.
+adb shell input swipe 540 1900 540 300 400
+sleep 2
+shot detail-analysts
+adb shell input swipe 540 1900 540 300 400
+sleep 2
+shot detail-earnings
+adb shell input swipe 540 1900 540 300 400
+sleep 2
+shot detail-news
+adb shell input swipe 540 1900 540 300 400
+sleep 2
+shot detail-trend
 adb shell input swipe 540 1900 540 300 400
 sleep 2
 shot detail-crash-card
@@ -110,6 +123,11 @@ shot price-filter
 adb shell am start -S -W -n $PKG --es pricesheet 1 --es theme dark
 sleep 15
 shot price-sheet
+
+# An ETF's holdings: the What's inside screen.
+adb shell am start -S -W -n $PKG --es symbol EUNL.DE --es inside 1 --es theme dark
+sleep 20
+shot etf-inside
 
 # Gold, crypto and currencies: the Commodities chip and Bitcoin's page with its risk card.
 adb shell am start -S -W -n $PKG --es tab RANKING --es type COMMODITY --es theme dark
@@ -185,3 +203,4 @@ adb logcat -d -s VibeStocks:W || true
 # Dividend figures per asset (info level), to check them against the broker apps.
 adb logcat -d -s VibeStocks:I | grep "dividend yield" || true
 adb logcat -d -s VibeStocks:I | grep "ranked list" || true
+adb logcat -d -s VibeStocks:I | grep -E "insights|crumb|consent" || true

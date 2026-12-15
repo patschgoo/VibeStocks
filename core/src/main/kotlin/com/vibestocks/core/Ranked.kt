@@ -47,6 +47,8 @@ data class RankedAsset(
     @SerialName("dv") val dividends: RankedDividends? = null,
     /** Epoch day these numbers were last refreshed. */
     @SerialName("u") val updated: Long = 0,
+    /** Next results date of a US-listed company (epoch day), from Nasdaq's earnings calendar. */
+    @SerialName("ed") val earnings: Long? = null,
     /** Belongs to the slowly refreshed long tail rather than the core list. */
     @SerialName("x") val extended: Boolean = false,
 ) {

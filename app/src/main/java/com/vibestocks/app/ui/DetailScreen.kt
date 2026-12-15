@@ -85,9 +85,19 @@ fun DetailScreen(
     /** When the broker fees were checked, e.g. "2026-12-15". */
     feesChecked: String? = null,
     onOpenFees: () -> Unit = {},
+    /** Analysts, earnings, headlines and fund holdings (loaded by the caller). */
+    extras: DetailExtras = DetailExtras(),
+    startInside: Boolean = false,
 ) {
     val a = row.asset
     var showCrash by rememberSaveable { mutableStateOf(startInCrash) }
+    var showInside by rememberSaveable { mutableStateOf(startInside) }
+    val holdings = extras.insights?.data?.holdings
+    if (showInside && holdings != null) {
+        BackHandler { showInside = false }
+        WhatsInsideScreen(name = a.name, isin = a.isin, h = holdings, onBack = { showInside = false })
+        return
+    }
     // Which number's explanation is open in the bottom sheet (the ⓘ buttons).
     var explain by rememberSaveable { mutableStateOf(Explain.entries.firstOrNull { it.name == startExplain }) }
     if (showCrash && row.history != null) {
@@ -204,6 +214,23 @@ fun DetailScreen(
             // Coins, currencies and commodities never pay out, so the card would only say "no dividend".
             val canPay = a.type == AssetType.STOCK || a.type == AssetType.ETF
             if (full != null && canPay) row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
+            // What's happening: Analysts, Earnings and News for a stock; Inside and News for a fund; News for the rest.
+            val ins = extras.insights
+            val data = ins?.data
+            val stockLike = a.type == AssetType.STOCK
+            if (stockLike || a.type == AssetType.ETF) {
+                val failed = ins != null && !ins.loading && ins.error != null && data == null
+                if (ins == null || (ins.loading && data == null) || failed) {
+                    Section(if (stockLike) "Analysts and earnings" else "Inside") {
+                        LoadNote(ins == null || ins.loading, ins?.error, if (stockLike) "Analyst views and earnings" else "Holdings", extras.onRetryInsights)
+                    }
+                }
+                data?.analysts?.let { an -> Section("Analysts") { AnalystsCard(an) } }
+                data?.earnings?.let { e -> Section("Earnings") { EarningsCard(e, splitNameTag(a.name).first) } }
+                data?.holdings?.let { h -> Section("Inside") { InsideCard(h) { showInside = true } } }
+            }
+            Section("News") { NewsCard(extras.news, extras.german, extras.onGerman, extras.onRetryNews) }
+            if (full != null && full.daily.size >= 200) Section("Trend") { TrendCard(full.daily, benchmark?.history?.daily?.takeIf { it.size > 250 } ?: benchmark?.history?.monthly) }
             if (full != null) Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
             Section("Key numbers", onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown", onInfo = { explain = Explain.SCORE }) { Breakdown(it) } }
@@ -268,7 +295,7 @@ fun DetailScreen(
 }
 
 @Composable
-private fun Section(title: String, onInfo: (() -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun Section(title: String, onInfo: (() -> Unit)? = null, content: @Composable () -> Unit) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {

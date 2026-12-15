@@ -2,6 +2,9 @@ package com.vibestocks.app.data
 
 import android.content.Context
 import com.vibestocks.core.Asset
+import com.vibestocks.core.AssetType
+import com.vibestocks.core.Headline
+import com.vibestocks.core.Insights
 import com.vibestocks.core.PriceHistory
 import com.vibestocks.core.Ranked
 import com.vibestocks.core.RankedFile
@@ -71,6 +74,45 @@ class Repository(private val context: Context, private val client: YahooClient =
         }
     }
 
+    // ---------- earnings, analysts, holdings and headlines ----------
+
+    private val insightsDir = File(context.filesDir, "insights").apply { mkdirs() }
+    private val insightsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true; explicitNulls = false }
+
+    /** Earnings, analysts and holdings, saved for a day; a stale copy if Yahoo fails. */
+    suspend fun insights(symbol: String, maxAgeMs: Long = DAY_MS): Insights = withContext(Dispatchers.IO) {
+        val f = File(insightsDir, symbol.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")
+        fun saved() = if (f.exists()) runCatching { insightsJson.decodeFromString(Insights.serializer(), f.readText()) }.getOrNull() else null
+        if (f.exists() && System.currentTimeMillis() - f.lastModified() < maxAgeMs) saved()?.let { return@withContext it }
+        try {
+            val i = client.fetchInsights(symbol)
+            f.writeText(insightsJson.encodeToString(Insights.serializer(), i))
+            i
+        } catch (e: Exception) {
+            saved() ?: throw e
+        }
+    }
+
+    /** A saved copy only, never a download (for tags on Home and in lists). */
+    fun savedInsights(symbol: String): Insights? {
+        val f = File(insightsDir, symbol.replace(Regex("[^A-Za-z0-9._-]"), "_") + ".json")
+        return if (f.exists()) runCatching { insightsJson.decodeFromString(Insights.serializer(), f.readText()) }.getOrNull() else null
+    }
+
+    private val newsCache = HashMap<String, Pair<Long, List<Headline>>>()
+
+    /** Headlines, kept for an hour in memory. [german] = Google News by name instead of Yahoo by symbol. */
+    suspend fun news(asset: Asset, german: Boolean): List<Headline> {
+        val key = (if (german) "de:" else "en:") + asset.symbol
+        newsCache[key]?.let { (at, list) -> if (System.currentTimeMillis() - at < 60 * 60 * 1000L) return list }
+        val list = if (german) client.germanNews(asset.name, asset.type) else client.news(asset.symbol)
+        newsCache[key] = System.currentTimeMillis() to list
+        return list
+    }
+
+    fun newsGerman() = prefs.getBoolean(KEY_NEWS_DE, false)
+    fun setNewsGerman(on: Boolean) = prefs.edit().putBoolean(KEY_NEWS_DE, on).apply()
+
     private val rankedFile = File(context.filesDir, "ranking.json.gz")
 
     /** The big ranked list saved from the last download, or null before the first one. */
@@ -119,6 +161,7 @@ class Repository(private val context: Context, private val client: YahooClient =
     companion object {
         private const val KEY_CUSTOM = "custom_assets"
         private const val KEY_WATCH = "watchlist"
+        private const val KEY_NEWS_DE = "news_german"
         private const val KEY_FRACTION_HINT = "fraction_hint_seen"
         const val DAY_MS = 24L * 60 * 60 * 1000
         const val RANKING_URL = "https://github.com/patschgoo/VibeStocks/releases/download/data/ranking.json.gz"

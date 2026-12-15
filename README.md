@@ -31,6 +31,10 @@ long the way back took. One score from 0 to 100, explained point by point.
 - **Savings plan**: what a monthly amount would have become
 - **Broker fees** for 27 brokers, and where each asset is available
 - **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start
+- **Analysts, earnings and news** on every stock: Buy/Hold/Sell counts, the average 12-month target with its range, how the mood changed and the latest up- and downgrades; the next results date, expected vs actual profit for the last 4 quarters and the forecast for the next 2 and the full years; English (Yahoo) or German (Google News) headlines
+- **Trend**: long term (price vs its 200-day average, 12 months vs the MSCI World) and, one tap away, short term (5 days, RSI, buy/sell pressure) with a plain warning
+- **ETF holdings**: the biggest holdings on the page, and a What's inside screen with companies and sectors
+- **Results dates** on watchlist cards and ranking rows (US companies from Nasdaq's earnings calendar every night)
 - **Gold, crypto, currencies**: commodity ETCs (Xetra-Gold and co.), Bitcoin and Ether, the dollar, pound, franc and yen in euros, all scored and mixed into the ranking, each with its own chip and an honest warning
 - **No derivatives**: leveraged, short and knock-out products are never ranked; search marks them red and says why
 - **Beginner-friendly words**: “Pays out” instead of Dist, “Reinvests” instead of Acc, plain labels
@@ -89,7 +93,14 @@ long the way back took. One score from 0 to 100, explained point by point.
 <tr>
 <td align="center" width="25%"><img src="docs/screenshots/commodities.png" width="200" alt="Commodities: gold, silver and futures-based ETCs"><br><sub>Commodities</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/crypto-detail.png" width="200" alt="Bitcoin with its risk card"><br><sub>Bitcoin, with a risk card</sub></td>
-<td></td><td></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-analysts.png" width="200" alt="Analysts: ratings and price targets"><br><sub>Analysts</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-earnings.png" width="200" alt="Earnings: expected vs actual"><br><sub>Earnings</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/detail-news.png" width="200" alt="News in English or German"><br><sub>News</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/detail-trend.png" width="200" alt="Long and short term trend"><br><sub>Trend</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/etf-inside.png" width="200" alt="What's inside an ETF"><br><sub>What's inside an ETF</sub></td>
+<td></td>
 </tr>
 </table>
 
@@ -192,6 +203,18 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   payment of each calendar year with the year before, so a payment that slips into January doesn't
   count as a cut. One-off special dividends (over 3x the usual payment) are left out, and the payout
   growth starts at the first year Yahoo lists in full. Withholding tax is not taken off.
+
+### Analysts, earnings, holdings and news
+
+- **Analysts, earnings and ETF holdings** come from Yahoo's quoteSummary data, loaded on the phone when you
+  open an asset and saved for a day. Yahoo wants a cookie and a small token ("crumb") for it, and in the EU
+  it can put a consent page in front, which the app accepts the way a browser would. It is unofficial and
+  breaks more easily than prices; when it does, the page says so and offers Try again. European companies
+  have fewer analysts, and Yahoo lists only an ETF's top 10 holdings and its sectors.
+- **Earnings calls**: no free source has transcripts or recordings, so the app links to the company's investor page.
+- **Headlines**: English from Yahoo's search (by symbol), German from Google News (by name, so now and then one is off-topic).
+- **Results dates in lists** come from Nasdaq's public earnings calendar in the nightly run (US companies only);
+  other companies get theirs once you open them.
 
 ## Brokers and fees (estimated)
 

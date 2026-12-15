@@ -170,10 +170,10 @@ fun RankingScreen(
                     val rank = if (r.metrics != null && (!divSort || r.pays)) i + 1 else null
                     val watched = r.asset.symbol in state.watchlist
                     if (classic) {
-                        ClassicRow(rank = rank, row = r, price = sharePrice(state, r), watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
+                        ClassicRow(rank = rank, row = r, price = sharePrice(state, r), watched = watched, dim = divSort && !r.pays, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
                         HorizontalDivider()
                     } else {
-                        AssetRow(rank = rank, row = r, price = sharePrice(state, r), sort = state.sort, watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
+                        AssetRow(rank = rank, row = r, price = sharePrice(state, r), sort = state.sort, watched = watched, dim = divSort && !r.pays, earningsDay = state.earnings[r.asset.symbol], onClick = { onOpen(r.asset.symbol) })
                     }
                 }
                 item {
@@ -389,7 +389,7 @@ private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) 
 }
 
 @Composable
-private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
+private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watched: Boolean, dim: Boolean, earningsDay: Long?, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f)) {
         Row(
@@ -422,6 +422,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                     Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
                 }
+                earningsDay?.let { ResultsTag(it, Modifier.padding(top = 3.dp)) }
                 // The price of one share, so "can I buy a whole one?" is answered at a glance.
                 if (price != null) Text("$price per ${Kinds.unit(row.asset.type)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
             }
@@ -460,7 +461,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
 
 /** The denser list style: every key figure in one line and the score in a box. */
 @Composable
-private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
+private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, dim: Boolean, earningsDay: Long?, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -489,6 +490,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
                 else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            earningsDay?.let { ResultsTag(it, Modifier.padding(top = 2.dp)) }
         }
         Spacer(Modifier.width(8.dp))
         when {

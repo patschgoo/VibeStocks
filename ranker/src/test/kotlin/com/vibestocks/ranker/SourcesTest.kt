@@ -47,4 +47,17 @@ class SourcesTest {
         assertEquals("https://www.xetra.com/resource/blob/1/abc/data/t7-xetr-allTradableInstruments.csv",
             Sources.xetraCsvLink("<a href=\"/resource/blob/1/abc/data/t7-xetr-allTradableInstruments.csv\">CSV</a>"))
     }
+
+    @Test fun earningsCalendarTagsUsListingsAndTheirXetraTwins() {
+        val json = """{"data":{"asOf":"Thu, Jan 28, 2027","rows":[{"symbol":"MSFT","name":"Microsoft Corporation","time":"time-after-hours"},{"symbol":"BRK.B","name":"Berkshire Hathaway Inc."}]}}"""
+        val rows = Sources.parseNasdaqEarnings(json)
+        kotlin.test.assertEquals(listOf("MSFT", "BRK.B"), rows.map { it.first })
+        val dates = mapOf("T:MSFT" to 20_000L, "N:" + Sources.nameKey("Microsoft Corporation") to 20_000L, "T:BRK.B" to 20_001L)
+        fun a(sym: String, name: String, isin: String?, region: String?) =
+            com.vibestocks.core.RankedAsset(symbol = sym, name = name, isin = isin, region = region)
+        kotlin.test.assertEquals(20_000L, Sources.earningsFor(a("MSFT", "Microsoft", "US5949181045", "US"), dates))
+        kotlin.test.assertEquals(20_000L, Sources.earningsFor(a("MSF.DE", "Microsoft Corp", "US5949181045", "US"), dates))
+        kotlin.test.assertEquals(20_001L, Sources.earningsFor(a("BRK-B", "Berkshire Hathaway (B)", null, "US"), dates))
+        kotlin.test.assertEquals(null, Sources.earningsFor(a("SAP.DE", "SAP", "DE0007164600", "DE"), dates))
+    }
 }
