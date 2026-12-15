@@ -245,9 +245,9 @@ private fun TableCard(rows: List<Row>, colors: List<Color>, common: Boolean, onO
         Line("Score", rows.map { it.score!!.total.toInt().toString() }, bestOf(rows.map { it.score!!.total }), note = if (common) "full history" else null),
         line("Growth per year", { it.cagr }, { pct(it, signed = true) }),
         line("Years up", { it.positiveYears }, { pct(it, 0) }),
-        line("Max drop", { it.maxDrawdown }, { pct(it, 0) }),
-        line("Recovery time", { it.longestRecoveryMonths }, { months(it) }, lowest = true),
-        line("Steadiness", { it.trendR2 }, { String.format(Locale.US, "%.2f", it) }),
+        line("Deepest fall", { it.maxDrawdown }, { pct(it, 0) }),
+        line("Way back to a high", { it.longestRecoveryMonths }, { months(it) }, lowest = true),
+        line("How steady", { it.trendR2 }, { String.format(Locale.US, "%.2f", it) }),
     )
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {

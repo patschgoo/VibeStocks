@@ -31,6 +31,10 @@ long the way back took. One score from 0 to 100, explained point by point.
 - **Savings plan**: what a monthly amount would have become
 - **Broker fees** for 27 brokers, and where each asset is available
 - **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start
+- **Beginner-friendly words**: “Pays out” instead of Dist, “Reinvests” instead of Acc, plain labels
+  like “Deepest fall”; tap any underlined word or tag for what it means, or browse **Words explained**
+  (38 words, from ISIN and .DE to TER and Class A vs C). A **Good to know** card on each page has tips
+  that fit it, e.g. Alphabet Class A or C, Acc vs Dist and taxes, prices in dollars
 - **Dark mode**, watchlist, offline cache, in-app updates
 
 **[⬇ Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
@@ -76,9 +80,9 @@ long the way back took. One score from 0 to 100, explained point by point.
 </tr>
 <tr>
 <td align="center" width="25%"><img src="docs/screenshots/price-sheet.png" width="200" alt="Price filter with a slider"><br><sub>Price filter</sub></td>
-<td></td>
-<td></td>
-<td></td>
+<td align="center" width="25%"><img src="docs/screenshots/words.png" width="200" alt="Words explained: a plain-language word list"><br><sub>Words explained</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/word.png" width="200" alt="Tap a tag like Pays out for its meaning"><br><sub>Tap a word for its meaning</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/tips.png" width="200" alt="Good to know: tips for this stock"><br><sub>Good to know: tips</sub></td>
 </tr>
 </table>
 

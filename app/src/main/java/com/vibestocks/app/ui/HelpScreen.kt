@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -81,7 +83,7 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
                 "• Positive years, 15 points: the share of full calendar years that ended higher.\n" +
                 "• Positive 5-year periods, 15 points: the share of all 5-year windows that ended higher.\n" +
                 "• Positive months, 10 points: 50 % of months up gets nothing, 75 % or more gets all 10.\n" +
-                "• Max drop, 10 points: no drop gets all 10, a fall of 60 % or worse gets nothing.",
+                "• Deepest fall (max drop), 10 points: no fall gets all 10, a fall of 60 % or worse gets nothing.",
             "A short track record proves less, so histories under 10 years are scaled down a little (×0.85 at 2 years, up to ×1.0 at 10 years). Under 2 years of history an asset is shown but not scored.",
             "On any detail page, the Score breakdown card shows each part. Tap ⓘ next to a number to see what it means for that asset.",
         ),
@@ -147,7 +149,7 @@ private val FAQ = listOf(
 
 /** Help: topic cards, then common questions. A topic opens its own page. */
 @Composable
-fun HelpScreen(onBack: () -> Unit) {
+fun HelpScreen(onBack: () -> Unit, onWords: () -> Unit = {}) {
     var topic by rememberSaveable { mutableStateOf<HelpTopic?>(null) }
     val open = topic
     if (open != null) {
@@ -166,6 +168,19 @@ fun HelpScreen(onBack: () -> Unit) {
         },
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp)) {
+            // The word list, highlighted on top: the first stop for "what does Dist mean?".
+            Surface(onClick = onWords, shape = MaterialTheme.shapes.large, color = c.primaryContainer, contentColor = c.onPrimaryContainer, modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(36.dp).background(c.primary, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+                        Icon(Icons.AutoMirrored.Filled.MenuBook, null, tint = c.onPrimary, modifier = Modifier.size(20.dp))
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text("Words explained", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                        Text("Pays out, Reinvests, ETF, ISIN, .DE and ${Word.entries.size - 5} more", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                }
+            }
             HelpTopic.entries.chunked(2).forEach { pair ->
                 Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     pair.forEach { t -> TopicCard(t, Modifier.weight(1f)) { topic = t } }

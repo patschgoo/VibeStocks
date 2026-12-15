@@ -157,6 +157,16 @@ shot help
 adb shell am start -S -W -n $PKG --es symbol MSFT --es explain MAX_DROP --es theme dark
 sleep 15
 shot explain
+# Beginner words: the word list, one word's sheet, and the "Good to know" tips on a stock.
+adb shell am start -S -W -n $PKG --es words 1 --es theme dark
+sleep 10
+shot words
+adb shell am start -S -W -n $PKG --es symbol VUSA.DE --es word DIST --es theme dark
+sleep 15
+shot word
+adb shell am start -S -W -n $PKG --es symbol GOOGL --es theme dark
+sleep 15
+shot tips
 ls -la "$OUT"
 
 # Print any download or scoring failures into the CI log, so a failing asset is named there.

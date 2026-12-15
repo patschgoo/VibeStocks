@@ -38,6 +38,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Surface
 import com.vibestocks.app.ui.BrokerFeesScreen
 import com.vibestocks.app.ui.HelpScreen
+import com.vibestocks.app.ui.LocalOpenWord
+import com.vibestocks.app.ui.Word
+import com.vibestocks.app.ui.WordAsk
+import com.vibestocks.app.ui.WordSheet
+import com.vibestocks.app.ui.WordsScreen
+import androidx.compose.runtime.CompositionLocalProvider
 import com.vibestocks.app.ui.WelcomeScreen
 import com.vibestocks.app.ui.CompareScreen
 import com.vibestocks.app.ui.HomeScreen
@@ -88,13 +94,19 @@ class MainActivity : ComponentActivity() {
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Optional launch extras (used by CI to take README screenshots):
                 // --es symbol MSFT, --es type ETF, --es broker TR, --es theme dark,
-                // --es tab COMPARE, --es compare EUNL.DE,MSFT,V, --es fees 1, --es help 1, --es welcome 1, --es explain MAX_DROP
+                // --es tab COMPARE, --es compare EUNL.DE,MSFT,V, --es fees 1, --es help 1, --es welcome 1, --es explain MAX_DROP,
+                // --es words 1, --es word DIST
                 var selected by rememberSaveable { mutableStateOf(intent.getStringExtra("symbol")) }
                 // The broker fee comparison, drawn over whichever screen opened it (--es fees 1 for CI).
                 var showFees by rememberSaveable { mutableStateOf(intent.getStringExtra("fees") != null) }
                 // Help (--es help 1 for CI), and the welcome pages on the very first start (--es welcome 1 for CI).
                 // People updating from an older version already know the app: they have a saved "version".
                 var showHelp by rememberSaveable { mutableStateOf(intent.getStringExtra("help") != null) }
+                // The word list (--es words 1 for CI) and one word's sheet (--es word DIST for CI).
+                var showWords by rememberSaveable { mutableStateOf(intent.getStringExtra("words") != null) }
+                var wordAsk by remember {
+                    mutableStateOf(intent.getStringExtra("word")?.let { w -> Word.entries.firstOrNull { it.name == w } }?.let { WordAsk(it) })
+                }
                 var showWelcome by rememberSaveable {
                     val firstStart = prefs.getString("version", null) == null && !prefs.getBoolean("welcomed", false)
                     mutableStateOf(intent.getStringExtra("welcome") != null || (firstStart && CI_EXTRAS.none(intent::hasExtra)))
@@ -134,6 +146,7 @@ class MainActivity : ComponentActivity() {
                 // Keeps each screen's saved state (scroll position, Plan inputs, Compare switch) while it is
                 // off screen: behind a detail page, or on another tab.
                 val screens = rememberSaveableStateHolder()
+                CompositionLocalProvider(LocalOpenWord provides { wordAsk = it }) {
                 Box(Modifier.fillMaxSize()) {
                 // A big-list asset loads its full price history when its page opens.
                 LaunchedEffect(selected, state.rankingBuilt) { selected?.let(vm::ensureFull) }
@@ -222,8 +235,17 @@ class MainActivity : ComponentActivity() {
                 if (showHelp) {
                     BackHandler { showHelp = false }
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        HelpScreen(onBack = { showHelp = false })
+                        HelpScreen(onBack = { showHelp = false }, onWords = { showWords = true })
                     }
+                }
+                if (showWords) {
+                    BackHandler { showWords = false }
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        WordsScreen(onBack = { showWords = false })
+                    }
+                }
+                wordAsk?.let { ask ->
+                    WordSheet(ask, onAll = { wordAsk = null; showWords = true }, onDismiss = { wordAsk = null })
                 }
                 if (showWelcome) {
                     val done = {
@@ -238,13 +260,14 @@ class MainActivity : ComponentActivity() {
                     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (row == null) 80.dp else 8.dp),
                 )
                 }
+                }
             }
         }
     }
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

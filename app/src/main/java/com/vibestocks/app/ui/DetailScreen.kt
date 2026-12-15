@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.vibestocks.core.AssetType
 import com.vibestocks.core.Broker
 import com.vibestocks.core.BrokerRules
+import com.vibestocks.core.Listing
 import com.vibestocks.core.Metrics
 import com.vibestocks.core.ScoreBreakdown
 import com.vibestocks.core.Scoring
@@ -95,11 +97,16 @@ fun DetailScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        a.symbol + " · " + (if (a.type == AssetType.ETF) "ETF" else "Stock") + if (a.custom) " · added" else "",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // The symbol and the type are underlined: a tap says what they mean.
+                    val st = MaterialTheme.typography.titleSmall
+                    val col = MaterialTheme.colorScheme.onSurfaceVariant
+                    val symFacts = listOfNotNull(Listing.exchange(a.symbol)?.let { "Trades on" to it.replaceFirstChar { c -> c.uppercase() } }, a.isin?.let { "Search at your broker" to it })
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Term(a.symbol, WordAsk(Word.SYMBOL, symFacts), style = st, color = col)
+                        Text(" · ", style = st, color = col)
+                        Term(if (a.type == AssetType.ETF) "ETF" else "Stock", WordAsk(if (a.type == AssetType.ETF) Word.ETF else Word.STOCK), style = st, color = col)
+                        if (a.custom) Text(" · added", style = st, color = col)
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
@@ -118,9 +125,19 @@ fun DetailScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(a.name, style = MaterialTheme.typography.headlineMedium)
-                    val idLine = listOfNotNull(a.isin, row.currency, a.region).joinToString(" · ")
-                    if (idLine.isNotEmpty()) Text(idLine, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val (shortName, tag) = splitNameTag(a.name)
+                    Text(shortName, style = MaterialTheme.typography.headlineMedium)
+                    if (tag != null) NameTag(tag, row, Modifier.padding(top = 2.dp, bottom = 4.dp))
+                    val rest = listOfNotNull(row.currency, a.region).joinToString(" · ")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        val col = MaterialTheme.colorScheme.onSurfaceVariant
+                        if (a.isin != null) {
+                            Term(a.isin!!, WordAsk(Word.ISIN, listOfNotNull(Listing.country(a.isin)?.let { "Registered in" to it.removePrefix("the ").replaceFirstChar { c -> c.uppercase() } })), color = col)
+                            if (rest.isNotEmpty()) Text(" · $rest", color = col, maxLines = 1)
+                        } else if (rest.isNotEmpty()) Text(rest, color = col)
+                    }
+                    // Where it trades and in what money, in words.
+                    Listing.plainLine(a, row.currency)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp)) }
                     val at = BrokerRules.brokersFor(a, brokers)
                     Text(
                         if (at.isEmpty() && a.brokers == listOf("-")) "Usually not sold by German brokers"
@@ -178,8 +195,9 @@ fun DetailScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 StatTile("Growth / yr", pct(m.cagr, signed = true), Modifier.weight(1f), if (m.cagr >= 0) Positive else Negative) { explain = Explain.GROWTH }
                 StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f)) { explain = Explain.YEARS_UP }
-                StatTile("Max drop", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative) { explain = Explain.MAX_DROP }
+                StatTile("Deepest fall", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative) { explain = Explain.MAX_DROP }
             }
+            GoodToKnow(row)
             if (full != null) row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
             if (full != null) Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
             Section("Key numbers", onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
@@ -305,7 +323,7 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
             facts += "Positive months" to pct(m.positiveMonths, 0)
         }
         Explain.MAX_DROP -> {
-            title = "Max drop"; value = pct(m.maxDrawdown, 0); valueColor = Negative
+            title = "Deepest fall"; value = pct(m.maxDrawdown, 0); valueColor = Negative
             body = "The deepest fall from a high, on month-end prices. The longest time $name stayed below an old high was " +
                 months(m.longestRecoveryMonths) + (if (m.stillRecovering) ", and it is still below it." else ".")
             s?.let { facts += "Points in the score" to pts(it.drawdown, Scoring.W_DRAWDOWN) }
@@ -317,11 +335,12 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
         Explain.CRASH -> { title = "Crash test"; body = HelpTopic.CRASH.body.dropLast(1).joinToString("\n\n") }
         Explain.KEY_NUMBERS -> {
             title = "Key numbers"
-            body = "• Steadiness (R²): how closely the price follows a straight upward line on a log chart. 1.0 is perfectly steady.\n" +
-                "• Volatility / yr: how much the price swings in a typical year. Lower is calmer.\n" +
-                "• Worst 5-year period: the weakest growth per year over any 5 years in a row.\n" +
-                "• Longest time below a high: the longest wait to get back to an old high.\n" +
-                "• Positive days: the share of trading days that ended up, over the last 5 years."
+            body = "Tap an underlined word for what it means.\n\n" +
+                "• How steady (R²): how closely the price follows a straight upward line on a log chart. 1 is perfectly steady.\n" +
+                "• Typical yearly swing (volatility): how much the price moves in a typical year. Lower is calmer.\n" +
+                "• Worst 5-year span: the weakest growth per year over any 5 years in a row.\n" +
+                "• Longest way back to a high: the longest wait to get back to an old high.\n" +
+                "• Days up: the share of trading days that ended higher, over the last 5 years."
         }
         Explain.SCORE -> {
             title = "Score breakdown"; value = s?.let { String.format(java.util.Locale.US, "%.0f", it.total) }
@@ -332,7 +351,7 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
             facts += "Positive years" to "up to 15"
             facts += "Positive 5-year periods" to "up to 15"
             facts += "Positive months" to "up to 10"
-            facts += "Max drop" to "up to 10"
+            facts += "Deepest fall" to "up to 10"
         }
         Explain.YEARS -> {
             title = "Calendar years"
@@ -370,26 +389,50 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
 
 @Composable
 private fun MetricsGrid(m: Metrics) {
+    // Plain labels; the underlined ones open the word's sheet, which also names the expert term.
     val items = listOf(
-        "Growth per year (CAGR)" to pct(m.cagr, signed = true),
-        "Total return" to pct(m.totalReturn, 0, signed = true),
-        "History" to years(m.years) + " since " + LocalDate.now().minusDays((m.years * 365.25).toLong()).year,
-        "Positive years" to "${pct(m.positiveYears, 0)} of ${m.fullYears}",
-        "Positive 5-year periods" to pct(m.positive5y, 0),
-        "Worst 5-year period" to (m.worst5yCagr?.let { pct(it, signed = true) + "/yr" } ?: "–"),
-        "Positive months" to pct(m.positiveMonths, 0),
-        "Positive days (5 y)" to pct(m.positiveDays, 0),
-        "Steadiness (R²)" to String.format(java.util.Locale.US, "%.2f", m.trendR2),
-        "Volatility / yr" to pct(m.volatility, 0),
-        "Max drop" to pct(m.maxDrawdown, 0),
-        "Longest time below a high" to months(m.longestRecoveryMonths) + if (m.stillRecovering) " (ongoing)" else "",
-        "Now below high by" to pct(m.currentDrawdown, 0),
+        Triple("Growth per year", Word.GROWTH, pct(m.cagr, signed = true)),
+        Triple("Total gain", Word.TOTAL_GAIN, pct(m.totalReturn, 0, signed = true)),
+        Triple("History", null, years(m.years) + " since " + LocalDate.now().minusDays((m.years * 365.25).toLong()).year),
+        Triple("Years up", Word.YEARS_UP, "${pct(m.positiveYears, 0)} of ${m.fullYears}"),
+        Triple("5-year spans up", Word.FIVE_YEARS, pct(m.positive5y, 0)),
+        Triple("Worst 5-year span", null, m.worst5yCagr?.let { pct(it, signed = true) + "/yr" } ?: "–"),
+        Triple("Months up", null, pct(m.positiveMonths, 0)),
+        Triple("Days up (last 5 y)", null, pct(m.positiveDays, 0)),
+        Triple("How steady (0 to 1)", Word.STEADY, String.format(java.util.Locale.US, "%.2f", m.trendR2)),
+        Triple("Typical yearly swing", Word.SWING, pct(m.volatility, 0)),
+        Triple("Deepest fall", Word.DEEPEST_FALL, pct(m.maxDrawdown, 0)),
+        Triple("Longest way back to a high", Word.WAY_BACK, months(m.longestRecoveryMonths) + if (m.stillRecovering) " (ongoing)" else ""),
+        Triple("Now below its high by", null, pct(m.currentDrawdown, 0)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items.forEach { (k, v) ->
-            Row {
-                Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        items.forEach { (k, w, v) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (w != null) Box(Modifier.weight(1f)) { Term(k, WordAsk(w)) }
+                else Text(k, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
+
+/** Tips that fit this stock or fund (share classes, Acc or Dist, currency), in a tinted card. */
+@Composable
+private fun GoodToKnow(row: Row) {
+    val tips = Listing.tips(row.asset, row.currency)
+    if (tips.isEmpty()) return
+    val c = MaterialTheme.colorScheme
+    Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.primaryContainer, contentColor = c.onPrimaryContainer) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.Lightbulb, null, Modifier.size(20.dp))
+                Text("Good to know", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+            }
+            tips.take(3).forEach { t ->
+                Column {
+                    Text(t.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    Text(t.body, style = MaterialTheme.typography.bodyMedium)
+                }
             }
         }
     }
@@ -400,10 +443,10 @@ private fun Breakdown(s: ScoreBreakdown) {
     val parts = listOf(
         Triple("Growth", s.growth, Scoring.W_GROWTH),
         Triple("Steadiness", s.steadiness, Scoring.W_STEADY),
-        Triple("Positive years", s.positiveYears, Scoring.W_POS_YEARS),
-        Triple("Positive 5-yr periods", s.positive5y, Scoring.W_POS_5Y),
-        Triple("Positive months", s.positiveMonths, Scoring.W_POS_MONTHS),
-        Triple("Max drop", s.drawdown, Scoring.W_DRAWDOWN),
+        Triple("Years up", s.positiveYears, Scoring.W_POS_YEARS),
+        Triple("5-year spans up", s.positive5y, Scoring.W_POS_5Y),
+        Triple("Months up", s.positiveMonths, Scoring.W_POS_MONTHS),
+        Triple("Deepest fall", s.drawdown, Scoring.W_DRAWDOWN),
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         parts.forEach { (label, v, max) ->

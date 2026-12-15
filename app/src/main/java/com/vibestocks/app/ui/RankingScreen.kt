@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -379,8 +380,8 @@ private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) 
     SortKey.POS_YEARS -> pct(m.positiveYears, 0) + " yrs up"
     SortKey.POS_5Y -> pct(m.positive5y, 0) + " 5y up"
     SortKey.POS_MONTHS -> pct(m.positiveMonths, 0) + " mo up"
-    SortKey.STEADY -> "R² " + String.format(Locale.US, "%.2f", m.trendR2)
-    SortKey.DRAWDOWN -> pct(m.maxDrawdown, 0) + " drop"
+    SortKey.STEADY -> "steady " + String.format(Locale.US, "%.2f", m.trendR2)
+    SortKey.DRAWDOWN -> pct(m.maxDrawdown, 0) + " fall"
     SortKey.RECOVERY -> months(m.longestRecoveryMonths)
     SortKey.HISTORY -> years(m.years)
 }
@@ -417,7 +418,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (tag != null) NameTag(tag, Modifier.padding(start = 6.dp))
+                    if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
                 }
                 // The price of one share, so "can I buy a whole one?" is answered at a glance.
                 if (price != null) Text("$price per share", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
@@ -469,7 +470,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
-                if (tag != null) NameTag(tag, Modifier.padding(start = 6.dp))
+                if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     if (row.asset.type == AssetType.ETF) "ETF" else "Stock",
@@ -480,7 +481,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             }
             val m = row.metrics
             val sub = when {
-                m != null -> "${row.asset.symbol}${price?.let { " · $it" } ?: ""} · ${pct(m.cagr, signed = true)}/yr${dividendLabel(row)?.let { " · $it" } ?: ""} · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
+                m != null -> "${row.asset.symbol}${price?.let { " · $it" } ?: ""} · ${pct(m.cagr, signed = true)}/yr${dividendLabel(row)?.let { " · $it" } ?: ""} · ${pct(m.positiveYears, 0)} years up · deepest fall ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
                 row.loading -> "${row.asset.symbol} · loading…"
                 row.tooShort -> "${row.asset.symbol} · not scored yet (under 2 y)"
                 else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
@@ -505,17 +506,26 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
     }
 }
 
-/** Small tag for the share class or listing (Acc, Dist, US-listed), so it never gets cut off with the name. */
+/**
+ * Small tag for the share class or listing in plain words (Pays out, Reinvests, US fund), so it never gets
+ * cut off with the name. Tapping it explains the word.
+ */
 @Composable
-private fun NameTag(text: String, modifier: Modifier = Modifier) {
+fun NameTag(tag: String, row: Row, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
+    val open = LocalOpenWord.current
+    val word = Word.forTag(tag)
     Text(
-        text,
+        plainTag(tag),
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         color = c.onPrimaryContainer,
-        modifier = modifier.background(c.primaryContainer, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .then(if (word != null) Modifier.clickable { open(WordAsk(word, tagFacts(word, row))) } else Modifier)
+            .background(c.primaryContainer)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
     )
 }
 
