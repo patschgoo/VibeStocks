@@ -28,10 +28,12 @@ _Screenshots are taken automatically in an emulator with live data for every rel
 - **Sort** by score, growth per year, % positive years, % positive 5-year periods, % positive months,
   steadiness, smallest max drop, fastest recovery or history length.
 - **Filter** by Stocks / ETFs, by one of 27 brokers, by your watchlist, by minimum history length, and
-  by search (name, symbol, ISIN).
+  by search (name, symbol, ISIN). Filters that are on are drawn dark, a line shows how many assets are
+  shown, and Reset brings back the full list. Share classes (Acc, Dist, US-listed) show as small tags.
 - **Detail page** per asset:
   - interactive price chart (1M, 6M, 1Y, 3Y, 5Y, 10Y, Max): drag to read the price on any date, tap two
-    dates to see the change between them (and per year), switch between price and price with dividends
+    dates to see the change between them (and per year). It starts on "With dividends", so its growth
+    per year matches the Growth / yr tile; "Price" is one tap away
   - a crash test card: how far below its last high it was over time, and the deepest crises in one
     line each
   - all metrics and the score breakdown
@@ -39,7 +41,8 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   - where to buy it (estimated)
 - **Watchlist**: star any asset, then filter the ranking to your stars.
 - **Compare**: two to four stocks or ETFs side by side, as growth of the same 1,000 from a common start
-  and a table that marks the best value in each row.
+  and a table that marks the best value in each row. The table uses the common period by default (switch
+  to full history), and amounts show their currency.
 - **Savings plan**: what a monthly amount over 5 to 20 years would have become on the real price history,
   with the hardest moment and how many months you were below what you paid in.
 - **Crash test**: every fall of 15 % or more from a high, named by crisis (dot-com bubble, financial
@@ -48,6 +51,11 @@ _Screenshots are taken automatically in an emulator with live data for every rel
 - **Dark mode** with a pure black background: follows your phone's setting, or switch it yourself with
   the sun/moon button at the top. The app remembers your choice.
 - **Add anything**: search Yahoo Finance by name, symbol or ISIN and add the stock or ETF to the ranking.
+  Its page opens right away; under 2 years of history it shows the chart with a "not scored yet" note.
+  Adding and removing can be undone.
+- **Offline and loading status**: a card on Home and Ranking shows loading progress, or how many assets
+  couldn't load and the date of the saved prices, with Retry. A first start without internet gets its
+  own screen.
 
 ## How the score works
 
@@ -102,7 +110,12 @@ simple portfolio tracker.
 
 - **Download**: every push to `main` publishes a new version on the
   [Releases page](https://github.com/patschgoo/VibeStocks/releases/latest) with the APK attached.
-  Open it on your phone and install (allow installs from unknown sources).
+  Open it on your phone and install (allow installs from unknown sources). Releases are meant to be
+  signed with one fixed key, so a new version installs over the old one and keeps your watchlist and
+  added assets. (Versions up to 0.1.17 used a different key each time: going from one of those to a
+  newer version needs one last uninstall.)
+- **Signing**: CI signs with the release key from the `RELEASE_KEYSTORE_B64` and `RELEASE_KEY_PASSWORD`
+  repository secrets. Without them it falls back to a throwaway debug key and warns.
 - **Locally**: open in Android Studio, or run `./gradlew :app:assembleRelease` with an Android SDK.
   `./gradlew :core:test` runs the scoring tests without an Android SDK.
 
