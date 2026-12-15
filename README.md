@@ -99,6 +99,8 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="160" alt="Home: watchlist and collections">
+  <img src="docs/screenshots/never-lost-quarter.png" width="160" alt="Never lost a quarter">
+  <img src="docs/screenshots/winning-streaks.png" width="160" alt="Longest winning streaks">
   <img src="docs/screenshots/price-filter.png" width="160" alt="Only shares up to 50 euros">
   <img src="docs/screenshots/one-per-index.png" width="160" alt="One fund per index">
   <img src="docs/screenshots/search-young.png" width="160" alt="Search shows young listings with an amber tag">
