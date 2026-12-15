@@ -19,9 +19,9 @@ import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
 /**
- * Builds ranking.json.gz: every stock and ETF of the core list refreshed each night, plus a batch of
- * the long tail (all US stocks, all developed and emerging market stocks iShares holds) refreshed in
- * turns, so Yahoo never sees a burst of requests.
+ * Builds ranking.json.gz. The core list (the curated assets, every ETF and every share on Xetra except
+ * Germany's smallest) is refreshed each night; the long tail (smaller German shares and every other
+ * common stock listed in the US) a batch at a time, so Yahoo never sees a big burst of requests.
  *
  * Usage: ranker --curated assets.json --out ranking.json.gz [--previous old.json.gz] [--minutes 150]
  *        [--extended 2500] [--rate 3]
@@ -108,50 +108,43 @@ class Ranker(
 
     // ---------- universe ----------
 
-    private var xetraForeign: List<Sources.XetraRow> = emptyList()
-
     private fun universe(): List<Candidate> {
         val list = ArrayList<Candidate>()
         val curated = UniverseParser.parse(curatedFile.readText()).assets
         list += curated.map { Candidate(it, false, "curated") }
         log("Curated: ${curated.size}")
 
-        fun ishares(name: String, url: String, extended: Boolean) {
-            val unmapped = mutableMapOf<String, Int>()
-            val got = runCatching {
-                val body = get(url, csv = true)
-                Sources.parseIShares(body, unmapped).also { if (it.isEmpty()) log("$name: no holdings in ${body.length} chars: ${body.take(300).replace('\n', ' ')}") }
-            }.onFailure { log("$name: download failed: ${it.message}") }.getOrDefault(emptyList())
-            log("$name: ${got.size} equities" + if (unmapped.isNotEmpty()) ", unmapped exchanges: " + unmapped.entries.sortedByDescending { it.value }.take(12).joinToString { "${it.key}=${it.value}" } else "")
-            list += got.map { Candidate(it, extended, name) }
-        }
-        ishares("S&P 500 (IVV)", ISHARES.format("239726", "ishares-core-sp-500-etf", "IVV"), false)
-        ishares("MSCI World (URTH)", ISHARES.format("239696", "ishares-msci-world-etf", "URTH"), false)
-
+        val curatedIsins = curated.mapNotNull { it.isin }.toSet()
         val xetra = runCatching { xetraRows() }.onFailure { log("Xetra: failed: ${it.message}") }.getOrDefault(emptyList())
+        val xetraUsNames = HashSet<String>()
         if (xetra.isNotEmpty()) {
             log("Xetra: ${xetra.size} instruments; types: " + xetra.groupingBy { it.type }.eachCount().entries.sortedByDescending { it.value }.take(15).joinToString { "${it.key}=${it.value}" })
-            log("Xetra groups: " + xetra.groupingBy { it.group }.eachCount().entries.sortedByDescending { it.value }.take(25).joinToString { "${it.key}=${it.value}" })
             val etfs = xetra.filter(Sources::isEtf)
-            val shares = xetra.filter { Sources.isShare(it) && it.isin.startsWith("DE") }
-            val haveGroups = shares.any(Sources::inDaxFamily)
-            log("Xetra: ${etfs.size} ETFs, ${shares.size} German shares (DAX family known: $haveGroups)")
+            val german = xetra.filter { Sources.isShare(it) && it.isin.startsWith("DE") }
+            // Foreign shares on Xetra: the big names of the US, Europe and beyond, quoted in euros.
+            val foreign = xetra.filter { Sources.isShare(it) && !it.isin.startsWith("DE") && it.isin !in curatedIsins }
+            val haveGroups = german.any(Sources::inDaxFamily)
+            log("Xetra: ${etfs.size} ETFs, ${german.size} German shares (DAX family known: $haveGroups), ${foreign.size} foreign shares")
             list += etfs.map { Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.ETF, region = "EU"), false, "Xetra ETFs") }
-            list += shares.map {
+            list += german.map {
                 Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.STOCK, region = "DE"),
                     haveGroups && !Sources.inDaxFamily(it), "Xetra shares")
             }
-            xetraForeign = xetra.filter { Sources.isShare(it) && !it.isin.startsWith("DE") }
-        }
-        ishares("US total market (ITOT)", ISHARES.format("239724", "ishares-core-sp-total-us-stock-market-etf", "ITOT"), true)
-        ishares("World ex US (IXUS)", ISHARES.format("244048", "ishares-core-msci-total-international-stock-etf", "IXUS"), true)
-        // Without iShares' lists, foreign shares come from Xetra instead (quoted in euros on Xetra).
-        if (list.none { it.source.contains("(") }) {
-            log("iShares lists unavailable: using ${xetraForeign.size} foreign shares on Xetra for the long tail")
-            list += xetraForeign.map {
+            list += foreign.map {
                 Candidate(Asset(it.mnemonic + ".DE", Sources.prettyName(it.name), it.isin, AssetType.STOCK,
-                    region = if (it.isin.startsWith("US")) "US" else it.isin.take(2)), true, "Xetra foreign")
+                    region = if (it.isin.startsWith("US")) "US" else it.isin.take(2)), false, "Xetra foreign")
             }
+            foreign.filter { it.isin.startsWith("US") }.forEach { xetraUsNames += Sources.nameKey(it.name) }
+        }
+        // The long tail: every other common stock listed in the US.
+        val curatedSymbols = curated.map { it.symbol.uppercase() }.toSet()
+        val curatedNames = curated.map { Sources.nameKey(it.name) }.toSet()
+        for (f in US_LISTS) {
+            val us = runCatching { Sources.parseNasdaqTrader(get(f)) }.onFailure { log("US list $f: failed: ${it.message}") }.getOrDefault(emptyList())
+            // Skip companies already in the list through Xetra or the curated list.
+            val fresh = us.filter { it.symbol.uppercase() !in curatedSymbols && Sources.nameKey(it.name).let { k -> k !in xetraUsNames && k !in curatedNames } }
+            log("US list ${f.substringAfterLast('/')}: ${us.size} common stocks, ${fresh.size} new")
+            list += fresh.map { Candidate(it, true, "US listings") }
         }
 
         // First source wins: curated names and ISINs beat the lists.
@@ -276,7 +269,10 @@ class Ranker(
         /** The app's user agent: Yahoo answers it. */
         const val UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36"
         const val BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
-        const val ISHARES = "https://www.ishares.com/us/products/%1\$s/%2\$s/1467271812596.ajax?fileType=csv&fileName=%3\$s_holdings&dataType=fund"
+        val US_LISTS = listOf(
+            "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt",
+            "https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt",
+        )
         val XETRA_PAGES = listOf(
             "https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra/all-tradable-instruments",
             "https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra",

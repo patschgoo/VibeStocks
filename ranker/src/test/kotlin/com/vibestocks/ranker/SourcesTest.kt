@@ -2,47 +2,32 @@ package com.vibestocks.ranker
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 
 class SourcesTest {
-    private val csv = """
-        |iShares Core S&P 500 ETF
-        |Fund Holdings as of,"Dec 12, 2026"
-        |Inception Date,"May 15, 2000"
-        |Shares Outstanding,"1,000,000.00"
-        |Stock,"-"
-        |Bond,"-"
-        |Cash,"-"
-        |Other,"-"
-        |${' '}
-        |Ticker,Name,Sector,Asset Class,Market Value,Weight (%),Notional Value,Quantity,Price,Location,Exchange,Currency,FX Rate,Market Currency,Accrual Date
-        |"AAPL","APPLE INC","Information Technology","Equity","1,000","7.01","1,000","5","231.40","United States","NASDAQ","USD","1.00","USD","-"
-        |"BRKB","BERKSHIRE HATHAWAY INC CLASS B","Financials","Equity","1,000","1.7","1,000","5","470.00","United States","New York Stock Exchange Inc.","USD","1.00","USD","-"
-        |"NOVO B","NOVO NORDISK CLASS B","Health Care","Equity","1,000","0.4","1,000","5","400.00","Denmark","Omx Nordic Exchange Copenhagen A/S","DKK","1.00","DKK","-"
-        |"700","TENCENT HOLDINGS LTD","Communication","Equity","1,000","0.4","1,000","5","400.00","China","Hong Kong Exchanges And Clearing Ltd","HKD","1.00","HKD","-"
-        |"XTSLA","BLK CSH FND TREASURY SL AGENCY","Cash and/or Derivatives","Money Market","1,000","0.1","1,000","5","1.00","United States","-","USD","1.00","USD","-"
-        |"ZZZ","SOMETHING","Industrials","Equity","1,000","0.1","1,000","5","1.00","Narnia","Narnia Exchange","USD","1.00","USD","-"
-        |
-        |"The content contained herein is owned or licensed by BlackRock"
-    """.trimMargin()
-
-    @Test fun parsesIShares() {
-        val unmapped = mutableMapOf<String, Int>()
-        val a = Sources.parseIShares(csv, unmapped)
-        assertEquals(listOf("AAPL", "BRK-B", "NOVO-B.CO", "0700.HK"), a.map { it.symbol })
-        assertEquals("Apple Inc", a[0].name)
-        assertEquals("US", a[0].region)
-        assertEquals(listOf("-"), a[3].brokers)
-        assertEquals(emptyList(), a[2].brokers)
-        assertEquals(mapOf("Narnia Exchange" to 1), unmapped)
+    @Test fun parsesUsListings() {
+        val nasdaq = """
+            |Symbol|Security Name|Market Category|Test Issue|Financial Status|Round Lot Size|ETF|NextShares
+            |AAPL|Apple Inc. - Common Stock|Q|N|N|100|N|N
+            |QQQ|Invesco QQQ Trust, Series 1|G|N|N|100|Y|N
+            |ZZZT|Test Co - Common Stock|Q|Y|N|100|N|N
+            |ABCDW|ABC Corp - Warrants|S|N|N|100|N|N
+            |File Creation Time: 1215202612:00|||||||
+        """.trimMargin()
+        assertEquals(listOf("AAPL"), Sources.parseNasdaqTrader(nasdaq).map { it.symbol })
+        val other = """
+            |ACT Symbol|Security Name|Exchange|CQS Symbol|ETF|Round Lot Size|Test Issue|NASDAQ Symbol
+            |BRK.B|Berkshire Hathaway Inc. Class B Common Stock|N|BRK.B|N|100|N|BRK=B
+            |KO|Coca-Cola Company (The) Common Stock|N|KO|N|100|N|KO
+            |C${'$'}N|Citigroup Inc. Preferred|N|C${'$'}N|N|100|N|C-N
+        """.trimMargin()
+        val a = Sources.parseNasdaqTrader(other)
+        assertEquals(listOf("BRK-B", "KO"), a.map { it.symbol })
+        assertEquals("Berkshire Hathaway Inc. Class B", a[0].name)
     }
 
-    @Test fun mapsExchanges() {
-        assertEquals("BP.L", Sources.yahooSymbol("BP.", "London Stock Exchange", "United Kingdom"))
-        assertEquals("SAP.DE", Sources.yahooSymbol("SAP", "Xetra", "Germany"))
-        assertEquals("7203.T", Sources.yahooSymbol("7203", "Tokyo Stock Exchange", "Japan"))
-        assertEquals("005930.KS", Sources.yahooSymbol("5930", "Korea Exchange", "Korea (South)"))
-        assertNull(Sources.yahooSymbol("X", "Moon Exchange", "Moon"))
+    @Test fun nameKeysMatchAcrossListings() {
+        assertEquals(Sources.nameKey("APPLE INC."), Sources.nameKey("Apple Inc."))
+        assertEquals(Sources.nameKey("COCA-COLA CO."), Sources.nameKey("Coca-Cola Company (The)"))
     }
 
     @Test fun parsesXetra() {

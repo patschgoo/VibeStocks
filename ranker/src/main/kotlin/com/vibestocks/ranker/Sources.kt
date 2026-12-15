@@ -9,140 +9,40 @@ data class Candidate(val asset: Asset, val extended: Boolean, val source: String
 /** Parses the public lists the universe is built from. Pure functions, so they can be tested offline. */
 object Sources {
 
-    // ---------- iShares fund holdings (CSV from ishares.com) ----------
+    // ---------- US listings (Nasdaq Trader symbol directory) ----------
+
+    private val NOT_COMMON = Regex("""\b(warrants?|rights?|units?|preferred|depositary shares? representing|notes? due|debentures|% |subordinated|trust preferred|when issued)\b""", RegexOption.IGNORE_CASE)
 
     /**
-     * Equity holdings of an iShares fund as Yahoo symbols. Rows whose exchange we can't map
-     * are counted in [unmapped] (exchange name to count) and left out.
+     * Common stocks listed in the US from nasdaqlisted.txt or otherlisted.txt (pipe separated).
+     * ETFs, test issues, warrants, rights, units and preferred shares are left out.
      */
-    fun parseIShares(csv: String, unmapped: MutableMap<String, Int> = mutableMapOf()): List<Asset> {
-        val lines = csv.replace("﻿", "").lines()
-        val h = lines.indexOfFirst { it.startsWith("Ticker,") || it.startsWith("\"Ticker\",") }
-        if (h < 0) return emptyList()
-        val head = splitCsv(lines[h], ',')
-        fun col(name: String) = head.indexOfFirst { it.equals(name, true) }
-        val iTicker = col("Ticker"); val iName = col("Name"); val iClass = col("Asset Class")
-        val iLoc = col("Location"); val iEx = col("Exchange")
-        val out = ArrayList<Asset>()
-        for (line in lines.drop(h + 1)) {
-            if (line.isBlank()) break
-            val f = splitCsv(line, ',')
-            if (f.size < head.size - 2) break
-            val cls = f.getOrNull(iClass).orEmpty()
-            if (!cls.equals("Equity", true)) continue
-            val ticker = f.getOrNull(iTicker).orEmpty().trim()
-            val ex = f.getOrNull(iEx).orEmpty().trim()
-            val loc = f.getOrNull(iLoc).orEmpty().trim()
-            if (ticker.isEmpty() || ticker == "-") continue
-            val sym = yahooSymbol(ticker, ex, loc)
-            if (sym == null) { unmapped.merge(ex.ifEmpty { "?" }, 1, Int::plus); continue }
-            val region = regionOf(loc)
-            out += Asset(
-                symbol = sym,
-                name = prettyName(f.getOrNull(iName).orEmpty()),
-                type = AssetType.STOCK,
-                region = region,
-                // Emerging markets are mostly not at German brokers; the usual rules would claim they are.
-                brokers = if (region == null || region in DEVELOPED) emptyList() else listOf("-"),
-            )
-        }
-        return out
-    }
-
-    private val US_CLASS = mapOf(
-        "BRKB" to "BRK-B", "BFB" to "BF-B", "BFA" to "BF-A", "LENB" to "LEN-B", "HEIA" to "HEI-A", "MOGA" to "MOG-A",
-        "CWENA" to "CWEN-A", "GEFB" to "GEF-B", "UHALB" to "UHAL-B", "BIOB" to "BIO-B", "CRDA" to "CRD-A",
-        "GTNA" to "GTN-A", "LGFA" to "LGF-A", "LGFB" to "LGF-B", "NWSA" to "NWSA", "FOXA" to "FOXA",
-    )
-
-    /** Maps an iShares ticker and exchange name to a Yahoo Finance symbol, or null if unknown. */
-    fun yahooSymbol(ticker: String, exchange: String, location: String): String? {
-        val ex = exchange.lowercase()
-        val t = ticker.trim()
-        fun dashed() = t.trimEnd('.').replace('.', '-').replace('/', '-').replace(' ', '-')
-        return when {
-            ex.contains("nasdaq omx") || ex.contains("omx nordic") || ex.contains("nasdaq copenhagen") ||
-                ex.contains("nasdaq stockholm") || ex.contains("nasdaq helsinki") -> when (location) {
-                "Denmark" -> dashed() + ".CO"
-                "Sweden" -> dashed() + ".ST"
-                "Finland" -> dashed() + ".HE"
-                "Iceland" -> dashed() + ".IC"
-                else -> null
-            }
-            ex.startsWith("nasdaq") || ex.contains("new york stock exchange") || ex.startsWith("nyse mkt") ||
-                ex.contains("nyse arca") || ex.contains("cboe bzx") || ex == "nyse" ->
-                US_CLASS[t] ?: t.replace('.', '-').replace('/', '-').replace(' ', '-')
-            ex.contains("london stock exchange") -> dashed() + ".L"
-            ex == "xetra" || ex.contains("deutsche boerse") || ex.contains("deutsche börse") -> t + ".DE"
-            ex.contains("euronext amsterdam") -> t + ".AS"
-            ex.contains("euronext paris") -> t + ".PA"
-            ex.contains("euronext brussels") -> t + ".BR"
-            ex.contains("euronext lisbon") -> t + ".LS"
-            ex.contains("irish stock exchange") || ex.contains("euronext dublin") -> t + ".IR"
-            ex.contains("six swiss") -> dashed() + ".SW"
-            ex.contains("borsa italiana") -> t + ".MI"
-            ex.contains("bolsa de madrid") || ex.contains("mercado continuo") -> t + ".MC"
-            ex.contains("oslo") -> t + ".OL"
-            ex.contains("wiener boerse") || ex.contains("vienna") -> t + ".VI"
-            ex.contains("tokyo") -> t + ".T"
-            ex.contains("hong kong") -> t.padStart(4, '0') + ".HK"
-            ex.contains("singapore") -> t + ".SI"
-            ex.startsWith("asx") || ex.contains("australian") -> t + ".AX"
-            ex.contains("toronto") -> dashed() + ".TO"
-            ex.contains("new zealand") -> t + ".NZ"
-            ex.contains("tel aviv") -> dashed() + ".TA"
-            ex.contains("korea exchange (kosdaq)") || ex.contains("kosdaq") -> t.padStart(6, '0') + ".KQ"
-            ex.contains("korea exchange") -> t.padStart(6, '0') + ".KS"
-            ex.contains("taiwan stock exchange") -> t + ".TW"
-            ex.contains("gretai") || ex.contains("taipei exchange") -> t + ".TWO"
-            ex.contains("national stock exchange of india") -> t + ".NS"
-            ex.contains("bombay") || ex.contains("bse ltd") -> t + ".BO"
-            ex.contains("shanghai") -> t.padStart(6, '0') + ".SS"
-            ex.contains("shenzhen") -> t.padStart(6, '0') + ".SZ"
-            ex.contains("xbsp") || ex.contains("bovespa") || ex.contains("b3 s.a") || ex.contains("brasil bolsa") -> t + ".SA"
-            ex.contains("johannesburg") -> t + ".JO"
-            ex.contains("mexicana") -> t.replace(' ', '-') + ".MX"
-            ex.contains("saudi") -> t + ".SR"
-            ex.contains("warsaw") -> t + ".WA"
-            ex.contains("bursa malaysia") -> t + ".KL"
-            ex.contains("stock exchange of thailand") -> t.replace(' ', '-') + ".BK"
-            ex.contains("indonesia") -> t + ".JK"
-            ex.contains("philippine") -> t + ".PS"
-            ex.contains("santiago") -> t + ".SN"
-            ex.contains("istanbul") -> t + ".IS"
-            ex.contains("athens") -> t + ".AT"
-            ex.contains("budapest") -> t + ".BD"
-            ex.contains("prague") -> t + ".PR"
-            ex.contains("qatar") -> t + ".QA"
-            ex.contains("abu dhabi") -> t + ".AD"
-            ex.contains("dubai") -> t + ".DU"
-            ex.contains("kuwait") -> t + ".KW"
-            ex.contains("lima") -> t + ".LM"
-            ex.contains("colombia") -> t + ".CL"
-            ex.contains("cairo") || ex.contains("egyptian") -> t + ".CA"
-            else -> null
+    fun parseNasdaqTrader(text: String): List<Asset> {
+        val lines = text.lines().filter { it.isNotBlank() && !it.startsWith("File Creation Time") }
+        if (lines.isEmpty()) return emptyList()
+        val head = lines.first().split('|')
+        fun col(vararg names: String) = head.indexOfFirst { c -> names.any { c.trim().equals(it, true) } }
+        val iSym = col("Symbol", "ACT Symbol"); val iName = col("Security Name"); val iEtf = col("ETF"); val iTest = col("Test Issue")
+        if (iSym < 0 || iName < 0) return emptyList()
+        return lines.drop(1).mapNotNull { l ->
+            val f = l.split('|')
+            val sym = f.getOrNull(iSym)?.trim().orEmpty()
+            val name = f.getOrNull(iName)?.trim().orEmpty()
+            if (sym.isEmpty() || sym.any { it == '$' || it == '^' || it == '=' }) return@mapNotNull null
+            if (f.getOrNull(iEtf)?.trim() == "Y" || f.getOrNull(iTest)?.trim() == "Y") return@mapNotNull null
+            if (NOT_COMMON.containsMatchIn(name)) return@mapNotNull null
+            Asset(symbol = sym.replace('.', '-'), name = cleanUsName(name), type = AssetType.STOCK, region = "US")
         }
     }
 
-    private val REGION = mapOf(
-        "United States" to "US", "Germany" to "DE", "France" to "FR", "Netherlands" to "NL", "United Kingdom" to "GB",
-        "Switzerland" to "CH", "Italy" to "IT", "Spain" to "ES", "Belgium" to "BE", "Ireland" to "IE", "Portugal" to "PT",
-        "Austria" to "AT", "Denmark" to "DK", "Sweden" to "SE", "Finland" to "FI", "Norway" to "NO", "Japan" to "JP",
-        "Hong Kong" to "HK", "Singapore" to "SG", "Australia" to "AU", "Canada" to "CA", "New Zealand" to "NZ",
-        "Israel" to "IL", "Luxembourg" to "LU", "Korea (South)" to "KR", "Taiwan" to "TW", "India" to "IN", "China" to "CN",
-        "Brazil" to "BR", "South Africa" to "ZA", "Mexico" to "MX", "Saudi Arabia" to "SA", "Poland" to "PL",
-        "Malaysia" to "MY", "Thailand" to "TH", "Indonesia" to "ID", "Philippines" to "PH", "Chile" to "CL",
-        "Turkey" to "TR", "Greece" to "GR", "Hungary" to "HU", "Czech Republic" to "CZ", "Qatar" to "QA",
-        "United Arab Emirates" to "AE", "Kuwait" to "KW", "Peru" to "PE", "Colombia" to "CO", "Egypt" to "EG",
-    )
+    /** "Apple Inc. - Common Stock" to "Apple Inc." */
+    fun cleanUsName(raw: String): String = raw.substringBefore(" - ").substringBefore(" Common Stock").substringBefore(" Class A Common").trim()
 
-    /** Developed markets: at German brokers the usual broker rules apply to these. */
-    val DEVELOPED = setOf(
-        "US", "DE", "FR", "NL", "GB", "CH", "IT", "ES", "BE", "IE", "PT", "AT", "DK", "SE", "FI", "NO",
-        "JP", "HK", "SG", "AU", "CA", "NZ", "IL", "LU",
-    )
+    private val NAME_NOISE = Regex("""\b(inc|incorporated|corp|corporation|co|company|ltd|limited|plc|holdings?|group|the|sa|se|ag|nv|class [a-c]|shares?|ordinary|registered|common|stock|reg|n)\b""")
 
-    fun regionOf(location: String): String? = REGION[location.trim()]
+    /** A loose key for spotting the same company under two listings ("APPLE INC." and "Apple Inc."). */
+    fun nameKey(name: String): String =
+        name.lowercase().substringBefore(" - ").replace(Regex("[^a-z0-9 ]"), " ").replace(NAME_NOISE, " ").replace(Regex("\\s+"), " ").trim()
 
     // ---------- Xetra: all tradable instruments (CSV from xetra.com) ----------
 
