@@ -573,14 +573,17 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
     fun setMinYears(y: Int) = _state.update { it.copy(minYears = y) }
     fun setWatchOnly(on: Boolean) = _state.update { it.copy(watchOnly = on) }
+    /**
+     * Switching to another collection (or off) starts from clean filters, so a leftover type, broker, price
+     * limit or search never hides part of the list. The streak list opens longest first.
+     */
     fun setCollection(c: Preset?) = _state.update {
-        // The streak list opens longest first; leaving it puts the usual order back.
-        val sort = when {
-            c == Preset.LONGEST_STREAK -> SortKey.QUARTER_STREAK
-            it.sort == SortKey.QUARTER_STREAK -> UiState.DEFAULT_SORT
-            else -> it.sort
-        }
-        it.copy(collection = c, showCashLike = false, sort = sort)
+        it.copy(
+            collection = c, showCashLike = false,
+            sort = if (c == Preset.LONGEST_STREAK) SortKey.QUARTER_STREAK else UiState.DEFAULT_SORT,
+            type = TypeFilter.ALL, broker = null, query = "", watchOnly = false, minYears = UiState.DEFAULT_MIN_YEARS,
+            maxPrice = null, onePerIndex = false, hideHyped = false,
+        )
     }
 
     fun setShowCashLike(on: Boolean) = _state.update { it.copy(showCashLike = on) }
