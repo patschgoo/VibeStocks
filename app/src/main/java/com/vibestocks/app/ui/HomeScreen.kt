@@ -19,6 +19,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,9 +37,16 @@ import androidx.compose.ui.unit.sp
 
 /** Start screen: the watchlist as cards and the ready-made lists. */
 @Composable
-fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit, onRetry: () -> Unit, onUpdate: () -> Unit) {
+fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit, onRetry: () -> Unit, onUpdate: () -> Unit, onHelp: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
-    Scaffold(topBar = { ScreenTitle("Home", "Your watchlist and ready-made lists") }) { pad ->
+    Scaffold(
+        topBar = {
+            ScreenTitle("Home", "Your watchlist and ready-made lists", actions = {
+                IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Help") }
+                Spacer(Modifier.width(4.dp))
+            })
+        },
+    ) { pad ->
         if (state.noData) {
             NoConnection(onRetry = onRetry, modifier = Modifier.padding(pad))
             return@Scaffold

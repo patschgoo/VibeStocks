@@ -29,6 +29,7 @@ long the way back took. One score from 0 to 100, explained point by point.
 - **Compare** up to four, side by side from the same start
 - **Savings plan**: what a monthly amount would have become
 - **Broker fees** for 27 brokers, and where each asset is available
+- **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start
 - **Dark mode**, watchlist, offline cache, in-app updates
 
 **[⬇ Download the latest APK](https://github.com/patschgoo/VibeStocks/releases/latest)**
@@ -63,8 +64,14 @@ long the way back took. One score from 0 to 100, explained point by point.
 <tr>
 <td align="center" width="25%"><img src="docs/screenshots/etfs-trade-republic.png" width="200" alt="ETFs at Trade Republic"><br><sub>ETFs at Trade Republic</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/broker-fee-bar.png" width="200" alt="Fee bar for your broker"><br><sub>Fee bar for your broker</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/welcome.png" width="200" alt="Welcome pages on the first start"><br><sub>Welcome on the first start</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/help.png" width="200" alt="Help: topics and common questions"><br><sub>Help: topics and questions</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/explain.png" width="200" alt="Tap ⓘ to see what a number means"><br><sub>Tap ⓘ: what a number means</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/ranking.png" width="200" alt="Light mode"><br><sub>Light mode</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/detail-light.png" width="200" alt="Light detail page"><br><sub>Light detail page</sub></td>
+<td></td>
 </tr>
 </table>
 
@@ -93,7 +100,7 @@ used a different signing key.)
 | Compare two or more | **Compare** tab, pick up to four |
 | Check a monthly savings plan | **Plan** tab: amount, years, asset |
 | Find the cheapest broker | **Settings → Compare broker fees** |
-| Understand the score | **Settings → How the score works**, or the score breakdown on any page |
+| Understand the score, or any number | The **?** on Home opens Help. On a detail page, tap **ⓘ** next to a number |
 | Switch dark / light | The sun/moon button at the top |
 
 ## How the score works

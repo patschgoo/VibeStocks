@@ -108,7 +108,7 @@ shot broker-fees
 adb shell am start -S -W -n $PKG --es tab RANKING --es theme dark
 sleep 12
 adb shell rm -f /sdcard/demo.mp4
-adb shell screenrecord --size 540x1200 --bit-rate 6000000 --time-limit 32 /sdcard/demo.mp4 &
+adb shell screenrecord --size 540x1200 --bit-rate 6000000 --time-limit 34 /sdcard/demo.mp4 &
 REC=$!
 sleep 2
 adb shell input swipe 540 1800 540 1000 900
@@ -128,11 +128,9 @@ sleep 2.5
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 adb shell input tap 127 2232          # Home tab
-sleep 3
-adb shell input tap 677 2232          # Compare tab
-sleep 3
+sleep 3.5
 adb shell input tap 952 2232          # Plan tab
-sleep 3
+sleep 4
 wait $REC || true
 sleep 2
 if adb pull /sdcard/demo.mp4 /tmp/demo.mp4 && command -v ffmpeg > /dev/null; then
@@ -140,6 +138,17 @@ if adb pull /sdcard/demo.mp4 /tmp/demo.mp4 && command -v ffmpeg > /dev/null; the
 else
   echo "No demo recording"
 fi
+
+# Help: the welcome pages of a first start, the Help screen, and the ⓘ explanation of a number.
+adb shell am start -S -W -n $PKG --es welcome 1 --es theme dark
+sleep 10
+shot welcome
+adb shell am start -S -W -n $PKG --es help 1 --es theme dark
+sleep 10
+shot help
+adb shell am start -S -W -n $PKG --es symbol MSFT --es explain MAX_DROP --es theme dark
+sleep 15
+shot explain
 ls -la "$OUT"
 
 # Print any download or scoring failures into the CI log, so a failing asset is named there.
