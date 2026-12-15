@@ -27,7 +27,7 @@ data class DividendStats(
 object Dividends {
     /** Null when the history was saved by an older version without dividends. */
     fun compute(h: PriceHistory): DividendStats? {
-        val divs = h.dividends ?: return null
+        val divs = regular(h.dividends ?: return null)
         val pts = (h.monthly + h.daily).sortedBy { it.epochDay }
         val lastPt = pts.lastOrNull()
         val lastDay = maxOf(lastPt?.epochDay ?: 0L, divs.lastOrNull()?.epochDay ?: 0L)
@@ -42,7 +42,11 @@ object Dividends {
         val yearly = if (firstYear == null) emptyList() else
             (maxOf(firstYear, lastFullYear - 9)..lastFullYear).map { y -> y to (byYear[y]?.sumOf { it.amount } ?: 0.0) }
 
-        val growth = yearly.takeIf { it.size >= 5 && it.first().second > 0 && it.last().second > 0 }
+        // Yahoo misses some payments in the first years of a listing; start where the count is complete.
+        val counts = yearly.map { (y, _) -> byYear[y]?.size ?: 0 }
+        val usualCount = counts.sorted().getOrNull(counts.size / 2) ?: 0
+        val from = counts.indexOfFirst { it >= usualCount }.coerceAtLeast(0)
+        val growth = yearly.drop(from).takeIf { it.size >= 5 && it.first().second > 0 && it.last().second > 0 }
             ?.let { (it.last().second / it.first().second).pow(1.0 / (it.size - 1)) - 1 }
 
         var raised = 0
@@ -58,6 +62,15 @@ object Dividends {
         } else null
 
         return DividendStats(yld, last12m, recent.size, yearly, growth, raised, priceGrowth)
+    }
+
+    /**
+     * Leaves out one-off special dividends (e.g. Costco's), which would inflate the yield and the growth:
+     * a payment over 3x the typical payment of the 3 years before it.
+     */
+    fun regular(divs: List<Dividend>): List<Dividend> = divs.filter { d ->
+        val before = divs.filter { it.epochDay < d.epochDay && it.epochDay >= d.epochDay - 3 * 365 }
+        before.size < 2 || d.amount <= 3 * median(before)
     }
 
     /**
