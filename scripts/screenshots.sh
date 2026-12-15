@@ -166,6 +166,9 @@ sleep 15
 shot word
 adb shell am start -S -W -n $PKG --es symbol GOOGL --es theme dark
 sleep 15
+# The tips card sits under the chart and the three tiles: scroll it into view.
+adb shell input swipe 540 1900 540 750 800
+sleep 2
 shot tips
 ls -la "$OUT"
 
