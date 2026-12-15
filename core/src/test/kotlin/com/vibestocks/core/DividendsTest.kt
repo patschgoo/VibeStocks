@@ -51,6 +51,25 @@ class DividendsTest {
     }
 
     @Test
+    fun specialDividendIsLeftOut() {
+        val h = ko()
+        val divs = (h.dividends!! + Dividend(day(2026, 1, 20), 15.0)).sortedBy { it.epochDay }
+        val s = Dividends.compute(h.copy(dividends = divs))!!
+        assertEquals(1.84, s.last12m, 1e-9)
+        assertEquals(15, s.raisedYears)
+    }
+
+    @Test
+    fun growthSkipsIncompleteFirstYears() {
+        val h = ko()
+        // Yahoo lists only one payment for 2016 and 2017: growth starts in 2018.
+        val divs = h.dividends!!.filter { val y = LocalDate.ofEpochDay(it.epochDay).year; (y != 2016 && y != 2017) || LocalDate.ofEpochDay(it.epochDay).monthValue == 12 }
+        val s = Dividends.compute(h.copy(dividends = divs))!!
+        val expected = Math.pow(0.45 / 0.38, 1.0 / 7) - 1
+        assertEquals(expected, s.growth!!, 1e-9)
+    }
+
+    @Test
     fun accumulatingFundPaysNothing() {
         val s = Dividends.compute(ko().copy(dividends = emptyList()))!!
         assertEquals(0.0, s.last12m)

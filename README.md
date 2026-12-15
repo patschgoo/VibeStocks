@@ -106,7 +106,8 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
 - Dividends come with the same download (each cash payment per share, adjusted for splits). Yield = what
   was paid over the last 12 months divided by the latest price. "Raised in a row" compares the typical
   payment of each calendar year with the year before, so a payment that slips into January doesn't
-  count as a cut. Withholding tax is not taken off.
+  count as a cut. One-off special dividends (over 3x the usual payment) are left out, and the payout
+  growth starts at the first year Yahoo lists in full. Withholding tax is not taken off.
 
 ## Broker availability (estimated)
 
