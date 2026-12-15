@@ -18,11 +18,12 @@
 
 ### Find the steady growers
 
-VibeStocks ranks ~60 popular stocks and ETFs, plus anything you add, by **how fast and how
-reliably they grew**: up years, up months, every 5-year period, how deep they fell in crises and how
+VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every share you can buy on
+Xetra plus the US market, and anything you add, by **how fast and how reliably they grew**: up years, up months, every 5-year period, how deep they fell in crises and how
 long the way back took. One score from 0 to 100, explained point by point.
 
-- **Ranking** with a score ring and 5-year mini chart per asset
+- **Ranking** of thousands, with a score ring, 5-year mini chart and share price per asset
+- **Price filter**: only shares up to, say, 50 € (with a reminder that savings plans buy fractions)
 - **Detail page**: drag the chart, compare two dates, every year and month
 - **Crash test**: each fall of 15 % or more, named (dot-com, 2008, Covid, …)
 - **Dividends**: yield, payout growth, years raised in a row
@@ -71,6 +72,12 @@ long the way back took. One score from 0 to 100, explained point by point.
 <td align="center" width="25%"><img src="docs/screenshots/explain.png" width="200" alt="Tap ⓘ to see what a number means"><br><sub>Tap ⓘ: what a number means</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/ranking.png" width="200" alt="Light mode"><br><sub>Light mode</sub></td>
 <td align="center" width="25%"><img src="docs/screenshots/detail-light.png" width="200" alt="Light detail page"><br><sub>Light detail page</sub></td>
+<td align="center" width="25%"><img src="docs/screenshots/price-filter.png" width="200" alt="Only shares up to 50 euros"><br><sub>Shares up to 50 €</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="docs/screenshots/price-sheet.png" width="200" alt="Price filter with a slider"><br><sub>Price filter</sub></td>
+<td></td>
+<td></td>
 <td></td>
 </tr>
 </table>
@@ -117,6 +124,32 @@ used a different signing key.)
 Histories under 10 years are scaled down a little (×0.85 at 2 years up to ×1.0 at 10 years), because a
 short track record proves less. Assets with under 2 years of data are not scored. The logic lives in
 [`core/`](core/src/main/kotlin/com/vibestocks/core) and is unit tested.
+
+## The big list
+
+The ranking is worked out **on GitHub every night**, not on your phone: the
+[Ranked list workflow](.github/workflows/ranking.yml) runs the [`ranker/`](ranker/src/main/kotlin/com/vibestocks/ranker)
+module, which loads each asset's prices from Yahoo, scores it with the same engine as the app and publishes
+one file (`ranking.json.gz`, about 1 MB) on the [data pre-release](https://github.com/patschgoo/VibeStocks/releases/tag/data).
+The app downloads it at most every 6 hours (or when you tap refresh), so the whole list is there in seconds
+and Yahoo never sees thousands of requests from one phone.
+
+- **Every night**: the ~60 hand-picked assets, every ETF on Xetra (equity and bond, passive and active),
+  the DAX, MDAX and SDAX, and every foreign share traded on Xetra (the big names of the US, Europe and
+  Asia, in euros). That is everything you can buy on Germany's main exchange, so nearly all of it is
+  also at Trade Republic and Scalable.
+- **The long tail, slowly**: every other common stock listed in the US and Germany's smaller shares,
+  2,500 a night in turns (the ones never loaded first, then the oldest). The first full pass takes a few
+  nights; after that each is a few days old at most.
+- Lists come from Deutsche Börse's [all tradable instruments](https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra)
+  file and Nasdaq Trader's symbol directory. Companies already in the list through Xetra are left out of
+  the US long tail.
+- Open any asset and its full history loads on the spot, for the chart, crash test, dividends and
+  calendar years. The hand-picked assets and the ones you add still load fully when the app starts.
+- **Price per share**: tap **Filters** in the ranking for a slider (with a chart of how many assets cost
+  what) and presets from 10 € to 250 €. Prices in other currencies are converted at the night's rate
+  and shown with ≈. Savings plans at Trade Republic and Scalable buy parts of a share, so the filter
+  matters for buying whole shares; the app says so once.
 
 ## Data source and its limits
 
@@ -169,14 +202,15 @@ check the broker's price list before opening an account.
 
 ## Roadmap
 
-Next up: an MSCI World benchmark line on the chart and an EUR view for US stocks. Later: a much bigger
-ranked universe (S&P 500, DAX, STOXX 600, ~300 ETFs) via a nightly ranking file, ETF facts (TER, size),
-sectors, and a simple portfolio tracker.
+Next up: an MSCI World benchmark line on the chart and an EUR view for US stocks. Later: ETF facts
+(TER, size), sectors, and a simple portfolio tracker.
 
 ## Build it yourself
 
 - Open in Android Studio, or run `./gradlew :app:assembleRelease` with an Android SDK.
-- `./gradlew :core:test` runs the scoring tests without an Android SDK.
+- `./gradlew :core:test :ranker:test` runs the scoring and list tests without an Android SDK.
+- `./gradlew :ranker:run --args="--curated $PWD/app/src/main/assets/assets.json --out $PWD/ranking.json.gz"`
+  builds the big list locally (takes about an hour, mostly waiting politely on Yahoo).
 - Every push to `main` builds in GitHub Actions, publishes a release with the APK, then takes fresh
   screenshots and the demo GIF in an emulator ([`scripts/screenshots.sh`](scripts/screenshots.sh)).
 - **Signing**: CI signs with the release key from the `RELEASE_KEYSTORE_B64` and `RELEASE_KEY_PASSWORD`
