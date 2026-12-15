@@ -89,3 +89,30 @@ fun NoConnection(onRetry: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** "Version 0.1.20 is ready" with an Update button; shown on Home when a newer release exists. */
+@Composable
+fun UpdateCard(state: UiState, onUpdate: () -> Unit, modifier: Modifier = Modifier) {
+    val release = state.newVersion ?: return
+    val c = MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = c.surfaceContainer) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        if (state.updating) "Installing version ${release.name}…" else "Version ${release.name} is ready",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text(
+                        state.updateError ?: "Installs in a few seconds; the app restarts.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (state.updateError != null) c.error else c.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                if (!state.updating) Button(onClick = onUpdate, modifier = Modifier.padding(start = 12.dp).height(36.dp)) { Text("Update") }
+            }
+            if (state.updating) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+        }
+    }
+}

@@ -3,6 +3,8 @@ package com.vibestocks.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.vibestocks.app.data.AppRelease
+import com.vibestocks.app.data.AppUpdate
 import com.vibestocks.app.data.Repository
 import com.vibestocks.core.Asset
 import com.vibestocks.core.AssetType
@@ -83,6 +85,13 @@ data class UiState(
     val compare: List<String> = emptyList(),
     /** Message with Undo after adding or removing an asset, or null. */
     val notice: Notice? = null,
+    /** A newer version on the Releases page, or null. */
+    val newVersion: AppRelease? = null,
+    /** This app's version, e.g. "0.1.19". */
+    val appVersion: String = "",
+    val updateChecked: Boolean = false,
+    val updating: Boolean = false,
+    val updateError: String? = null,
 ) {
     /** Symbols that belong to [c], judged on all loaded assets. */
     fun members(c: Preset): Set<String> {
@@ -154,9 +163,36 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<UiState> = _state
     private val limiter = Semaphore(4)
 
+    private val updater = AppUpdate(app)
+
     init {
-        _state.update { it.copy(watchlist = repo.watchlist()) }
+        _state.update { it.copy(watchlist = repo.watchlist(), appVersion = updater.currentName) }
         load(force = false)
+        checkForUpdate()
+        viewModelScope.launch {
+            AppUpdate.failure.collect { msg -> if (msg != null) _state.update { it.copy(updating = false, updateError = msg) } }
+        }
+    }
+
+    /** Looks for a newer release on GitHub; quietly does nothing when offline. */
+    fun checkForUpdate() = viewModelScope.launch {
+        _state.update { it.copy(updateError = null) }
+        runCatching { updater.latest() }
+            .onSuccess { r -> _state.update { it.copy(newVersion = r?.takeIf { rel -> rel.code > updater.currentCode }, updateChecked = true) } }
+            .onFailure { e -> _state.update { it.copy(updateChecked = true, updateError = "Couldn't check for updates: ${e.message ?: "offline?"}") } }
+    }
+
+    /** Downloads and installs [UiState.newVersion]; Android restarts the app when it is done. */
+    fun installUpdate() {
+        val release = _state.value.newVersion ?: return
+        if (_state.value.updating) return
+        if (!updater.ensureInstallAllowed()) return
+        AppUpdate.failure.value = null
+        _state.update { it.copy(updating = true, updateError = null) }
+        viewModelScope.launch {
+            runCatching { updater.install(updater.download(release)) }
+                .onFailure { e -> _state.update { it.copy(updating = false, updateError = "Update failed: ${e.message ?: e.javaClass.simpleName}") } }
+        }
     }
 
     fun load(force: Boolean) {

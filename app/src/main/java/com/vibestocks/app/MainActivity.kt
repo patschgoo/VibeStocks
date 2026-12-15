@@ -107,6 +107,13 @@ class MainActivity : ComponentActivity() {
                         vm.clearNotice(notice)
                     }
                 }
+                // After an in-app update Android restarts the app without a word: say what happened.
+                LaunchedEffect(Unit) {
+                    val now = state.appVersion
+                    val before = prefs.getString("version", null)
+                    prefs.edit().putString("version", now).apply()
+                    if (before != null && before != now && now.isNotEmpty()) snackbar.showSnackbar("Updated to $now")
+                }
                 Box(Modifier.fillMaxSize()) {
                 val row = selected?.let { s -> state.rows.firstOrNull { it.asset.symbol == s } }
                 if (row != null) {
@@ -152,6 +159,7 @@ class MainActivity : ComponentActivity() {
                                     onOpen = { selected = it },
                                     onCollection = { vm.setCollection(it); tab = Tab.RANKING },
                                     onRetry = vm::retry,
+                                    onUpdate = vm::installUpdate,
                                 )
                                 Tab.RANKING -> RankingScreen(
                                     state = state,

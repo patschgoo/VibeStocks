@@ -108,6 +108,10 @@ simple portfolio tracker.
 
 ## Build
 
+- **Updates inside the app**: the app checks the Releases page when it opens. A card on Home (and the
+  Settings dialog) says when a new version is ready; one tap downloads and installs it. On Android 12+
+  it installs without Android's installer screen (the first in-app update still asks once; older phones
+  confirm each time). The app restarts and says "Updated to …".
 - **Download**: every push to `main` publishes a new version on the
   [Releases page](https://github.com/patschgoo/VibeStocks/releases/latest) with the APK attached.
   Open it on your phone and install (allow installs from unknown sources). Releases are meant to be
