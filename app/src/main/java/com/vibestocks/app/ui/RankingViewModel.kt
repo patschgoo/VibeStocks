@@ -28,7 +28,19 @@ data class Row(
     val score: ScoreBreakdown? = null,
     val error: String? = null,
     val loading: Boolean = true,
+    /** Under two years of data: shown, but not scored yet. */
+    val tooShort: Boolean = false,
+    /** When the download failed and saved prices are shown instead: the time they were saved. */
+    val staleSince: Long? = null,
 )
+
+/** A short message with an Undo action, shown at the bottom of the screen. */
+data class Notice(val id: Long, val text: String, val undo: Undo)
+
+sealed interface Undo {
+    data class Added(val symbol: String) : Undo
+    data class Removed(val row: Row) : Undo
+}
 
 enum class SortKey(val label: String) {
     SCORE("Score"),
@@ -55,7 +67,7 @@ enum class TypeFilter(val label: String) { ALL("All"), STOCK("Stocks"), ETF("ETF
 data class UiState(
     val brokers: List<Broker> = emptyList(),
     val rows: List<Row> = emptyList(),
-    val sort: SortKey = SortKey.SCORE,
+    val sort: SortKey = DEFAULT_SORT,
     val type: TypeFilter = TypeFilter.ALL,
     /** Broker id, or null for any broker. */
     val broker: String? = null,
@@ -63,12 +75,14 @@ data class UiState(
     val watchlist: Set<String> = emptySet(),
     val watchOnly: Boolean = false,
     /** Hide assets with less history than this many years. */
-    val minYears: Int = 5,
+    val minYears: Int = DEFAULT_MIN_YEARS,
     val refreshing: Boolean = false,
     /** Ready-made list shown in the ranking, or null for everything. */
     val collection: Preset? = null,
     /** Symbols picked for the Compare screen (up to [MAX_COMPARE]). */
     val compare: List<String> = emptyList(),
+    /** Message with Undo after adding or removing an asset, or null. */
+    val notice: Notice? = null,
 ) {
     /** Symbols that belong to [c], judged on all loaded assets. */
     fun members(c: Preset): Set<String> {
@@ -83,6 +97,15 @@ data class UiState(
     }
 
     val loadingCount get() = rows.count { it.loading }
+
+    /** Assets whose download failed this time (some of them show saved prices instead). */
+    val failedCount get() = rows.count { !it.loading && (it.error != null || it.staleSince != null) }
+
+    /** The oldest saved prices on show after a failed download, or null. */
+    val savedSince get() = rows.mapNotNull { it.staleSince }.minOrNull()
+
+    /** Nothing could be loaded and nothing was saved before: a first start without internet. */
+    val noData get() = rows.isNotEmpty() && rows.none { it.loading || it.history != null } && rows.any { it.error != null }
 
     /** Filtered and sorted rows; assets without metrics sink to the end. */
     val visible: List<Row>
@@ -113,8 +136,15 @@ data class UiState(
             return sorted + rest.sortedBy { it.asset.name }
         }
 
+    /** True when any filter, sort, search or collection differs from how the ranking starts. */
+    val filtered: Boolean
+        get() = sort != DEFAULT_SORT || type != TypeFilter.ALL || broker != null || query.isNotBlank() ||
+            watchOnly || minYears != DEFAULT_MIN_YEARS || collection != null
+
     companion object {
         const val MAX_COMPARE = 4
+        val DEFAULT_SORT = SortKey.SCORE
+        const val DEFAULT_MIN_YEARS = 5
     }
 }
 
@@ -145,15 +175,16 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     private fun fetch(asset: Asset, force: Boolean) = viewModelScope.launch {
         val row = limiter.withPermit {
             try {
-                val h = repo.history(asset.symbol, if (force) 0 else Repository.DAY_MS)
+                val loaded = repo.history(asset.symbol, if (force) 0 else Repository.DAY_MS)
+                val h = loaded.history
                 val m = MetricsCalculator.compute(h)
                 Row(
                     asset = asset, history = h, metrics = m, score = m?.let(Scoring::score),
-                    error = if (m == null) "Less than ${MetricsCalculator.MIN_MONTHS / 12} years of data" else null,
-                    loading = false,
+                    loading = false, tooShort = m == null,
+                    staleSince = if (loaded.stale) loaded.savedAt else null,
                 )
             } catch (e: Exception) {
-                Row(asset, error = e.message ?: e.javaClass.simpleName, loading = false)
+                Row(asset, error = "Couldn't load prices", loading = false)
             }
         }
         _state.update { s ->
@@ -169,6 +200,10 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setMinYears(y: Int) = _state.update { it.copy(minYears = y) }
     fun setWatchOnly(on: Boolean) = _state.update { it.copy(watchOnly = on) }
     fun setCollection(c: Preset?) = _state.update { it.copy(collection = c) }
+    fun resetFilters() = _state.update {
+        it.copy(sort = UiState.DEFAULT_SORT, type = TypeFilter.ALL, broker = null, query = "", watchOnly = false,
+            minYears = UiState.DEFAULT_MIN_YEARS, collection = null)
+    }
 
     fun setCompare(symbols: List<String>) = _state.update { it.copy(compare = symbols.distinct().take(UiState.MAX_COMPARE)) }
     fun addCompare(symbol: String) = setCompare(_state.value.compare + symbol)
@@ -188,7 +223,12 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         if (sym.isEmpty()) return
         val asset = Asset(symbol = sym, name = name ?: sym, type = type, brokers = brokers, region = region, custom = true)
         repo.addCustom(asset)
-        _state.update { it.copy(rows = it.rows.filter { r -> r.asset.symbol != sym } + Row(asset)) }
+        _state.update {
+            it.copy(
+                rows = it.rows.filter { r -> r.asset.symbol != sym } + Row(asset),
+                notice = Notice(System.nanoTime(), "Added ${name ?: sym}", Undo.Added(sym)),
+            )
+        }
         viewModelScope.launch {
             fetch(asset, force = true).join()
             // Use the real name from Yahoo once known.
@@ -202,9 +242,35 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeAsset(symbol: String) {
+        val removed = _state.value.rows.firstOrNull { it.asset.symbol == symbol }
         repo.removeCustom(symbol)
-        _state.update { it.copy(rows = it.rows.filter { r -> r.asset.symbol != symbol }) }
+        _state.update { s ->
+            s.copy(
+                rows = s.rows.filter { r -> r.asset.symbol != symbol },
+                notice = removed?.let { Notice(System.nanoTime(), "Removed ${it.asset.name}", Undo.Removed(it)) },
+            )
+        }
     }
 
+    /** Takes back the add or remove that [n] announced. */
+    fun undo(n: Notice) {
+        when (val u = n.undo) {
+            is Undo.Added -> {
+                repo.removeCustom(u.symbol)
+                _state.update { s -> s.copy(rows = s.rows.filter { it.asset.symbol != u.symbol }) }
+            }
+            is Undo.Removed -> {
+                repo.addCustom(u.row.asset)
+                _state.update { s -> s.copy(rows = s.rows.filter { it.asset.symbol != u.row.asset.symbol } + u.row) }
+            }
+        }
+        clearNotice(n)
+    }
+
+    fun clearNotice(n: Notice) = _state.update { if (it.notice?.id == n.id) it.copy(notice = null) else it }
+
     fun lastUpdated(symbol: String) = repo.lastUpdated(symbol)
+
+    /** Tries again after a failed download; saved prices younger than a day are kept. */
+    fun retry() = load(force = false)
 }

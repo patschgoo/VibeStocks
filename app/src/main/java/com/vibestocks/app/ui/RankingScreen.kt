@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -115,15 +116,13 @@ fun RankingScreen(
             )
         },
     ) { pad ->
+        if (state.noData) {
+            NoConnection(onRetry = vm::retry, modifier = Modifier.padding(pad))
+            return@Scaffold
+        }
         Column(Modifier.padding(pad).fillMaxSize()) {
-            if (state.refreshing) {
-                val total = state.rows.size.coerceAtLeast(1)
-                LinearProgressIndicator(
-                    progress = { 1f - state.loadingCount.toFloat() / total },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
             Filters(state, vm)
+            StatusCard(state, onRetry = vm::retry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             LazyColumn(
                 state = listState,
                 contentPadding = if (classic) PaddingValues(bottom = 24.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
@@ -161,6 +160,8 @@ fun RankingScreen(
         // Region drives the broker estimate: plain symbols are US listings, suffixed ones (.DE, .AS…) European.
         vm.addAsset(s, t, emptyList(), name = name, region = if (s.contains('.')) "EU" else "US")
         showAdd = false
+        // Show the new asset straight away: the ranking's filters could hide it.
+        onOpen(s.trim().uppercase())
     })
 }
 
@@ -213,41 +214,62 @@ private fun Filters(state: UiState, vm: RankingViewModel) {
             }
         }
         Row(
-            Modifier.horizontalScroll(rememberScrollState()),
+            Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // A filter that is set is drawn dark, like a selected chip, so it is obvious what is on.
             Dropdown(
-                label = "Sort: " + state.sort.label,
+                label = state.sort.label,
+                set = state.sort != UiState.DEFAULT_SORT,
                 options = SortKey.entries.map { it to it.label },
                 onPick = vm::setSort,
             )
             Dropdown(
-                label = "History ≥ ${state.minYears} y",
-                options = listOf(0, 5, 10, 15, 20).map { it to "At least $it years" },
+                label = "≥ ${state.minYears} y",
+                set = state.minYears != UiState.DEFAULT_MIN_YEARS,
+                options = listOf(0, 5, 10, 15, 20).map { it to "At least $it years of history" },
                 onPick = vm::setMinYears,
             )
             Dropdown(
-                label = "Broker: " + (state.brokers.firstOrNull { it.id == state.broker }?.name ?: "Any"),
-                options = listOf<Pair<String?, String>>(null to "Any") + state.brokers.map { it.id to it.name },
+                label = state.brokers.firstOrNull { it.id == state.broker }?.name ?: "Any broker",
+                set = state.broker != null,
+                options = listOf<Pair<String?, String>>(null to "Any broker") + state.brokers.map { it.id to it.name },
                 onPick = vm::setBroker,
             )
+        }
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${state.visible.size} of ${state.rows.size} shown",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            if (state.filtered) {
+                TextButton(onClick = vm::resetFilters, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                    Text("Reset", fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Spacer(Modifier.height(40.dp))
+            }
         }
     }
 }
 
 @Composable
-private fun <T> Dropdown(label: String, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
+private fun <T> Dropdown(label: String, set: Boolean, options: List<Pair<T, String>>, onPick: (T) -> Unit) {
     var open by remember { mutableStateOf(false) }
+    val c = MaterialTheme.colorScheme
     Box {
         AssistChip(
             onClick = { open = true },
-            label = { Text(label, fontWeight = FontWeight.SemiBold) },
+            label = { Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1) },
             trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
             border = null,
+            shape = CircleShape,
             colors = AssistChipDefaults.assistChipColors(
-                containerColor = Color.Transparent,
-                labelColor = MaterialTheme.colorScheme.onSurface,
-                trailingIconContentColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = if (set) c.secondary else Color.Transparent,
+                labelColor = if (set) c.onSecondary else c.onSurface,
+                trailingIconContentColor = if (set) c.onSecondary else c.onSurface,
             ),
         )
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -288,17 +310,22 @@ private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, onCl
             )
             val m = row.metrics
             Column(Modifier.weight(1f)) {
+                val (name, tag) = splitNameTag(row.asset.name)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                     if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
                 }
                 val type = if (row.asset.type == AssetType.ETF) "ETF" else "Stock"
                 val sub = when {
                     m != null -> "${row.asset.symbol} · $type · ${years(m.years)}"
                     row.loading -> "${row.asset.symbol} · $type · loading…"
+                    row.tooShort -> "${row.asset.symbol} · $type · not scored yet (under 2 y)"
                     else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
                 }
-                Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    if (tag != null) NameTag(tag, Modifier.padding(start = 6.dp))
+                }
             }
             if (m != null) {
                 Spacer(Modifier.width(10.dp))
@@ -333,9 +360,11 @@ private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, onClick: () -> Un
     ) {
         Text(rank?.toString() ?: "", modifier = Modifier.width(30.dp), style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
+            val (name, tag) = splitNameTag(row.asset.name)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
+                if (tag != null) NameTag(tag, Modifier.padding(start = 6.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     if (row.asset.type == AssetType.ETF) "ETF" else "Stock",
@@ -348,6 +377,7 @@ private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, onClick: () -> Un
             val sub = when {
                 m != null -> "${row.asset.symbol} · ${pct(m.cagr, signed = true)}/yr · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
                 row.loading -> "${row.asset.symbol} · loading…"
+                row.tooShort -> "${row.asset.symbol} · not scored yet (under 2 y)"
                 else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -368,6 +398,20 @@ private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, onClick: () -> Un
             row.loading -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
     }
+}
+
+/** Small tag for the share class or listing (Acc, Dist, US-listed), so it never gets cut off with the name. */
+@Composable
+private fun NameTag(text: String, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Text(
+        text,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        color = c.onPrimaryContainer,
+        modifier = modifier.background(c.primaryContainer, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }
 
 @Composable
