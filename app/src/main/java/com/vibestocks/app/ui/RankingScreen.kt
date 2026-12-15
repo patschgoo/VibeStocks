@@ -59,6 +59,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,8 +91,12 @@ fun RankingScreen(
     val visible = state.visible
     val listState = rememberLazyListState()
     // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
-    LaunchedEffect(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection) {
-        listState.scrollToItem(0)
+    // Coming back from a detail page or another tab is not a change, so the list stays where it was.
+    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly).joinToString("|")
+    var lastListKey by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(listKey) {
+        if (lastListKey != null && lastListKey != listKey) listState.scrollToItem(0)
+        lastListKey = listKey
     }
 
     Scaffold(

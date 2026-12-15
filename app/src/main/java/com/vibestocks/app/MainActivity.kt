@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -114,6 +115,9 @@ class MainActivity : ComponentActivity() {
                     prefs.edit().putString("version", now).apply()
                     if (before != null && before != now && now.isNotEmpty()) snackbar.showSnackbar("Updated to $now")
                 }
+                // Keeps each screen's saved state (scroll position, Plan inputs, Compare switch) while it is
+                // off screen: behind a detail page, or on another tab.
+                val screens = rememberSaveableStateHolder()
                 Box(Modifier.fillMaxSize()) {
                 val row = selected?.let { s -> state.rows.firstOrNull { it.asset.symbol == s } }
                 if (row != null) {
@@ -130,7 +134,8 @@ class MainActivity : ComponentActivity() {
                         benchmark = state.rows.firstOrNull { it.asset.symbol == "EUNL.DE" && it.history != null },
                         startInCrash = intent.getStringExtra("crash") != null && intent.getStringExtra("symbol") == row.asset.symbol,
                     )
-                } else {
+                } else screens.SaveableStateProvider("tabs") {
+                    val tabScreens = rememberSaveableStateHolder()
                     BackHandler(enabled = tab != Tab.HOME) { tab = Tab.HOME }
                     Scaffold(
                         bottomBar = {
@@ -153,6 +158,7 @@ class MainActivity : ComponentActivity() {
                     ) { pad ->
                         // Only the bottom bar's space is taken here; each tab draws its own top bar.
                         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(PaddingValues(bottom = pad.calculateBottomPadding()))) {
+                            tabScreens.SaveableStateProvider(tab.name) {
                             when (tab) {
                                 Tab.HOME -> HomeScreen(
                                     state = state,
@@ -172,6 +178,7 @@ class MainActivity : ComponentActivity() {
                                 )
                                 Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
                                 Tab.PLAN -> SavingsScreen(state = state)
+                            }
                             }
                         }
                     }
