@@ -23,6 +23,12 @@ class ListingTest {
     }
 
     @Test
+    fun plainLineForCoinsAndCurrencies() {
+        assertEquals("Trades around the clock, priced in euros", Listing.plainLine(Asset("BTC-EUR", "Bitcoin", null, AssetType.CRYPTO), "EUR"))
+        assertEquals("What one unit is worth in euros", Listing.plainLine(Asset("USDEUR=X", "US dollar", null, AssetType.CURRENCY), "EUR"))
+    }
+
+    @Test
     fun tipsFitTheAsset() {
         val goog = Listing.tips(Asset("GOOGL", "Alphabet (A)", "US02079K3059"), "USD")
         assertEquals("Class A or C?", goog.first().title)

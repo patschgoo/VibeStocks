@@ -167,6 +167,8 @@ fun DetailScreen(
                 }
             }
 
+            // Coins and currencies pay nothing, so the chart has no "With dividends" switch.
+            val paysOut = a.type == AssetType.STOCK || a.type == AssetType.ETF
             val m = row.metrics
             if (m == null) {
                 val h = row.history
@@ -182,7 +184,7 @@ fun DetailScreen(
                                 modifier = Modifier.padding(14.dp),
                             )
                         }
-                        if (h.monthly.size >= 2) Section("Price") { InteractivePriceChart(h) }
+                        if (h.monthly.size >= 2) Section("Price") { InteractivePriceChart(h, paysOut) }
                         if (h.monthly.isNotEmpty()) Section("Every month") { MonthlyTable(h.monthly, emptyMap()) }
                     }
                     else -> Text(row.error ?: "No data", color = MaterialTheme.colorScheme.error)
@@ -191,7 +193,7 @@ fun DetailScreen(
             }
 
             val full = row.history
-            if (full != null) Section("Price") { InteractivePriceChart(full) }
+            if (full != null) Section("Price") { InteractivePriceChart(full, paysOut) }
             else Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                 // A big-list asset: the ranking's numbers are here already, the chart needs the full history.
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {

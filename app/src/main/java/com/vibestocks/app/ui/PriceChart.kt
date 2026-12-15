@@ -50,7 +50,7 @@ private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault
  * to pin an end point; the change between them is shown above the chart.
  */
 @Composable
-fun InteractivePriceChart(history: PriceHistory) {
+fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
     var range by rememberSaveable { mutableStateOf(ChartRange.MAX) }
     // Starts on "With dividends" so its growth per year matches the Growth / yr tile below.
     var withDividends by rememberSaveable { mutableStateOf(true) }
@@ -75,8 +75,8 @@ fun InteractivePriceChart(history: PriceHistory) {
         val switches: @Composable () -> Unit = {
             Spacer(Modifier.height(10.dp))
             Segmented(ChartRange.entries, range, label = { it.label }, onPick = { range = it; hover = null; pinA = null; pinB = null })
-            Spacer(Modifier.height(6.dp))
-            Segmented(listOf(false, true), withDividends, label = { if (it) "With dividends" else "Price" }, onPick = { withDividends = it }, height = 36.dp)
+            if (paysOut) Spacer(Modifier.height(6.dp))
+            if (paysOut) Segmented(listOf(false, true), withDividends, label = { if (it) "With dividends" else "Price" }, onPick = { withDividends = it }, height = 36.dp)
         }
         if (points.size < 2) { Text("Not enough data for this range"); switches(); return@Column }
 

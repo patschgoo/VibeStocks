@@ -64,6 +64,12 @@ object Listing {
      * Null when nothing is known.
      */
     fun plainLine(asset: Asset, currency: String?): String? {
+        val cur0 = currencyName(currency)
+        when (asset.type) {
+            AssetType.CRYPTO -> return "Trades around the clock" + (cur0?.let { ", priced in $it" } ?: "")
+            AssetType.CURRENCY -> return "What one unit is worth" + (cur0?.let { " in $it" } ?: "")
+            else -> {}
+        }
         val parts = mutableListOf<String>()
         val ex = exchange(asset.symbol)
         val cur = currencyName(currency)
