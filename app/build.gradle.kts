@@ -20,11 +20,23 @@ android {
         versionName = "0.1.$build"
     }
 
+    // Every release must be signed with the same key, or phones refuse to install an update over the
+    // previous version. CI writes the key from the RELEASE_KEYSTORE_B64 secret to a file and passes its path in
+    // RELEASE_KEYSTORE, with RELEASE_KEY_PASSWORD. Without it (local builds, pull requests) the debug key is used.
+    val releaseKeystore = System.getenv("RELEASE_KEYSTORE")?.let(::file)?.takeIf { it.exists() }
+    signingConfigs {
+        if (releaseKeystore != null) create("release") {
+            storeFile = releaseKeystore
+            storePassword = System.getenv("RELEASE_KEY_PASSWORD")
+            keyAlias = "vibestocks"
+            keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the release APK installs without extra setup.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

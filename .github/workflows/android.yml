@@ -24,7 +24,19 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Test scoring engine
         run: ./gradlew :core:test --console=plain
+      - name: Unlock the release signing key
+        env:
+          RELEASE_KEYSTORE_B64: ${{ secrets.RELEASE_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_B64" ]; then
+            echo "::warning::Secret RELEASE_KEYSTORE_B64 is not set, so this APK is signed with a throwaway debug key and will not install over the previous version."
+            exit 0
+          fi
+          echo "$RELEASE_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "RELEASE_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Build APK
+        env:
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           ./gradlew :app:assembleRelease --console=plain
           mv app/build/outputs/apk/release/app-release.apk "VibeStocks-0.1.${BUILD_NUMBER}.apk"

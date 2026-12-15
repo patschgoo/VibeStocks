@@ -110,7 +110,12 @@ simple portfolio tracker.
 
 - **Download**: every push to `main` publishes a new version on the
   [Releases page](https://github.com/patschgoo/VibeStocks/releases/latest) with the APK attached.
-  Open it on your phone and install (allow installs from unknown sources).
+  Open it on your phone and install (allow installs from unknown sources). Releases are meant to be
+  signed with one fixed key, so a new version installs over the old one and keeps your watchlist and
+  added assets. (Versions up to 0.1.17 used a different key each time: going from one of those to a
+  newer version needs one last uninstall.)
+- **Signing**: CI signs with the release key from the `RELEASE_KEYSTORE_B64` and `RELEASE_KEY_PASSWORD`
+  repository secrets. Without them it falls back to a throwaway debug key and warns.
 - **Locally**: open in Android Studio, or run `./gradlew :app:assembleRelease` with an Android SDK.
   `./gradlew :core:test` runs the scoring tests without an Android SDK.
 
