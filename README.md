@@ -30,8 +30,8 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
 
 <table>
   <tr>
-    <td width="50%" valign="top"><a href="#user-content-ranking"><b>🏆 One score</b></a><br><sub>Thousands ranked from 0 to 100, with a score ring and a 5-year mini chart.</sub></td>
-    <td width="50%" valign="top"><a href="#user-content-detail"><b>📈 A chart you can drag</b></a><br><sub>Compare two dates, every year and every month.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-ranking"><b>🏆 One score</b></a><br><sub>Thousands ranked from 0 to 100, with a score ring and a 5-year mini chart. The whole page scrolls.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-detail"><b>📈 A chart you can drag</b></a><br><sub>A bright marker as you drag, a shaded stretch between two dates, every year and every month.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="#user-content-crash"><b>💥 Crash test</b></a><br><sub>Every fall of 15 % or more, named: dot-com, 2008, Covid.</sub></td>
@@ -49,14 +49,20 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
     <td width="50%" valign="top"><a href="#user-content-brokers"><b>🏦 27 brokers</b></a><br><sub>Where each asset is available, and what a buy costs.</sub></td>
     <td width="50%" valign="top"><a href="#user-content-help"><b>💡 Plain words</b></a><br><sub>Help built in, ⓘ next to every number, 38 words explained.</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="#user-content-ranking"><b>🗂️ Ready-made collections</b></a><br><sub>Never lost a quarter, longest winning streaks, smoothest ride and more.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-look"><b>🎨 Dark or light</b></a><br><sub>Pure black or light, Cards or Classic rows, updates itself.</sub></td>
+  </tr>
 </table>
 
 ## Screens
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="160" alt="Home: watchlist and collections">
+  <img src="docs/screenshots/never-lost-quarter.png" width="160" alt="Never lost a quarter">
   <img src="docs/screenshots/ranking-dark.png" width="160" alt="Ranking with score rings">
   <img src="docs/screenshots/detail.png" width="160" alt="Detail: chart you can drag">
+  <img src="docs/screenshots/detail-compare.png" width="160" alt="Two dates compared, the stretch between them shaded">
   <img src="docs/screenshots/detail-crash-card.png" width="160" alt="Crash test card">
   <img src="docs/screenshots/crash-test.png" width="160" alt="Every crash, named">
   <img src="docs/screenshots/compare.png" width="160" alt="Compare up to four">
@@ -64,6 +70,7 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
   <img src="docs/screenshots/detail-hype.png" width="160" alt="Hype check">
   <img src="docs/screenshots/detail-analysts.png" width="160" alt="Analysts">
   <img src="docs/screenshots/etf-inside.png" width="160" alt="What's inside an ETF">
+  <img src="docs/screenshots/winning-streaks.png" width="160" alt="Longest winning streaks">
   <img src="docs/screenshots/broker-fees.png" width="160" alt="Brokers ranked by cost">
   <img src="docs/screenshots/ranking.png" width="160" alt="Light mode">
 </p>
@@ -89,7 +96,7 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
 
 - **Ranking** of thousands, with a score ring, 5-year mini chart and share price per asset. The whole page scrolls; a small scroll up brings search and filters back, and ↑ (or tapping Ranking again) jumps to the top
 - **Price filter**: only shares up to, say, 50 € (with a reminder that savings plans buy fractions)
-- **Collections** on Home and a **watchlist**: tap the star on any page
+- **Collections** on Home and a **watchlist** (tap the star on any page). Opening a collection resets the filters and sort, so its list matches the count on Home. Collections: Never lost a quarter, Never lost over 5 years, Smoothest ride (the 100 closest to a straight line up), Quick to bounce back, Shallow dips, Steady dividend payers, High dividends, Longest winning streaks
 - **Never lost a quarter**: assets that ended higher in each of the last 12 calendar quarters; money-market and short-bond funds that just stand still are left out (one tap shows them)
 - **Longest winning streaks**: assets with the most calendar quarters up in a row (a year or more), longest first, each with its last 12 quarters as little bars
 - **One per index**: a chip keeps only the best fund for each index and each company once
@@ -117,19 +124,22 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
 
 <p align="center">
   <img src="docs/screenshots/detail.png" width="200" alt="Detail: chart you can drag">
-  <img src="docs/screenshots/detail-years.png" width="200" alt="Every calendar year">
-  <img src="docs/screenshots/detail-months.png" width="200" alt="Every month, color-coded">
+  <img src="docs/screenshots/detail-compare.png" width="200" alt="Two dates compared: From/To tags, the stretch between them shaded">
+  <img src="docs/screenshots/detail-months.png" width="200" alt="Every month, colour-coded, fitted to the screen">
 </p>
 
 Every asset has its own page with the full price history.
 
-- Drag the chart (a bright marker, the rest greys out), compare two dates (the stretch between them is shaded)
-- Every calendar year and every month, colour-coded
-- Score, Hype and Outlook sit as three overlapping rings at the top of each stock's page
+- **Drag the chart**: a bright line and ringed dot mark the spot, and the chart after your finger greys out
+- **Compare two dates**: tap twice for From/To tags; the stretch between them is shaded and the rest greys out
+- Every calendar year, and an **Every month** grid that fits the phone's width (no sideways scrolling)
+- Score, Hype and Outlook sit as three overlapping rings at the top of each stock's page, with the small rings' numbers kept clear of the score ring
+- The top bar scrolls away with the page and comes back on a small scroll up
 - **Trend**: long term (price vs its 200-day average, 12 months vs the MSCI World) and, one tap away, short term (5 days, RSI, buy/sell pressure) with a plain warning
 - **ETF holdings**: the biggest holdings on the page, and a What's inside screen with companies and sectors
 
 <p align="center">
+  <img src="docs/screenshots/detail-years.png" width="160" alt="Every calendar year">
   <img src="docs/screenshots/detail-trend.png" width="160" alt="Long and short term trend">
   <img src="docs/screenshots/etf-inside.png" width="160" alt="What's inside an ETF">
   <img src="docs/screenshots/detail-light.png" width="160" alt="Light detail page">
@@ -301,12 +311,14 @@ On every stock:
 | See the best steady growers | **Ranking** tab. Tap a row for its page |
 | Only ETFs, or only what my broker sells | Chips **Stocks / ETFs** and the **broker** menu above the list |
 | Find something specific | Search by name, symbol or ISIN. Not in the list? **+** adds any Yahoo Finance symbol |
+| Find ones that never lost a quarter | **Home** → **Never lost a quarter** (or **Longest winning streaks**) |
 | Keep an eye on a few | Tap the **star** on its page. They show on **Home** |
 | See how bad it got in crises | On its page, the **Crash test** card. Tap it for every fall |
 | Compare two or more | **Compare** tab, pick up to four |
 | Check a monthly savings plan | **Plan** tab: amount, years, asset |
 | Find the cheapest broker | **Settings → Compare broker fees** |
 | Understand the score, or any number | The **?** on Home opens Help. On a detail page, tap **ⓘ** next to a number |
+| Get back to the top of the list | Tap **↑**, or tap the **Ranking** tab again |
 | Switch dark / light | The sun/moon button at the top |
 
 ## How the score works
