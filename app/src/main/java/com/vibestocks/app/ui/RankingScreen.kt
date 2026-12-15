@@ -124,7 +124,7 @@ fun RankingScreen(
     val listState = rememberLazyListState()
     // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
     // Coming back from a detail page or another tab is not a change, so the list stays where it was.
-    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice, state.onePerIndex, state.hideHyped).joinToString("|")
+    val listKey = listOf(state.sort, state.type, state.broker, state.minYears, state.query, state.refreshing, state.collection, state.watchOnly, state.maxPrice, state.onePerIndex, state.hideHyped, state.showCashLike).joinToString("|")
     var lastListKey by rememberSaveable { mutableStateOf<String?>(null) }
     // The whole page scrolls, title and filters included. Scrolling back up a little brings the search and
     // the filter row back as a bar on top (the "quick bar"); scrolling down or reaching the top hides it.
@@ -361,6 +361,7 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
                 Spacer(Modifier.height(40.dp))
             }
         }
+        if (state.collection == Preset.NEVER_LOST_QUARTER) CashLikeNote(state, vm)
         if (state.sort == SortKey.DIV_YIELD && state.doubtfulYields > 0) {
             Text(
                 "Yields over 25 % look like data errors and are left out of this sort and High dividends.",
@@ -368,6 +369,35 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
                 color = c.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
             )
+        }
+    }
+}
+
+/** Says what "Never lost a quarter" counts and lets the cash-like funds it leaves out back in. */
+@Composable
+private fun CashLikeNote(state: UiState, vm: RankingViewModel) {
+    val c = MaterialTheme.colorScheme
+    val left = state.cashLikeLeftOut
+    Surface(shape = MaterialTheme.shapes.medium, color = c.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(
+                when {
+                    state.showCashLike -> "No losing quarter in the last 3 years. Cash-like funds (money-market and short bonds that hardly move) are included."
+                    left > 0 -> "No losing quarter in the last 3 years. $left cash-like funds left out (money-market and short bonds that hardly move)."
+                    else -> "No losing quarter in the last 3 years (12 calendar quarters, dividends included)."
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = c.onSurfaceVariant,
+            )
+            if (state.showCashLike || left > 0) {
+                Text(
+                    if (state.showCashLike) "Hide them" else "Show them",
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    color = c.primary,
+                    modifier = Modifier.padding(top = 4.dp).clickable { vm.setShowCashLike(!state.showCashLike) },
+                )
+            }
         }
     }
 }

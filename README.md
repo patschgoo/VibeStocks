@@ -90,6 +90,7 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
 - **Ranking** of thousands, with a score ring, 5-year mini chart and share price per asset. The whole page scrolls; a small scroll up brings search and filters back, and ↑ (or tapping Ranking again) jumps to the top
 - **Price filter**: only shares up to, say, 50 € (with a reminder that savings plans buy fractions)
 - **Collections** on Home and a **watchlist**: tap the star on any page
+- **Never lost a quarter**: assets that ended higher in each of the last 12 calendar quarters; money-market and short-bond funds that just stand still are left out (one tap shows them)
 - **One per index**: a chip keeps only the best fund for each index and each company once
 - **No derivatives**: leveraged, short and knock-out products are never ranked; search marks them red and says why
 - Young listings show up in search with an amber tag; a price history that looks wrong is not ranked

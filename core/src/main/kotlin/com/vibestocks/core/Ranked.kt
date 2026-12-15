@@ -87,6 +87,16 @@ data class RankedAsset(
         fun kindOf(type: AssetType) = type.takeIf { it != AssetType.STOCK && it != AssetType.ETF }
     }
 
+    /**
+     * Numbers for the row: [metrics] plus quarter results worked out from the mini chart's month ends when
+     * the file is older than those fields (good for up to about 18 quarters).
+     */
+    fun fullMetrics(today: java.time.LocalDate = java.time.LocalDate.now()): Metrics? {
+        val m = metrics ?: return null
+        if (m.qs != null) return m.toMetrics()
+        return m.toMetrics(Quarters.stats(Quarters.monthsFromSpark(sparkStart, spark), today))
+    }
+
     /** The mini chart's points, rebuilt from [spark]. */
     fun sparkPoints(): List<PricePoint> = spark.mapIndexed { i, v -> PricePoint(sparkStart + i * 30L, v) }
 }
@@ -108,11 +118,18 @@ data class RankedMetrics(
     val cd: Double = 0.0,
     val r2: Double,
     val vol: Double,
+    /** Losing quarters of the last 12 ([Metrics.lostQuarters]); missing in files from before Dec 2026. */
+    val ql: Int? = null,
+    /** Quarters up in a row ([Metrics.upQuarterStreak]); null in files from before Dec 2026. */
+    val qs: Int? = null,
 ) {
-    fun toMetrics() = Metrics(
+    /** [fallback] fills the quarter numbers for rows written before the file carried them. */
+    fun toMetrics(fallback: Quarters.Stats? = null) = Metrics(
         years = y, cagr = g, totalReturn = tr, yearReturns = emptyList(), positiveYears = py, fullYears = fy,
         positiveMonths = pm, positiveDays = null, positive5y = p5, worst5yCagr = w5, maxDrawdown = dd,
         longestRecoveryMonths = rec, stillRecovering = open, currentDrawdown = cd, trendR2 = r2, volatility = vol,
+        lostQuarters = if (qs != null) ql else fallback?.lostRecent,
+        upQuarterStreak = qs ?: fallback?.upStreak ?: 0,
     )
 
     companion object {
@@ -120,6 +137,7 @@ data class RankedMetrics(
             y = r(m.years), g = r(m.cagr), tr = r(m.totalReturn), py = r(m.positiveYears), fy = m.fullYears,
             pm = r(m.positiveMonths), p5 = m.positive5y?.let(::r), w5 = m.worst5yCagr?.let(::r), dd = r(m.maxDrawdown),
             rec = m.longestRecoveryMonths, open = m.stillRecovering, cd = r(m.currentDrawdown), r2 = r(m.trendR2), vol = r(m.volatility),
+            ql = m.lostQuarters, qs = m.upQuarterStreak,
         )
     }
 }

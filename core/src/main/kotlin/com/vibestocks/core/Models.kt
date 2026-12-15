@@ -175,6 +175,10 @@ data class Metrics(
     val trendR2: Double,
     /** Annualized volatility from monthly returns. */
     val volatility: Double,
+    /** Losing calendar quarters among the last 12 finished ones, or null without 3 clean years; see [Quarters]. */
+    val lostQuarters: Int? = null,
+    /** Finished calendar quarters in a row, up to the newest, that ended higher. */
+    val upQuarterStreak: Int = 0,
 )
 
 data class ScoreBreakdown(

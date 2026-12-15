@@ -35,6 +35,7 @@ object MetricsCalculator {
 
         val (pos5, worst5) = rolling(monthly, 60)
         val dd = drawdowns(monthly)
+        val quarters = Quarters.stats(monthly, today)
 
         val meanM = monthReturns.average()
         val sdM = sqrt(monthReturns.sumOf { (it - meanM) * (it - meanM) } / (monthReturns.size - 1).coerceAtLeast(1))
@@ -59,6 +60,8 @@ object MetricsCalculator {
             currentDrawdown = dd.current,
             trendR2 = logTrendR2(monthly),
             volatility = sdM * sqrt(365.25 / spacingDays),
+            lostQuarters = quarters.lostRecent,
+            upQuarterStreak = quarters.upStreak,
         )
     }
 

@@ -79,7 +79,7 @@ data class Row(
     companion object {
         /** A row straight from the big ranked list: numbers ready, full history loaded on demand. */
         fun of(r: RankedAsset): Row {
-            val m = r.metrics?.toMetrics()
+            val m = r.fullMetrics()
             // Rows from a list written before the check get it here, from their own numbers.
             val issue = r.checked().issue
             return Row(
@@ -117,6 +117,7 @@ enum class SortKey(val label: String) {
 
 /** Ready-made lists: one tap answers "what is steady?" without setting filters. */
 enum class Preset(val label: String, val sub: String) {
+    NEVER_LOST_QUARTER("Never lost a quarter", "Up in each of the last 12 quarters"),
     NEVER_LOST_5Y("Never lost over 5 years", "Every 5-year period ended higher"),
     SMOOTHEST("Smoothest ride", "Closest to a straight line upward"),
     BOUNCE_BACK("Quick to bounce back", "Recovered from every drop within 2 years"),
@@ -174,7 +175,18 @@ data class UiState(
     val onePerIndex: Boolean = false,
     /** Leave out rows whose hype check (prices only) is high; set in Filters. */
     val hideHyped: Boolean = false,
+    /** "Never lost a quarter" also lists money-market and short-bond funds that hardly move. */
+    val showCashLike: Boolean = false,
 ) {
+    /** Hardly moves (yearly swing under 3 %): money-market and short-bond funds, which never lose a quarter by standing still. */
+    fun cashLike(r: Row): Boolean = (r.metrics?.volatility ?: 1.0) < CASH_LIKE_VOL
+
+    /** Cash-like funds that "Never lost a quarter" leaves out, with the current history filter. */
+    val cashLikeLeftOut: Int
+        get() = if (showCashLike) 0 else rows.count {
+            it.score != null && it.metrics!!.lostQuarters == 0 && cashLike(it) && it.metrics.years >= minYears
+        }
+
     /** Price per share in euros, or null when the price or its exchange rate is unknown. */
     fun priceEur(r: Row): Double? {
         val p = r.price ?: return null
@@ -186,6 +198,7 @@ data class UiState(
     fun members(c: Preset): Set<String> {
         val ok = rows.filter { it.score != null }
         val picked = when (c) {
+            Preset.NEVER_LOST_QUARTER -> ok.filter { it.metrics!!.lostQuarters == 0 && (showCashLike || !cashLike(it)) }
             Preset.NEVER_LOST_5Y -> ok.filter { (it.metrics!!.positive5y ?: 0.0) >= 0.999 }
             Preset.SMOOTHEST -> ok.filter { it.metrics!!.cagr > 0 }.sortedByDescending { it.metrics!!.trendR2 }.take(10)
             Preset.BOUNCE_BACK -> ok.filter { it.metrics!!.longestRecoveryMonths <= 24 }
@@ -285,6 +298,7 @@ data class UiState(
         const val MAX_COMPARE = 4
         val DEFAULT_SORT = SortKey.SCORE
         const val DEFAULT_MIN_YEARS = 5
+        const val CASH_LIKE_VOL = 0.03
     }
 }
 
@@ -546,7 +560,9 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
     fun setMinYears(y: Int) = _state.update { it.copy(minYears = y) }
     fun setWatchOnly(on: Boolean) = _state.update { it.copy(watchOnly = on) }
-    fun setCollection(c: Preset?) = _state.update { it.copy(collection = c) }
+    fun setCollection(c: Preset?) = _state.update { it.copy(collection = c, showCashLike = false) }
+
+    fun setShowCashLike(on: Boolean) = _state.update { it.copy(showCashLike = on) }
     fun setOnePerIndex(on: Boolean) = _state.update { it.copy(onePerIndex = on) }
     fun resetFilters() = _state.update {
         it.copy(sort = UiState.DEFAULT_SORT, type = TypeFilter.ALL, broker = null, query = "", watchOnly = false,
