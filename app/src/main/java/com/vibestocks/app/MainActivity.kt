@@ -50,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.vibestocks.app.ui.DetailScreen
 import com.vibestocks.app.ui.RankingScreen
 import com.vibestocks.app.ui.RankingViewModel
+import com.vibestocks.app.ui.SortKey
 import com.vibestocks.app.ui.TypeFilter
 import com.vibestocks.app.ui.VibeTheme
 
@@ -93,6 +94,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     intent.getStringExtra("type")?.let { t -> TypeFilter.entries.firstOrNull { it.name == t }?.let(vm::setType) }
                     intent.getStringExtra("broker")?.let(vm::setBroker)
+                    intent.getStringExtra("sort")?.let { k -> SortKey.entries.firstOrNull { it.name == k }?.let(vm::setSort) }
                     intent.getStringExtra("compare")?.let { vm.setCompare(it.split(',').map { sym -> sym.trim() }.filter { sym -> sym.isNotEmpty() }) }
                 }
                 // "Added …" / "Removed …" with Undo, over whichever screen is showing.

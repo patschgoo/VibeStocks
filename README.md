@@ -12,21 +12,25 @@ crises and how long they took to recover.
 | --- | --- | --- | --- | --- | --- |
 | ![Home with watchlist and collections](docs/screenshots/home.png) | ![Ranking](docs/screenshots/ranking.png) | ![Detail](docs/screenshots/detail.png) | ![Compare screen](docs/screenshots/compare.png) | ![Savings plan](docs/screenshots/savings-plan.png) | ![Crash test](docs/screenshots/crash-test.png) |
 
-| ETFs at Trade Republic | Crash test card | Compare two dates | Calendar years | Every month | Dark mode | Dark detail |
-| --- | --- | --- | --- | --- | --- | --- |
-| ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Crash test card on the detail page](docs/screenshots/detail-crash-card.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) | ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
+| ETFs at Trade Republic | Sorted by dividend yield | Dividend card | Crash test card | Compare two dates | Calendar years | Every month | Dark mode | Dark detail |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ![ETFs filtered by Trade Republic](docs/screenshots/etfs-trade-republic.png) | ![Ranking sorted by dividend yield](docs/screenshots/dividends-ranking.png) | ![Dividend card on Coca-Cola's page](docs/screenshots/dividends-detail.png) | ![Crash test card on the detail page](docs/screenshots/detail-crash-card.png) | ![Two dates compared on the chart](docs/screenshots/detail-compare.png) | ![Calendar years](docs/screenshots/detail-years.png) | ![Month-by-month table](docs/screenshots/detail-months.png) | ![Ranking in dark mode](docs/screenshots/ranking-dark.png) | ![Detail in dark mode](docs/screenshots/detail-dark.png) |
 
 _Screenshots are taken automatically in an emulator with live data for every release._
 
 ## What you see
 
-- **Home**: your watchlist as cards and four ready-made collections (never lost over 5 years, smoothest
-  ride, quick to bounce back, shallow dips). The same collections are one-tap chips above the ranking.
+- **Home**: your watchlist as cards and six ready-made collections (never lost over 5 years, smoothest
+  ride, quick to bounce back, shallow dips, steady dividend payers that raised their payout 10+ years in a
+  row, and high dividends of 3 % or more). The same collections are one-tap chips above the ranking.
 - **Ranked list** of ~60 curated stocks and ETFs (US and European large caps, popular UCITS ETFs, a few
   US-listed ETFs for comparison), with a 0–100 score. Two list styles in the settings: cards with a
-  5-year mini chart and a score ring, or classic rows with every key figure in one line.
+  5-year mini chart and a score ring, or classic rows with every key figure in one line. Every row shows
+  the dividend yield ("2.9 % div"), or "Reinvests" for funds that keep their income (Acc) and "No dividend"
+  for stocks that pay none.
 - **Sort** by score, growth per year, % positive years, % positive 5-year periods, % positive months,
-  steadiness, smallest max drop, fastest recovery or history length.
+  steadiness, smallest max drop, fastest recovery, history length, dividend yield or dividend growth.
+  Sorted by dividends, the assets that pay nothing follow at the end under "Don't pay out".
 - **Filter** by Stocks / ETFs, by one of 27 brokers, by your watchlist, by minimum history length, and
   by search (name, symbol, ISIN). Filters that are on are drawn dark, a line shows how many assets are
   shown, and Reset brings back the full list. Share classes (Acc, Dist, US-listed) show as small tags.
@@ -34,6 +38,9 @@ _Screenshots are taken automatically in an emulator with live data for every rel
   - interactive price chart (1M, 6M, 1Y, 3Y, 5Y, 10Y, Max): drag to read the price on any date, tap two
     dates to see the change between them (and per year). It starts on "With dividends", so its growth
     per year matches the Growth / yr tile; "Price" is one tap away
+  - a dividend card: yield, cash per share over the last 12 months, how often it pays, how many years
+    in a row it raised the payout, a bar per year for the last 10 years with the payout growth, and how
+    much of the growth per year came from the price and how much from dividends
   - a crash test card: how far below its last high it was over time, and the deepest crises in one
     line each
   - all metrics and the score breakdown
@@ -92,6 +99,10 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   them. Their successor, the participation certificate ROP.SW, has too little history to score, so the
   app tracks the bearer share RO.SW (same company, long history).
 - Max drop and recovery use monthly closes, so short intra-month dips are smoothed out.
+- Dividends come with the same download (each cash payment per share, adjusted for splits). Yield = what
+  was paid over the last 12 months divided by the latest price. "Raised in a row" compares the typical
+  payment of each calendar year with the year before, so a payment that slips into January doesn't
+  count as a cut. Withholding tax is not taken off.
 
 ## Broker availability (estimated)
 
@@ -110,7 +121,7 @@ Always confirm in the broker's own app. ISINs are listed for convenience and sho
 ## Roadmap
 
 Next up: an MSCI World benchmark line on the chart and an EUR view for US stocks. Later: a much bigger ranked universe (S&P 500, DAX,
-STOXX 600, ~300 ETFs) via a nightly ranking file, dividends and ETF facts (TER, size), sectors, and a
+STOXX 600, ~300 ETFs) via a nightly ranking file, ETF facts (TER, size), sectors, and a
 simple portfolio tracker.
 
 ## Build

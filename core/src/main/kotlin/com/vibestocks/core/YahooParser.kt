@@ -17,7 +17,13 @@ import java.time.ZoneOffset
 /** Parses the Yahoo Finance v8 "chart" endpoint response. */
 object YahooParser {
 
-    data class Chart(val symbol: String, val currency: String?, val name: String?, val points: List<PricePoint>)
+    data class Chart(
+        val symbol: String,
+        val currency: String?,
+        val name: String?,
+        val points: List<PricePoint>,
+        val dividends: List<Dividend> = emptyList(),
+    )
 
     class YahooException(message: String) : Exception(message)
 
@@ -72,8 +78,33 @@ object YahooParser {
         }
         // Yahoo sometimes repeats the latest bar; keep one point per day.
         val dedup = points.associateBy { it.epochDay }.values.sortedBy { it.epochDay }
-        return Chart(symbol, currency, name, dedup)
+
+        // events.dividends: {"<timestamp>": {"amount": 0.51, "date": <timestamp>}, ...}
+        val divs = ((result["events"] as? JsonObject)?.get("dividends") as? JsonObject)?.values?.mapNotNull { e ->
+            val o = e as? JsonObject ?: return@mapNotNull null
+            val ts = o["date"]?.let { if (it is JsonNull) null else it.jsonPrimitive.longOrNull } ?: return@mapNotNull null
+            val amount = o["amount"]?.let { if (it is JsonNull) null else it.jsonPrimitive.doubleOrNull }
+                ?.takeIf { it.isFinite() && it > 0 } ?: return@mapNotNull null
+            Dividend(Instant.ofEpochSecond(ts).atZone(zone).toLocalDate().toEpochDay(), amount * scale)
+        }.orEmpty()
+        return Chart(symbol, currency, name, dedup, mergeDividends(minorUnitFix(divs, dedup, scale)))
     }
+
+    /**
+     * Yahoo quotes London prices in pence but has been seen to give some dividends in pounds. After scaling both
+     * to pounds, such a dividend looks 100x too small (a yield far under 0.2 %); then undo the scaling for it.
+     */
+    private fun minorUnitFix(divs: List<Dividend>, points: List<PricePoint>, scale: Double): List<Dividend> {
+        if (scale == 1.0 || divs.isEmpty()) return divs
+        val last = points.lastOrNull() ?: return divs
+        val lastYear = divs.filter { it.epochDay > last.epochDay - 365 }.sumOf { it.amount }
+        val y = lastYear / last.shownPrice
+        return if (lastYear > 0 && y < 0.002 && y / scale < 0.25) divs.map { it.copy(amount = it.amount / scale) } else divs
+    }
+
+    /** Sorted, one payment per day (the monthly and daily downloads both carry them). */
+    fun mergeDividends(vararg lists: List<Dividend>): List<Dividend> =
+        lists.flatMap { it }.associateBy { it.epochDay }.values.sortedBy { it.epochDay }
 
     data class SearchHit(val symbol: String, val name: String, val type: AssetType, val exchange: String?)
 

@@ -32,14 +32,16 @@ class YahooClient(
                 .getOrElse { throw IOException("$symbol: ${e.message ?: e.javaClass.simpleName}", e) }
         }
         // Daily bars only sharpen the chart and the "positive days" figure; never lose an asset over them.
-        val daily = runCatching { YahooParser.parseChart(get(YahooParser.chartUrl(symbol, "5y", "1d"))).points }
-            .getOrElse { e -> Log.w(TAG, "$symbol: daily prices failed, using monthly only", e); emptyList() }
+        val dailyChart = runCatching { YahooParser.parseChart(get(YahooParser.chartUrl(symbol, "5y", "1d"))) }
+            .getOrElse { e -> Log.w(TAG, "$symbol: daily prices failed, using monthly only", e); null }
+        val daily = dailyChart?.points.orEmpty()
         PriceHistory(
             symbol = symbol,
             currency = monthly.currency,
             name = monthly.name,
             monthly = monthly.points,
             daily = daily,
+            dividends = YahooParser.mergeDividends(monthly.dividends, dailyChart?.dividends.orEmpty()),
         )
     }
 

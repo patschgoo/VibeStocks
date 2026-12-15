@@ -48,7 +48,11 @@ class Repository(private val context: Context, private val client: YahooClient =
     suspend fun history(symbol: String, maxAgeMs: Long = DAY_MS): Loaded = withContext(Dispatchers.IO) {
         val f = fileFor(symbol)
         if (f.exists() && System.currentTimeMillis() - f.lastModified() < maxAgeMs) {
-            runCatching { return@withContext Loaded(UniverseParser.decodeHistory(f.readText()), f.lastModified(), stale = false) }
+            runCatching {
+                val saved = UniverseParser.decodeHistory(f.readText())
+                // Saved before dividends were fetched: download once more to get them.
+                if (saved.dividends != null) return@withContext Loaded(saved, f.lastModified(), stale = false)
+            }
         }
         try {
             val h = client.fetchHistory(symbol)

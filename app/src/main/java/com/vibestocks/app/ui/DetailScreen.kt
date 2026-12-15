@@ -151,6 +151,7 @@ fun DetailScreen(
                 StatTile("Years up", pct(m.positiveYears, 0), Modifier.weight(1f))
                 StatTile("Max drop", pct(m.maxDrawdown, 0), Modifier.weight(1f), Negative)
             }
+            row.dividends?.let { d -> Section("Dividends") { DividendCard(row, d) } }
             Section("Crash test") { CrashCard(row.history!!.monthly, onOpen = { showCrash = true }) }
             Section("Key numbers") { MetricsGrid(m) }
             row.score?.let { Section("Score breakdown") { Breakdown(it) } }

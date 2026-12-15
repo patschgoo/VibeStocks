@@ -63,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -133,14 +134,26 @@ fun RankingScreen(
                 contentPadding = if (classic) PaddingValues(bottom = 24.dp) else PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(if (classic) 0.dp else 8.dp),
             ) {
+                val divSort = state.sort.dividend
+                // When sorting by dividends, the assets that pay nothing follow under their own heading.
+                val firstNonPayer = if (divSort) visible.indexOfFirst { it.metrics != null && !it.pays } else -1
+                val nonPayers = if (firstNonPayer >= 0) visible.count { it.metrics != null && !it.pays } else 0
                 itemsIndexed(visible, key = { _, r -> r.asset.symbol }) { i, r ->
-                    val rank = if (r.metrics != null) i + 1 else null
+                    if (i == firstNonPayer) {
+                        Text(
+                            "Don't pay out · $nonPayers",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = if (classic) 16.dp else 4.dp, top = 12.dp, bottom = 4.dp),
+                        )
+                    }
+                    val rank = if (r.metrics != null && (!divSort || r.pays)) i + 1 else null
                     val watched = r.asset.symbol in state.watchlist
                     if (classic) {
-                        ClassicRow(rank = rank, row = r, watched = watched, onClick = { onOpen(r.asset.symbol) })
+                        ClassicRow(rank = rank, row = r, watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
                         HorizontalDivider()
                     } else {
-                        AssetRow(rank = rank, row = r, sort = state.sort, watched = watched, onClick = { onOpen(r.asset.symbol) })
+                        AssetRow(rank = rank, row = r, sort = state.sort, watched = watched, dim = divSort && !r.pays, onClick = { onOpen(r.asset.symbol) })
                     }
                 }
                 item {
@@ -288,8 +301,24 @@ private fun <T> Dropdown(label: String, set: Boolean, options: List<Pair<T, Stri
     }
 }
 
+/** "2.9 % div", "Reinvests" for a fund that pays nothing, "No dividend" for a stock; null while unknown. */
+fun dividendLabel(row: Row): String? {
+    val d = row.dividends ?: return null
+    return when {
+        d.pays -> pct(d.yield) + " div"
+        row.asset.type == AssetType.ETF -> "Reinvests"
+        else -> "No dividend"
+    }
+}
+
 /** The number shown under the mini chart: whatever the list is sorted by. */
-private fun sortStat(sort: SortKey, m: Metrics): String = when (sort) {
+private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) {
+    SortKey.DIV_YIELD -> if (row.pays) pct(row.dividends!!.yield) + " yield" else dividendLabel(row) ?: "–"
+    SortKey.DIV_GROWTH -> when {
+        !row.pays -> dividendLabel(row) ?: "–"
+        row.dividends!!.growth != null -> pct(row.dividends.growth, 0, signed = true) + "/yr div"
+        else -> "new payer"
+    }
     SortKey.SCORE, SortKey.CAGR -> pct(m.cagr, signed = true) + "/yr"
     SortKey.POS_YEARS -> pct(m.positiveYears, 0) + " yrs up"
     SortKey.POS_5Y -> pct(m.positive5y, 0) + " 5y up"
@@ -301,9 +330,9 @@ private fun sortStat(sort: SortKey, m: Metrics): String = when (sort) {
 }
 
 @Composable
-private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, onClick: () -> Unit) {
+private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f)) {
         Row(
             Modifier.padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -341,12 +370,22 @@ private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, onCl
                     Sparkline(row.history?.monthly.orEmpty(), Modifier.size(width = 60.dp, height = 22.dp))
                     val growth = sort == SortKey.SCORE || sort == SortKey.CAGR
                     Text(
-                        sortStat(sort, m),
+                        sortStat(sort, row, m),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
-                        color = if (!growth) c.onSurfaceVariant else if (m.cagr >= 0) Positive else Negative,
+                        color = when {
+                            sort.dividend -> if (row.pays) Positive else c.onSurfaceVariant
+                            !growth -> c.onSurfaceVariant
+                            m.cagr >= 0 -> Positive
+                            else -> Negative
+                        },
                     )
+                    // The payout in every row; left out when the number above already is the yield.
+                    val div = dividendLabel(row)
+                    if (div != null && sort != SortKey.DIV_YIELD && !(sort == SortKey.DIV_GROWTH && !row.pays)) {
+                        Text(div, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = c.onSurfaceVariant)
+                    }
                 }
             }
             Spacer(Modifier.width(10.dp))
@@ -360,10 +399,10 @@ private fun AssetRow(rank: Int?, row: Row, sort: SortKey, watched: Boolean, onCl
 
 /** The denser list style: every key figure in one line and the score in a box. */
 @Composable
-private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, onClick: () -> Unit) {
+private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, dim: Boolean, onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(rank?.toString() ?: "", modifier = Modifier.width(30.dp), style = MaterialTheme.typography.titleSmall, color = c.onSurfaceVariant)
@@ -383,7 +422,7 @@ private fun ClassicRow(rank: Int?, row: Row, watched: Boolean, onClick: () -> Un
             }
             val m = row.metrics
             val sub = when {
-                m != null -> "${row.asset.symbol} · ${pct(m.cagr, signed = true)}/yr · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
+                m != null -> "${row.asset.symbol} · ${pct(m.cagr, signed = true)}/yr${dividendLabel(row)?.let { " · $it" } ?: ""} · ${pct(m.positiveYears, 0)} years up · max drop ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
                 row.loading -> "${row.asset.symbol} · loading…"
                 row.tooShort -> "${row.asset.symbol} · not scored yet (under 2 y)"
                 else -> "${row.asset.symbol} · ${row.error ?: "no data"}"

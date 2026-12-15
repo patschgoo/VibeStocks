@@ -12,6 +12,8 @@ import com.vibestocks.core.AssetType
 import com.vibestocks.core.Broker
 import com.vibestocks.core.BrokerRules
 import com.vibestocks.core.YahooParser
+import com.vibestocks.core.DividendStats
+import com.vibestocks.core.Dividends
 import com.vibestocks.core.Metrics
 import com.vibestocks.core.MetricsCalculator
 import com.vibestocks.core.PriceHistory
@@ -35,7 +37,12 @@ data class Row(
     val tooShort: Boolean = false,
     /** When the download failed and saved prices are shown instead: the time they were saved. */
     val staleSince: Long? = null,
-)
+    /** Dividend figures, or null while unknown (e.g. prices saved by an older version). */
+    val dividends: DividendStats? = null,
+) {
+    /** Paid a dividend in the last 12 months. */
+    val pays: Boolean get() = dividends?.pays == true
+}
 
 /** A short message with an Undo action, shown at the bottom of the screen. */
 data class Notice(val id: Long, val text: String, val undo: Undo)
@@ -55,6 +62,11 @@ enum class SortKey(val label: String) {
     DRAWDOWN("Smallest max drop"),
     RECOVERY("Fastest recovery"),
     HISTORY("Longest history"),
+    DIV_YIELD("Dividend yield"),
+    DIV_GROWTH("Dividend growth"),
+    ;
+
+    val dividend: Boolean get() = this == DIV_YIELD || this == DIV_GROWTH
 }
 
 /** Ready-made lists: one tap answers "what is steady?" without setting filters. */
@@ -63,6 +75,8 @@ enum class Preset(val label: String, val sub: String) {
     SMOOTHEST("Smoothest ride", "Closest to a straight line upward"),
     BOUNCE_BACK("Quick to bounce back", "Recovered from every drop within 2 years"),
     SHALLOW("Shallow dips", "Never fell more than 25 %"),
+    STEADY_DIVIDEND("Steady dividend payers", "Paid more each year for 10+ years in a row"),
+    HIGH_DIVIDEND("High dividends", "Pay out 3 % or more of the price each year"),
 }
 
 enum class TypeFilter(val label: String) { ALL("All"), STOCK("Stocks"), ETF("ETFs") }
@@ -102,6 +116,8 @@ data class UiState(
             Preset.SMOOTHEST -> ok.filter { it.metrics!!.cagr > 0 }.sortedByDescending { it.metrics!!.trendR2 }.take(10)
             Preset.BOUNCE_BACK -> ok.filter { it.metrics!!.longestRecoveryMonths <= 24 }
             Preset.SHALLOW -> ok.filter { it.metrics!!.maxDrawdown >= -0.25 }
+            Preset.STEADY_DIVIDEND -> ok.filter { (it.dividends?.raisedYears ?: 0) >= 10 && it.pays }
+            Preset.HIGH_DIVIDEND -> ok.filter { (it.dividends?.yield ?: 0.0) >= 0.03 }
         }
         return picked.map { it.asset.symbol }.toSet()
     }
@@ -135,6 +151,18 @@ data class UiState(
                     (r.metrics == null || r.metrics.years >= minYears)
             }
             val (ok, rest) = filtered.partition { it.metrics != null }
+            if (sort.dividend) {
+                // Payers first; funds that reinvest and stocks that pay nothing follow, by score.
+                val (payers, others) = ok.partition { it.pays }
+                val byDiv = when (sort) {
+                    SortKey.DIV_GROWTH -> payers.sortedWith(
+                        compareByDescending<Row> { it.dividends!!.growth ?: Double.NEGATIVE_INFINITY }
+                            .thenByDescending { it.dividends!!.yield ?: 0.0 },
+                    )
+                    else -> payers.sortedByDescending { it.dividends!!.yield ?: 0.0 }
+                }
+                return byDiv + others.sortedByDescending { it.score!!.total } + rest.sortedBy { it.asset.name }
+            }
             val sorted = when (sort) {
                 SortKey.SCORE -> ok.sortedByDescending { it.score!!.total }
                 SortKey.CAGR -> ok.sortedByDescending { it.metrics!!.cagr }
@@ -145,6 +173,7 @@ data class UiState(
                 SortKey.DRAWDOWN -> ok.sortedByDescending { it.metrics!!.maxDrawdown }
                 SortKey.RECOVERY -> ok.sortedBy { it.metrics!!.longestRecoveryMonths }
                 SortKey.HISTORY -> ok.sortedByDescending { it.metrics!!.years }
+                SortKey.DIV_YIELD, SortKey.DIV_GROWTH -> ok
             }
             return sorted + rest.sortedBy { it.asset.name }
         }
@@ -220,9 +249,12 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                 val stale = if (loaded.stale) loaded.savedAt else null
                 try {
                     val m = MetricsCalculator.compute(h)
+                    val div = runCatching { Dividends.compute(h) }
+                        .onFailure { e -> Log.w(TAG, "${asset.symbol}: dividends failed", e) }.getOrNull()
+                    if (div != null) Log.i(TAG, "${asset.symbol}: dividend yield ${div.yield}, growth ${div.growth}, raised ${div.raisedYears} y")
                     Row(
                         asset = asset, history = h, metrics = m, score = m?.let(Scoring::score),
-                        loading = false, tooShort = m == null, staleSince = stale,
+                        loading = false, tooShort = m == null, staleSince = stale, dividends = div,
                     )
                 } catch (e: Exception) {
                     // Prices arrived but scoring tripped over them: keep the prices, say what went wrong.

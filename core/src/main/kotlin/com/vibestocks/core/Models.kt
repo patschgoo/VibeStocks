@@ -12,6 +12,10 @@ data class PricePoint(val epochDay: Long, val close: Double, val price: Double? 
     val shownPrice: Double get() = price ?: close
 }
 
+/** One cash dividend per share, in the listing's currency, adjusted for splits like [PricePoint.price]. */
+@Serializable
+data class Dividend(val epochDay: Long, val amount: Double)
+
 @Serializable
 data class PriceHistory(
     val symbol: String,
@@ -21,6 +25,8 @@ data class PriceHistory(
     val monthly: List<PricePoint>,
     /** Daily adjusted closes over a shorter recent window (used for daily stats). */
     val daily: List<PricePoint>,
+    /** Cash dividends, oldest first. Null = saved by a version that didn't fetch them yet. */
+    val dividends: List<Dividend>? = null,
 )
 
 enum class AssetType { STOCK, ETF }

@@ -64,6 +64,16 @@ adb shell am start -S -W -n $PKG --es symbol MSFT --es theme dark
 sleep 15
 shot detail-dark
 
+# Dividends: the ranking sorted by yield, and the dividend card on Coca-Cola's page.
+adb shell am start -S -W -n $PKG --es tab RANKING --es sort DIV_YIELD --es theme dark
+sleep 15
+shot dividends-ranking
+adb shell am start -S -W -n $PKG --es symbol KO --es theme dark
+sleep 15
+adb shell input swipe 540 1900 540 300 400
+sleep 2
+shot dividends-detail
+
 # The other tabs. Star two assets first so the Home watchlist has cards (stars are remembered).
 for SYM in EUNL.DE V; do
   adb shell am start -S -W -n $PKG --es symbol $SYM
@@ -87,3 +97,5 @@ ls -la "$OUT"
 
 # Print any download or scoring failures into the CI log, so a failing asset is named there.
 adb logcat -d -s VibeStocks:W || true
+# Dividend figures per asset (info level), to check them against the broker apps.
+adb logcat -d -s VibeStocks:I | grep "dividend yield" || true
