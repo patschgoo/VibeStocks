@@ -210,7 +210,7 @@ data class UiState(
             Preset.NEVER_LOST_QUARTER -> ok.filter { it.metrics!!.lostQuarters == 0 && (showCashLike || !cashLike(it)) }
             Preset.LONGEST_STREAK -> ok.filter { it.metrics!!.upQuarterStreak >= MIN_STREAK && !cashLike(it) }
             Preset.NEVER_LOST_5Y -> ok.filter { (it.metrics!!.positive5y ?: 0.0) >= 0.999 }
-            Preset.SMOOTHEST -> ok.filter { it.metrics!!.cagr > 0 }.sortedByDescending { it.metrics!!.trendR2 }.take(10)
+            Preset.SMOOTHEST -> ok.filter { it.metrics!!.cagr > 0 }.sortedByDescending { it.metrics!!.trendR2 }.take(SMOOTHEST_COUNT)
             Preset.BOUNCE_BACK -> ok.filter { it.metrics!!.longestRecoveryMonths <= 24 }
             Preset.SHALLOW -> ok.filter { it.metrics!!.maxDrawdown >= -0.25 }
             Preset.STEADY_DIVIDEND -> ok.filter { (it.dividends?.raisedYears ?: 0) >= 10 && it.pays }
@@ -312,6 +312,8 @@ data class UiState(
         const val CASH_LIKE_VOL = 0.03
         /** Shortest run of rising quarters (a year) that "Longest winning streaks" lists. */
         const val MIN_STREAK = 4
+        /** How many of the steadiest climbers "Smoothest ride" lists. */
+        const val SMOOTHEST_COUNT = 100
     }
 }
 
