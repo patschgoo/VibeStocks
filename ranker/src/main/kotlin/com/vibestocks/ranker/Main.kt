@@ -79,11 +79,11 @@ class Ranker(
         val bySymbol = LinkedHashMap<String, RankedAsset>()
         val wanted = candidates.associateBy { it.asset.symbol }
         for (c in candidates) {
-            val r = fresh[c.asset.symbol] ?: prevBy[c.asset.symbol]?.withAsset(c) ?: continue
+            val r = fresh[c.asset.symbol] ?: prevBy[c.asset.symbol]?.withAsset(c)?.checked() ?: continue
             bySymbol[c.asset.symbol] = r
         }
         // A source that failed tonight must not wipe its assets: keep last month's numbers.
-        for ((s, r) in prevBy) if (s !in bySymbol && s !in wanted && today - r.updated <= 30) bySymbol[s] = r
+        for ((s, r) in prevBy) if (s !in bySymbol && s !in wanted && today - r.updated <= 30) bySymbol[s] = r.checked()
         val dates = runCatching { earningsCalendar() }.onFailure { log("Earnings calendar: failed: ${it.message}") }.getOrDefault(emptyMap())
         val names = candidates.associate { it.asset.symbol to it.asset.name }
         val cleaned = Guard.clean(bySymbol.values.filter { it.spark.size >= 2 }, today, names)

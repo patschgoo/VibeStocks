@@ -60,6 +60,17 @@ data class RankedAsset(
 ) {
     val issue: DataCheck.Issue? get() = DataCheck.Issue.decode(suspect)
 
+    /**
+     * This row with [suspect] filled in from its own numbers when it was written before the check existed
+     * (or carried over from an earlier night): the 5-year mini chart, growth and dividends are enough to
+     * spot most broken histories.
+     */
+    fun checked(): RankedAsset {
+        if (suspect != null) return this
+        val found = DataCheck.check(assetType, sparkPoints(), metrics?.toMetrics(), dividends?.toStats()) ?: return this
+        return copy(suspect = found.encode())
+    }
+
     fun toAsset() = Asset(symbol = symbol, name = name, isin = isin, type = assetType, brokers = brokers, region = region)
 
     val assetType: AssetType get() = kind ?: type

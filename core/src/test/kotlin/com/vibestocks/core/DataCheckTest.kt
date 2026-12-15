@@ -77,4 +77,16 @@ class DataCheckTest {
         assertNull(r.toStats().yield)
         assertEquals(0.05, RankedDividends(y = 0.05, l = 1.0, n = 4).toStats().yield)
     }
+
+    @Test
+    fun oldRowsAreCheckedFromTheirOwnNumbers() {
+        val dhy = RankedAsset(
+            symbol = "DHY", name = "UBS Asset Management High Yield Credit Fund", spark = List(60) { 10.0 + it * 0.1 },
+            metrics = RankedMetrics(y = 28.5, g = 1.9865, tr = 3e13, py = 1.0, fy = 27, pm = 0.94, dd = -0.21, rec = 11, r2 = 0.99, vol = 0.29),
+            dividends = RankedDividends(y = 0.1177, l = 1.91, n = 12, pg = -0.0619),
+        )
+        assertEquals(DataCheck.DIVIDENDS, dhy.checked().issue?.code)
+        val fine = dhy.copy(metrics = dhy.metrics!!.copy(g = 0.05))
+        assertNull(fine.checked().suspect)
+    }
 }

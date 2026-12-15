@@ -70,7 +70,8 @@ data class Row(
         /** A row straight from the big ranked list: numbers ready, full history loaded on demand. */
         fun of(r: RankedAsset): Row {
             val m = r.metrics?.toMetrics()
-            val issue = r.issue
+            // Rows from a list written before the check get it here, from their own numbers.
+            val issue = r.checked().issue
             return Row(
                 asset = r.toAsset(), metrics = m, score = if (issue == null) m?.let(Scoring::score) else null, loading = false,
                 tooShort = m == null, dividends = r.dividends?.toStats(), summary = r, issue = issue,
