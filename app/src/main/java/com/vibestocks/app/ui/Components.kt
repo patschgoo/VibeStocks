@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -156,13 +157,34 @@ fun ScreenTitle(
     TopAppBar(
         title = {
             Column {
-                Text(title, style = MaterialTheme.typography.headlineMedium)
+                FitTitle(title)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         },
         navigationIcon = navigationIcon,
         actions = actions,
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+    )
+}
+
+/**
+ * A one-line headline that shrinks its font until it fits, so a big system font size or a crowded
+ * app bar never breaks a word over two lines ("VibeStock / s").
+ */
+@Composable
+fun FitTitle(text: String, modifier: Modifier = Modifier) {
+    val base = MaterialTheme.typography.headlineMedium
+    var scale by remember(text) { mutableStateOf(1f) }
+    var ready by remember(text) { mutableStateOf(false) }
+    Text(
+        text,
+        style = base.copy(fontSize = base.fontSize * scale, lineHeight = base.lineHeight * scale),
+        maxLines = 1,
+        softWrap = false,
+        modifier = modifier.drawWithContent { if (ready) drawContent() },
+        onTextLayout = { r ->
+            if (r.hasVisualOverflow && scale > 0.6f) scale *= 0.9f else ready = true
+        },
     )
 }
 

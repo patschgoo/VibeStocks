@@ -99,7 +99,7 @@ fun RankingScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("VibeStocks", style = MaterialTheme.typography.headlineMedium)
+                        FitTitle("VibeStocks")
                         Text("Steady growers, ranked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 },
