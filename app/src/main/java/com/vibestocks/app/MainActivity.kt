@@ -63,6 +63,7 @@ import com.vibestocks.app.ui.DetailExtras
 import com.vibestocks.core.AssetType
 import com.vibestocks.app.ui.RankingScreen
 import com.vibestocks.app.ui.RankingViewModel
+import com.vibestocks.app.ui.Preset
 import com.vibestocks.app.ui.SortKey
 import com.vibestocks.app.ui.TypeFilter
 import com.vibestocks.app.ui.VibeTheme
@@ -116,7 +117,7 @@ class MainActivity : ComponentActivity() {
                 }
                 var tab by rememberSaveable {
                     val asked = intent.getStringExtra("tab")?.let { t -> Tab.entries.firstOrNull { it.name == t } }
-                    val filtered = intent.hasExtra("type") || intent.hasExtra("broker") || intent.hasExtra("maxprice") || intent.hasExtra("pricesheet") || intent.hasExtra("query") || intent.hasExtra("oneper")
+                    val filtered = intent.hasExtra("type") || intent.hasExtra("broker") || intent.hasExtra("maxprice") || intent.hasExtra("pricesheet") || intent.hasExtra("query") || intent.hasExtra("oneper") || intent.hasExtra("collection")
                     mutableStateOf(asked ?: if (filtered) Tab.RANKING else Tab.HOME)
                 }
                 LaunchedEffect(Unit) {
@@ -126,6 +127,7 @@ class MainActivity : ComponentActivity() {
                     intent.getStringExtra("maxprice")?.toDoubleOrNull()?.let(vm::setMaxPrice)
                     intent.getStringExtra("query")?.let(vm::setQuery)
                     if (intent.getStringExtra("oneper") != null) vm.setOnePerIndex(true)
+                    intent.getStringExtra("collection")?.let { k -> Preset.entries.firstOrNull { it.name == k }?.let(vm::setCollection) }
                     intent.getStringExtra("compare")?.let { vm.setCompare(it.split(',').map { sym -> sym.trim() }.filter { sym -> sym.isNotEmpty() }) }
                 }
                 // "Added …" / "Removed …" with Undo, over whichever screen is showing.
@@ -302,7 +304,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

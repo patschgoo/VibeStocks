@@ -130,6 +130,14 @@ adb shell am start -S -W -n $PKG --es pricesheet 1 --es theme dark
 sleep 15
 shot price-sheet
 
+# Collections by calendar quarter: never lost one in 3 years, and the longest runs of rising quarters.
+adb shell am start -S -W -n $PKG --es collection NEVER_LOST_QUARTER --es theme dark
+sleep 15
+shot never-lost-quarter
+adb shell am start -S -W -n $PKG --es collection LONGEST_STREAK --es theme dark
+sleep 15
+shot winning-streaks
+
 # Review fixes: search shows young listings (amber tag), one fund per index, and a history that looks wrong.
 adb shell am start -S -W -n $PKG --es query arm --es theme dark
 sleep 15

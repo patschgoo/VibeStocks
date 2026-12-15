@@ -22,10 +22,10 @@ object Quarters {
 
     /**
      * Finished quarters, oldest first. A quarter is left out when its own month-end or the previous one is
-     * missing. [months] must be month ends (one per calendar month), oldest first.
+     * missing. Within a month the latest point counts, so raw monthly bars work too.
      */
     fun quarters(months: List<PricePoint>, today: LocalDate = LocalDate.now()): List<Quarter> {
-        val byMonth = months.associateBy { LocalDate.ofEpochDay(it.epochDay).let { d -> d.year * 12 + d.monthValue - 1 } }
+        val byMonth = months.filter { it.close > 0 && it.close.isFinite() }.sortedBy { it.epochDay }.associateBy { LocalDate.ofEpochDay(it.epochDay).let { d -> d.year * 12 + d.monthValue - 1 } }
         // The month that ends the newest finished quarter.
         val nowIdx = today.year * 12 + today.monthValue - 1
         val lastEnd = nowIdx - (nowIdx % 3) - 1

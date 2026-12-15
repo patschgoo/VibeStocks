@@ -51,4 +51,12 @@ class QuartersTest {
         val m = Quarters.monthsFromSpark(LocalDate.of(2022, 1, 31).toEpochDay(), listOf(1.0, 2.0, 3.0))
         assertEquals(LocalDate.of(2022, 3, 31), LocalDate.ofEpochDay(m[2].epochDay))
     }
+
+    @Test
+    fun rawMonthlyBarsUseTheLatestPointOfEachMonth() {
+        val m = months { 1.01 }
+        // An extra mid-month bar before each month end must not replace it.
+        val raw = m.flatMap { listOf(PricePoint(it.epochDay - 10, it.close * 0.5), it) }.shuffled(java.util.Random(1))
+        assertEquals(Quarters.quarters(m, today), Quarters.quarters(raw, today))
+    }
 }

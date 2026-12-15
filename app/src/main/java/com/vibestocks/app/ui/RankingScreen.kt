@@ -532,6 +532,7 @@ private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) 
     SortKey.DRAWDOWN -> pct(m.maxDrawdown, 0) + " fall"
     SortKey.RECOVERY -> months(m.longestRecoveryMonths)
     SortKey.HISTORY -> years(m.years)
+    SortKey.QUARTER_STREAK -> "${m.upQuarterStreak} in a row"
 }
 
 @Composable
@@ -578,7 +579,9 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
             if (m != null) {
                 Spacer(Modifier.width(10.dp))
                 Column(horizontalAlignment = Alignment.End) {
-                    Sparkline(row.spark, Modifier.size(width = 60.dp, height = 22.dp))
+                    // The streak list shows the last 12 quarters as bars, so the run (and the dip before it) is visible.
+                    if (sort == SortKey.QUARTER_STREAK) QuarterBars(row.quarters, Modifier.size(width = 72.dp, height = 22.dp))
+                    else Sparkline(row.spark, Modifier.size(width = 60.dp, height = 22.dp))
                     val growth = sort == SortKey.SCORE || sort == SortKey.CAGR
                     Text(
                         sortStat(sort, row, m),
@@ -587,6 +590,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                         maxLines = 1,
                         color = when {
                             sort.dividend -> if (row.pays) Positive else c.onSurfaceVariant
+                            sort == SortKey.QUARTER_STREAK -> Positive
                             !growth -> c.onSurfaceVariant
                             m.cagr >= 0 -> Positive
                             else -> Negative

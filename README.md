@@ -91,6 +91,7 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
 - **Price filter**: only shares up to, say, 50 € (with a reminder that savings plans buy fractions)
 - **Collections** on Home and a **watchlist**: tap the star on any page
 - **Never lost a quarter**: assets that ended higher in each of the last 12 calendar quarters; money-market and short-bond funds that just stand still are left out (one tap shows them)
+- **Longest winning streaks**: assets with the most calendar quarters up in a row (a year or more), longest first, each with its last 12 quarters as little bars
 - **One per index**: a chip keeps only the best fund for each index and each company once
 - **No derivatives**: leveraged, short and knock-out products are never ranked; search marks them red and says why
 - Young listings show up in search with an amber tag; a price history that looks wrong is not ranked

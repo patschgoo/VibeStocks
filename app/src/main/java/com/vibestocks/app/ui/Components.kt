@@ -100,6 +100,27 @@ fun Sparkline(points: List<PricePoint>, modifier: Modifier = Modifier, months: I
     }
 }
 
+/** The last [count] finished quarters as small bars: green up, red down, height by size (capped at 25 %). */
+@Composable
+fun QuarterBars(quarters: List<com.vibestocks.core.Quarters.Quarter>, modifier: Modifier = Modifier, count: Int = 12) {
+    val values = remember(quarters, count) { quarters.takeLast(count).map { it.change } }
+    if (values.isEmpty()) { Box(modifier); return }
+    Canvas(modifier) {
+        val slot = size.width / count
+        val gap = (slot * 0.25f).coerceAtMost(2.dp.toPx())
+        val cap = (values.maxOf { kotlin.math.abs(it) }.coerceIn(0.05, 0.25))
+        val start = count - values.size
+        values.forEachIndexed { i, v ->
+            val h = ((kotlin.math.abs(v) / cap).coerceAtMost(1.0) * size.height).toFloat().coerceAtLeast(2.dp.toPx())
+            drawRect(
+                if (v >= 0) Positive else Negative,
+                topLeft = androidx.compose.ui.geometry.Offset((start + i) * slot + gap / 2, size.height - h),
+                size = androidx.compose.ui.geometry.Size(slot - gap, h),
+            )
+        }
+    }
+}
+
 /** Pill-shaped filter chip: white when off, ink when on. */
 @Composable
 fun VibeChip(selected: Boolean, onClick: () -> Unit, label: String, accent: Boolean = false, leadingIcon: (@Composable () -> Unit)? = null) {

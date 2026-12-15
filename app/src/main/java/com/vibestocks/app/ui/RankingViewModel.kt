@@ -61,6 +61,13 @@ data class Row(
     /** Points for the mini chart: the full history once loaded, else the ranked list's 5 years. */
     val spark: List<PricePoint> by lazy { history?.monthly ?: summary?.sparkPoints().orEmpty() }
 
+    /** Finished calendar quarters, oldest first, from the full history or else the ranked list's month ends. */
+    val quarters: List<com.vibestocks.core.Quarters.Quarter> by lazy {
+        history?.monthly?.let { com.vibestocks.core.Quarters.quarters(it) }
+            ?: summary?.let { com.vibestocks.core.Quarters.quarters(com.vibestocks.core.Quarters.monthsFromSpark(it.sparkStart, it.spark)) }
+            ?: emptyList()
+    }
+
     /** Latest traded price per share in [currency]. */
     val price: Double? by lazy { history?.monthly?.maxByOrNull { it.epochDay }?.shownPrice ?: summary?.price }
 
@@ -110,6 +117,7 @@ enum class SortKey(val label: String) {
     HISTORY("Longest history"),
     DIV_YIELD("Dividend yield"),
     DIV_GROWTH("Dividend growth"),
+    QUARTER_STREAK("Quarters up in a row"),
     ;
 
     val dividend: Boolean get() = this == DIV_YIELD || this == DIV_GROWTH
@@ -124,6 +132,7 @@ enum class Preset(val label: String, val sub: String) {
     SHALLOW("Shallow dips", "Never fell more than 25 %"),
     STEADY_DIVIDEND("Steady dividend payers", "Paid more each year for 10+ years in a row"),
     HIGH_DIVIDEND("High dividends", "Pay out 3 % or more of the price each year"),
+    LONGEST_STREAK("Longest winning streaks", "Most quarters up in a row, longest first"),
 }
 
 /** Type chips; names match [com.vibestocks.core.AssetType]. "All" holds every type, mixed by score. */
@@ -199,6 +208,7 @@ data class UiState(
         val ok = rows.filter { it.score != null }
         val picked = when (c) {
             Preset.NEVER_LOST_QUARTER -> ok.filter { it.metrics!!.lostQuarters == 0 && (showCashLike || !cashLike(it)) }
+            Preset.LONGEST_STREAK -> ok.filter { it.metrics!!.upQuarterStreak >= MIN_STREAK && !cashLike(it) }
             Preset.NEVER_LOST_5Y -> ok.filter { (it.metrics!!.positive5y ?: 0.0) >= 0.999 }
             Preset.SMOOTHEST -> ok.filter { it.metrics!!.cagr > 0 }.sortedByDescending { it.metrics!!.trendR2 }.take(10)
             Preset.BOUNCE_BACK -> ok.filter { it.metrics!!.longestRecoveryMonths <= 24 }
@@ -284,6 +294,7 @@ data class UiState(
                 SortKey.DRAWDOWN -> ok.sortedByDescending { it.metrics!!.maxDrawdown }
                 SortKey.RECOVERY -> ok.sortedBy { it.metrics!!.longestRecoveryMonths }
                 SortKey.HISTORY -> ok.sortedByDescending { it.metrics!!.years }
+                SortKey.QUARTER_STREAK -> ok.sortedWith(compareByDescending<Row> { it.metrics!!.upQuarterStreak }.thenByDescending { it.score!!.total })
                 SortKey.DIV_YIELD, SortKey.DIV_GROWTH -> ok
             }
             return one(sorted) + rest.sortedBy { it.asset.name }
@@ -299,6 +310,8 @@ data class UiState(
         val DEFAULT_SORT = SortKey.SCORE
         const val DEFAULT_MIN_YEARS = 5
         const val CASH_LIKE_VOL = 0.03
+        /** Shortest run of rising quarters (a year) that "Longest winning streaks" lists. */
+        const val MIN_STREAK = 4
     }
 }
 
@@ -560,7 +573,15 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
     fun setMinYears(y: Int) = _state.update { it.copy(minYears = y) }
     fun setWatchOnly(on: Boolean) = _state.update { it.copy(watchOnly = on) }
-    fun setCollection(c: Preset?) = _state.update { it.copy(collection = c, showCashLike = false) }
+    fun setCollection(c: Preset?) = _state.update {
+        // The streak list opens longest first; leaving it puts the usual order back.
+        val sort = when {
+            c == Preset.LONGEST_STREAK -> SortKey.QUARTER_STREAK
+            it.sort == SortKey.QUARTER_STREAK -> UiState.DEFAULT_SORT
+            else -> it.sort
+        }
+        it.copy(collection = c, showCashLike = false, sort = sort)
+    }
 
     fun setShowCashLike(on: Boolean) = _state.update { it.copy(showCashLike = on) }
     fun setOnePerIndex(on: Boolean) = _state.update { it.copy(onePerIndex = on) }
