@@ -265,6 +265,8 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
             Modifier.horizontalScroll(rememberScrollState()).padding(top = 2.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            // First, so a price limit that is on is never scrolled out of sight.
+            FiltersChip(state, onClick = onPrice)
             // A filter that is set is drawn dark, like a selected chip, so it is obvious what is on.
             Dropdown(
                 label = state.sort.label,
@@ -288,7 +290,6 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
                 sub = { id -> state.brokers.firstOrNull { it.id == id }?.let(::brokerMenuLine) },
                 muted = { id -> state.brokers.firstOrNull { it.id == id }?.closed == true },
             )
-            FiltersChip(state, onClick = onPrice)
         }
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -658,5 +659,5 @@ private fun rankingSubtitle(state: UiState): String {
         today.minusDays(1) -> "yesterday"
         else -> t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
     }
-    return String.format(Locale.US, "%,d ranked · updated %s", state.rows.count { it.metrics != null }, whenText)
+    return String.format(Locale.US, "%,d ranked · %s", state.rows.count { it.metrics != null }, whenText)
 }

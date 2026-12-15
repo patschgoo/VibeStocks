@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -130,7 +131,11 @@ fun PriceSheet(state: UiState, onApply: (Double?) -> Unit, onDismiss: () -> Unit
                     )
                 }
             }
-            Slider(value = pos, onValueChange = { pos = it }, valueRange = 0f..STOPS.size.toFloat(), steps = STOPS.size - 1)
+            Slider(
+                value = pos, onValueChange = { pos = it }, valueRange = 0f..STOPS.size.toFloat(), steps = STOPS.size - 1,
+                // The stops snap; their dots would only clutter the track.
+                colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
+            )
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PRESETS.forEach { p ->
                     VibeChip(selected = draft == p, onClick = { pos = STOPS.indexOf(p).toFloat() }, label = euros(p))
