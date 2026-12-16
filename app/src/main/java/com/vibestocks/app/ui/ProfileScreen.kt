@@ -93,7 +93,7 @@ private data class PlanResult(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice: Boolean = false, startStyle: String? = null) {
+fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice: Boolean = false, startStyle: String? = null, onBets: () -> Unit = {}) {
     val c = MaterialTheme.colorScheme
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
@@ -183,7 +183,7 @@ fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice:
             Text("Other ways", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.padding(top = 6.dp))
             Text("Calm to risky, one fund or share each. Tap one for its range and risks.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             r.ways.forEach { (w, o) -> funds[w.symbol]?.let { WayCard(w, it, o, r.profile) } }
-            if (style == Style.RISKY) BetsCard()
+            if (style == Style.RISKY) BetsCard(onBets)
         }
         Text(NOT_ADVICE, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
     }
@@ -398,10 +398,11 @@ private fun WayCard(w: InvestPlan.Way, f: Fund, o: Outcome?, profile: Profile) {
 
 /** Short-term bets, only for the Risky style: what can be lost, kept apart from long-term investing. */
 @Composable
-private fun BetsCard() {
+private fun BetsCard(onOpen: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(
-        Modifier.fillMaxWidth().border(1.dp, Negative.copy(alpha = 0.4f), MaterialTheme.shapes.large),
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth().border(1.dp, Negative.copy(alpha = 0.4f), MaterialTheme.shapes.large),
         shape = MaterialTheme.shapes.large, color = c.surfaceContainer,
     ) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -415,6 +416,7 @@ private fun BetsCard() {
             BetKind("Lose at most what you put in", Amber, "Shares bought on a short-term signal, bought call or put options, knock-outs and warrants. Bought options often expire worthless.")
             BetKind("Can lose more than you put in", Negative, "Short selling, selling (writing) options, buying on credit (margin) and futures. In the EU, retail CFD accounts can't go below zero, but most of them lose money.")
             Text("No outcome range here: short moves can't be estimated from long-term history.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Text("See tonight's bets on the Bets tab ›", color = c.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
     }
 }
@@ -429,7 +431,7 @@ private fun BetKind(title: String, color: Color, body: String) {
 
 /** The Plan tab: "My profile" (the investment helper) and the Savings plan, switched at the top. */
 @Composable
-fun PlanScreen(state: UiState, startInSavings: Boolean = false, startWithAdvice: Boolean = false, skipAdvice: Boolean = false, startStyle: String? = null) {
+fun PlanScreen(state: UiState, startInSavings: Boolean = false, startWithAdvice: Boolean = false, skipAdvice: Boolean = false, startStyle: String? = null, onBets: () -> Unit = {}) {
     var savings by rememberSaveable { mutableStateOf(startInSavings) }
     val header: @Composable () -> Unit = {
         ScrollingTitle("Plan", if (savings) "What a monthly plan would have become" else "Ways to invest, with their risks", sidePadding = 16.dp)
@@ -444,7 +446,7 @@ fun PlanScreen(state: UiState, startInSavings: Boolean = false, startWithAdvice:
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 header()
-                ProfileContent(state, startWithAdvice, skipAdvice, startStyle)
+                ProfileContent(state, startWithAdvice, skipAdvice, startStyle, onBets)
             }
         }
     }

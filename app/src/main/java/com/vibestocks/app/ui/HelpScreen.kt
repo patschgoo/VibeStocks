@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Widgets
@@ -211,6 +212,16 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
             "Commodities tagged Gold or Silver are backed by metal in a vault. Those tagged “Rolls futures” hold futures contracts that are swapped every month, which often costs money, so they can lag the commodity itself by a lot.",
             "Coins swing hard: Bitcoin has fallen 75 % or more several times, so its score stays low despite the huge growth. Currencies swing but don't grow, so their scores are near zero; they show how holding dollars or francs would have done in euros.",
             "Derivatives are never ranked: leveraged (2x, 3x), short and knock-out products are bets on short moves. Leverage loses value when markets go up and down, knock-outs can drop to zero in a day, and many expire. Search still finds them, with a red tag that explains why.",
+        ),
+    ),
+    BETS(
+        "Bets", "Short-term chances, odds and what you can lose", Icons.Default.Bolt,
+        listOf(
+            "The Bets tab is the risky side of the app, kept apart from the long-term ranking. Every weeknight after the US market closes, GitHub looks through about 4,000 US stocks for short-term signals: results coming up, analyst upgrades, insiders buying, volume spikes, new 52-week highs, oversold big names, heavily shorted stocks, unusual call buying, FDA dates and index additions from headlines, Reddit buzz, big run-ups, deep dips and IPO lock-ups ending.",
+            "Bets are split by what you can lose. “Lose at most your stake”: shares, bought call options and warrants. A stock can still go to zero, and bought options and warrants very often expire worthless. “Can lose more”: shorting, selling options and buying on margin, where a loss has no floor. EU brokers must stop CFD losses at your account balance, so that side depends on broker and country. Every red card names a capped way to make the same bet.",
+            "Odds are counts, not promises: how many similar setups in the last two years were up or down 10 % or more a month later. Signals without enough history (short interest, options, headlines, Reddit) say “no track record”. Strength (1–5 dots) says how many signs fire and how strongly.",
+            "A bet's page shows the key date, why it was flagged with the source of each fact, what 100 € in shares or a warrant would turn into at −20 %, 0 and +20 % (also after fees and German tax), past results moves and what could go wrong.",
+            "Star a bet to keep it on top and get a reminder the day before its date. A morning note names new strong bets. Both can be switched off, and every signal type can be hidden, with the sliders button. Data: Yahoo (prices, short interest, insider filings, ratings, options), Nasdaq (results dates), ApeWisdom (Reddit), Google News (headlines). Not advice.",
         ),
     ),
     UPDATES(

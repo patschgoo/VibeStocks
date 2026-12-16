@@ -202,7 +202,8 @@ object Signals {
         val usual = d.medianVolume(i - 2, 50); if (usual <= 0) return null
         val recent = (d.volume[i] + d.volume[i - 1] + d.volume[i - 2]) / 3
         val ratio = recent / usual
-        return if (ratio >= 3 && d.dollarVolume(i + 1, 3) >= 5e6 && d.close[i] >= 2) ratio else null
+        // A stock that usually hardly trades makes any day look huge: it has to be traded for 1M$ a day already.
+        return if (ratio >= 3 && usual * d.close[i] >= 1e6 && d.dollarVolume(i + 1, 3) >= 5e6 && d.close[i] >= 2) ratio else null
     }
 
     /** Breakout: a new 52-week closing high on at least twice the usual volume. */
