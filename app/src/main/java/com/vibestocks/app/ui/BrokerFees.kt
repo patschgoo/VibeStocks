@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,7 +79,7 @@ fun FeeBar(broker: Broker, modifier: Modifier = Modifier, onClick: () -> Unit) {
         shadowElevation = 6.dp,
     ) {
         Row(Modifier.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(broker.name, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+            Text(broker.name, Modifier.widthIn(max = 150.dp), fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.width(8.dp))
             Text(
                 when {
@@ -107,7 +108,7 @@ fun BrokerFeesScreen(brokers: List<Broker>, checked: String?, highlight: String?
         topBar = {
             ScreenTitle(
                 "Broker fees",
-                "What one order costs" + (checkedDate(checked)?.let { " · checked $it" } ?: ""),
+                "One order" + (checkedDate(checked)?.let { " · checked $it" } ?: ""),
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )
         },

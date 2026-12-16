@@ -56,6 +56,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
@@ -172,17 +174,19 @@ fun DetailScreen(
             Modifier.padding(pad).fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // The name gets the full width; the details sit beside the score rings below it.
+            val (shortName, tag) = nameAndTag(a)
+            Column {
+            Text(shortName, style = MaterialTheme.typography.headlineMedium)
+            if (tag != null) NameTag(tag, row, Modifier.padding(top = 2.dp, bottom = 4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    val (shortName, tag) = nameAndTag(a)
-                    Text(shortName, style = MaterialTheme.typography.headlineMedium)
-                    if (tag != null) NameTag(tag, row, Modifier.padding(top = 2.dp, bottom = 4.dp))
                     val rest = listOfNotNull(row.currency, a.region).joinToString(" · ")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val col = MaterialTheme.colorScheme.onSurfaceVariant
                         if (a.isin != null) {
                             Term(a.isin!!, WordAsk(Word.ISIN, listOfNotNull(Listing.country(a.isin)?.let { "Registered in" to it.removePrefix("the ").replaceFirstChar { c -> c.uppercase() } })), color = col)
-                            if (rest.isNotEmpty()) Text(" · $rest", color = col, maxLines = 1)
+                            if (rest.isNotEmpty()) Text(" · $rest", color = col, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else if (rest.isNotEmpty()) Text(rest, color = col)
                     }
                     // Where it trades and in what money, in words.
@@ -206,6 +210,7 @@ fun DetailScreen(
                     }
                 }
                 if (row.issue != null) NotRanked(Modifier.padding(start = 12.dp))
+            }
             }
             row.issue?.let { WrongDataCard(it) }
 
@@ -256,6 +261,7 @@ fun DetailScreen(
                 StatTile("Years up", if (bad) "?" else pct(m.positiveYears, 0), Modifier.weight(1f), if (bad) muted else MaterialTheme.colorScheme.onSurface) { explain = Explain.YEARS_UP }
                 StatTile("Deepest fall", if (bad) "?" else pct(m.maxDrawdown, 0), Modifier.weight(1f), if (bad) muted else Negative) { explain = Explain.MAX_DROP }
             }
+            Text("Tap a number to see what it means", Modifier.padding(start = 4.dp).offset(y = (-6).dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             GoodToKnow(row)
             if (a.type == AssetType.CRYPTO) CryptoRiskCard()
             hype?.let { h ->
@@ -353,7 +359,7 @@ fun DetailScreen(
                 }
             }
 
-            val updated = lastUpdated?.let { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) }
+            val updated = lastUpdated?.let { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.US).format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())) }
             Text(
                 "Source: Yahoo Finance${updated?.let { ", fetched $it" } ?: ""}. Daily stats use the last 5 years. Display only, not financial advice.",
                 style = MaterialTheme.typography.bodySmall,
@@ -386,11 +392,10 @@ internal fun Section(title: String, onInfo: (() -> Unit)? = null, content: @Comp
 private fun StatTile(label: String, value: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface, onInfo: () -> Unit) {
     Surface(onClick = onInfo, modifier = modifier, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                Icon(Icons.Outlined.Info, "What is $label?", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp).size(14.dp))
-            }
-            Text(value, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = color, maxLines = 1)
+            // No ⓘ here (the whole tile opens the explanation), so the label has the full width; the number
+            // shrinks before it would lose its unit.
+            FitText(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, minScale = 0.75f)
+            FitText(value, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = color)
         }
     }
 }

@@ -1,5 +1,8 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.vibestocks.app.ui
 
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +52,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
+private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
 private fun day(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(monthYear)
 private fun year(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).year.toString()
 
@@ -106,7 +109,7 @@ fun CrashCard(monthly: List<PricePoint>, onOpen: () -> Unit) {
         shown.forEach { e ->
             Row(Modifier.padding(vertical = 3.dp)) {
                 Text(CrashTest.name(e), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(pct(e.depth, 0) + " · " + wayBack(e, lastDay), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                FitText(pct(e.depth, 0) + " · " + wayBack(e, lastDay), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, minScale = 0.75f)
             }
         }
         Row(
@@ -145,7 +148,7 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
         topBar = {
             ScreenTitle(
                 "Crash test",
-                row.asset.name + " · how it got through every crisis",
+                row.asset.name + " · every crisis",
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             )
         },
@@ -185,7 +188,8 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
             if (episodes.isNotEmpty()) {
                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-                        Row(Modifier.padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Wraps onto a second line at large text instead of cutting "Time to recover".
+                        FlowRow(Modifier.padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Legend(Negative, row.asset.symbol.substringBefore('.'))
                             if (benchFalls.any { it != null }) Legend(benchColor, "MSCI World")
                             Legend(backColor, "Time to recover")
@@ -230,7 +234,7 @@ private fun Legend(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(color, CircleShape))
         Spacer(Modifier.width(6.dp))
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -238,10 +242,10 @@ private fun Legend(color: Color, label: String) {
 private fun BarLine(label: String, fraction: Float, color: Color, value: String) {
     val c = MaterialTheme.colorScheme
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(84.dp), fontSize = 13.sp, color = c.onSurfaceVariant, maxLines = 1)
+        FitText(label, Modifier.width(84.dp), fontSize = 13.sp, color = c.onSurfaceVariant)
         Box(Modifier.weight(1f).height(8.dp).background(c.surfaceVariant, RoundedCornerShape(4.dp))) {
             Box(Modifier.fillMaxWidth(fraction.coerceIn(0.02f, 1f)).fillMaxHeight().background(color, RoundedCornerShape(4.dp)))
         }
-        Text(value, Modifier.width(60.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End, maxLines = 1)
+        FitText(value, Modifier.width(60.dp), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.End)
     }
 }

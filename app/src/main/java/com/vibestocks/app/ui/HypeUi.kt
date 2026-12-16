@@ -83,7 +83,7 @@ fun HypeTag(percent: Int, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Whatshot, null, Modifier.size(12.dp), tint = col)
-        Text("Hype $percent %", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = col, modifier = Modifier.padding(start = 3.dp), maxLines = 1)
+        FitText("Hype $percent %", Modifier.padding(start = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = col)
     }
 }
 
@@ -123,7 +123,7 @@ fun ScoreHypeOutlook(score: Double, rank: Int?, hype: Int?, outlook: Int?, onHyp
     if (hype == null && outlook == null) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ScoreRing(score, big = true)
-            if (rank != null) Text("Rank $rank", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            if (rank != null) FitText("Rank $rank", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
         }
         return
     }
@@ -138,9 +138,10 @@ fun ScoreHypeOutlook(score: Double, rank: Int?, hype: Int?, outlook: Int?, onHyp
             }
         }
         Row(Modifier.width(160.dp)) {
-            Text(if (hype != null) "Hype" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = hype?.let { hypeColor(it) } ?: c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            Text(rank?.let { "Rank $it" } ?: "Score", Modifier.weight(1f), fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
-            Text(if (outlook != null) "Outlook" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OutlookBlue, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            // Labels shrink rather than break ("Outloo / k") or drop the rank number.
+            FitText(if (hype != null) "Hype" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = hype?.let { hypeColor(it) } ?: c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            FitText(rank?.let { "Rank $it" } ?: "Score", Modifier.weight(1f), fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            FitText(if (outlook != null) "Outlook" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OutlookBlue, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }

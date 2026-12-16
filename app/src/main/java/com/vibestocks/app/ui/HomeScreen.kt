@@ -51,7 +51,7 @@ fun HomeScreen(
     val c = MaterialTheme.colorScheme
     // The title scrolls away with the page, like on every tab.
     val title = @Composable {
-        ScrollingTitle("Home", "Your watchlist and ready-made lists", actions = {
+        ScrollingTitle("Home", "Watchlist and collections", actions = {
             IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
             IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Help") }
             Spacer(Modifier.width(4.dp))
@@ -90,11 +90,12 @@ fun HomeScreen(
                     Surface(onClick = { onCollection(col) }, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(40.dp).background(c.primaryContainer, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                                Text(shown.toString(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c.onPrimaryContainer)
+                                // Smaller number, and 4-digit counts shrink to fit the square instead of filling it edge to edge.
+                                FitText(shown.toString(), Modifier.padding(horizontal = 4.dp), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = c.onPrimaryContainer, minScale = 0.5f)
                             }
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(col.label, style = MaterialTheme.typography.titleSmall)
+                                Text(col.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
                                     if (younger > 0) String.format(java.util.Locale.US, "%,d shown · %,d more under %d years", shown, younger, state.minYears) else col.sub,
                                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,

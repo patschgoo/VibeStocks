@@ -253,8 +253,8 @@ private fun TableCard(rows: List<Row>, colors: List<Color>, common: Boolean, onO
     )
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-            Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1.5f))
+            // Each row's label sits on its own line above the values, so labels and units never get cut.
+            Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) {
                 rows.forEachIndexed { i, r ->
                     Text(
                         r.asset.symbol.substringBefore('.'),
@@ -270,19 +270,16 @@ private fun TableCard(rows: List<Row>, colors: List<Color>, common: Boolean, onO
             }
             lines.forEach { line ->
                 HorizontalDivider()
-                Row(Modifier.height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1.5f)) {
-                        Text(line.label, fontSize = 13.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        line.note?.let { Text(it, fontSize = 10.sp, color = c.onSurfaceVariant, maxLines = 1) }
-                    }
+                Text(line.label + (line.note?.let { " ($it)" } ?: ""), Modifier.padding(top = 8.dp), fontSize = 12.sp, color = c.onSurfaceVariant)
+                Row(Modifier.padding(top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     line.values.forEachIndexed { i, v ->
-                        Text(
+                        FitText(
                             v,
-                            Modifier.weight(1f),
+                            Modifier.weight(1f).padding(start = 4.dp),
                             fontSize = 13.sp,
                             textAlign = TextAlign.End,
-                            maxLines = 1,
                             fontWeight = if (i == line.best) FontWeight.Bold else FontWeight.Normal,
+                            minScale = 0.7f,
                         )
                     }
                 }

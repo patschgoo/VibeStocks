@@ -230,7 +230,8 @@ class MainActivity : ComponentActivity() {
                                         // Tapping the Ranking tab while it is open jumps back to the top.
                                         onClick = { if (t == Tab.RANKING && tab == Tab.RANKING) rankingTop++; tab = t },
                                         icon = { Icon(t.icon, null) },
-                                        label = { Text(t.label) },
+                                        // Never break a name mid-word ("Compar / e") at a large font: shrink it instead.
+                                        label = { com.vibestocks.app.ui.FitText(t.label, minScale = 0.7f) },
                                         colors = NavigationBarItemDefaults.colors(
                                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,

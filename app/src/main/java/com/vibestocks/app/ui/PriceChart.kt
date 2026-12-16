@@ -50,8 +50,8 @@ enum class ChartRange(val label: String, val days: Long?) {
     M1("1M", 31), M6("6M", 183), Y1("1Y", 366), Y3("3Y", 3 * 366), Y5("5Y", 5 * 366), Y10("10Y", 10 * 366), MAX("Max", null)
 }
 
-private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
-private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
+private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
+private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
 
 /**
  * Interactive price chart: drag to read date and price, tap once to pin a start point and tap again
@@ -90,7 +90,7 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
 
         val cur = history.currency ?: ""
         fun label(i: Int) = LocalDate.ofEpochDay(points[i].epochDay).format(if (daily) dateFmt else monthFmt)
-        fun money(v: Double) = String.format(Locale.getDefault(), "%,.2f %s", v, cur).trim()
+        fun money(v: Double) = String.format(Locale.US, "%,.2f %s", v, cur).trim()
 
         // Header: hovered point, or the comparison between pins, or the whole range.
         val (a, b) = when {

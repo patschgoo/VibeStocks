@@ -46,6 +46,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -158,12 +164,12 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (
                     .clickable { onPick(o) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
+                FitText(
                     label(o),
+                    Modifier.padding(horizontal = 3.dp),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (on) c.onPrimary else c.onSurfaceVariant,
-                    maxLines = 1,
                 )
             }
         }
@@ -228,6 +234,44 @@ fun FitTitle(text: String, modifier: Modifier = Modifier) {
         modifier = modifier.drawWithContent { if (ready) drawContent() },
         onTextLayout = { r ->
             if (r.hasVisualOverflow && scale > 0.6f) scale *= 0.9f else ready = true
+        },
+    )
+}
+
+/**
+ * One line of text that never breaks or gets chopped: when it doesn't fit, its font shrinks step by
+ * step (down to [minScale]); only below that does it end with "…". For labels and numbers in tight
+ * places, so a large system font size never turns "10 years" into "10" or "+24.4 %" into "+24.4".
+ */
+@Composable
+fun FitText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = LocalTextStyle.current,
+    color: Color = Color.Unspecified,
+    fontSize: TextUnit = TextUnit.Unspecified,
+    fontWeight: FontWeight? = null,
+    fontFamily: FontFamily? = null,
+    textAlign: TextAlign? = null,
+    minScale: Float = 0.6f,
+) {
+    val base = if (fontSize.isSpecified) fontSize else style.fontSize
+    var scale by remember(text, base) { mutableStateOf(1f) }
+    var ready by remember(text, base) { mutableStateOf(false) }
+    Text(
+        text,
+        modifier.drawWithContent { if (ready) drawContent() },
+        color = color,
+        fontSize = if (base.isSpecified) base * scale else TextUnit.Unspecified,
+        fontWeight = fontWeight,
+        fontFamily = fontFamily,
+        textAlign = textAlign,
+        style = style,
+        maxLines = 1,
+        softWrap = false,
+        overflow = if (scale <= minScale) TextOverflow.Ellipsis else TextOverflow.Clip,
+        onTextLayout = { r ->
+            if (r.hasVisualOverflow && scale > minScale && base.isSpecified) scale = maxOf(minScale, scale * 0.9f) else ready = true
         },
     )
 }
