@@ -92,7 +92,7 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
                 "• Positive months, 10 points: 50 % of months up gets nothing, 75 % or more gets all 10.\n" +
                 "• Deepest fall (max drop), 10 points: no fall gets all 10, a fall of 60 % or worse gets nothing.",
             "A short track record proves less, so histories under 10 years are scaled down a little (×0.85 at 2 years, up to ×1.0 at 10 years). Under 2 years of history an asset is shown but not scored.",
-            "On any detail page, the Score breakdown card shows each part. Tap ⓘ next to a number to see what it means for that asset.",
+            "On any detail page, the Score breakdown card shows each part. Tap a number (or ⓘ next to a section) to see what it means for that asset.",
         ),
     ),
     CRASH(
@@ -400,7 +400,7 @@ fun WelcomeScreen(onDone: () -> Unit) {
             "Each detail page shows the chart, every year and month, dividends and where to buy it.",
             listOf(
                 Triple(Icons.AutoMirrored.Filled.ShowChart, "Drag the chart", "Read the price on any date, or tap two dates to compare them."),
-                Triple(Icons.Outlined.Info, "Tap ⓘ", "Next to a number, it says what it means for that asset."),
+                Triple(Icons.Outlined.Info, "Tap a number", "On a detail page, it says what it means for that asset."),
                 Triple(Icons.Default.Payments, "Dividends and fees", "Yield, payout growth, and what an order costs at 27 brokers."),
             ),
         ),
