@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,26 +47,26 @@ const val TYPICAL_ORDER = 1000.0
 
 /** "0 €", "1.00 €", "9.95 €", or "$0" for US brokers. */
 fun money(v: Double, currency: String = "€"): String {
-    val n = if (v == 0.0) "0" else String.format(Locale.US, "%,.2f", v)
-    return if (currency == "$") "$$n" else "$n $currency"
+    val n = if (v == 0.0) "0" else String.format(com.vibestocks.core.Lang.locale, "%,.2f", v)
+    return if (currency == "$") "$${n}" else "${n} ${currency}"
 }
 
 /** "2026-12-15" → "15 Dec 2026". */
 fun checkedDate(iso: String?): String? =
-    iso?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)) }.getOrNull() }
+    iso?.let { runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofPattern("d MMM yyyy", com.vibestocks.core.Lang.locale)) }.getOrNull() }
 
 /** The savings plan fee as a short phrase: "plans free", "ETF plans free", "plans 1.5 %", "no plans". */
 fun planPhrase(f: BrokerFees): String = when (f.plan) {
-    "Free" -> "plans free"
-    "No plans", "–", "Varies" -> "no plans"
-    else -> if (f.plan.endsWith("free")) f.plan.replace("ETFs", "ETF plans") else "plans " + f.plan
+    "Free" -> tx("plans free")
+    "No plans", "–", "Varies" -> tx("no plans")
+    else -> if (f.plan.endsWith("free")) f.plan.replace("ETFs", tx("ETF plans")) else tx("plans ") + f.plan
 }
 
 /** One line for the broker menu: what a typical order costs and the plan fee. */
 fun brokerMenuLine(b: Broker): String? {
-    if (b.closed) return "Closed, no new accounts"
+    if (b.closed) return tx("Closed, no new accounts")
     val f = b.fees ?: return null
-    return "1,000 € order: ${money(f.orderCost(TYPICAL_ORDER), f.currency)} · ${planPhrase(f)}"
+    return txf("1,000 € order: {0} · {1}", money(f.orderCost(TYPICAL_ORDER), f.currency), planPhrase(f))
 }
 
 /** The slim bar above the bottom tabs while a broker filter is on: its fees at a glance, tap for all brokers. */
@@ -83,9 +85,9 @@ fun FeeBar(broker: Broker, modifier: Modifier = Modifier, onClick: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Text(
                 when {
-                    broker.closed -> "Closed, no new accounts"
-                    f == null -> "Fees not known"
-                    else -> "${f.order} per order · ${planPhrase(f)}"
+                    broker.closed -> tx("Closed, no new accounts")
+                    f == null -> tx("Fees not known")
+                    else -> txf("{0} per order · {1}", f.order, planPhrase(f))
                 },
                 fontSize = 13.sp,
                 color = if (broker.closed) c.error else c.onSurfaceVariant,
@@ -93,7 +95,7 @@ fun FeeBar(broker: Broker, modifier: Modifier = Modifier, onClick: () -> Unit) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "All broker fees", tint = c.primary)
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tx("All broker fees"), tint = c.primary)
         }
     }
 }
@@ -107,9 +109,9 @@ fun BrokerFeesScreen(brokers: List<Broker>, checked: String?, highlight: String?
     Scaffold(
         topBar = {
             ScreenTitle(
-                "Broker fees",
-                "One order" + (checkedDate(checked)?.let { " · checked $it" } ?: ""),
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                tx("Broker fees"),
+                tx("One order") + (checkedDate(checked)?.let { txf(" · checked {0}", it) } ?: ""),
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tx("Back")) } },
             )
         },
     ) { pad ->
@@ -126,9 +128,9 @@ fun BrokerFeesScreen(brokers: List<Broker>, checked: String?, highlight: String?
             items(ranked, key = { it.id }) { b -> FeeRow(b, amount, highlight = b.id == highlight) }
             item {
                 Text(
-                    "A buy order of a German or EU stock or ETF on the broker's usual exchange. " +
-                        "Spreads, currency exchange on US stocks and some exchange fees come on top. " +
-                        "Fees change: check the broker's price list before you open an account.",
+                    tx("A buy order of a German or EU stock or ETF on the broker's usual exchange. ") +
+                        tx("Spreads, currency exchange on US stocks and some exchange fees come on top. ") +
+                        tx("Fees change: check the broker's price list before you open an account."),
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -152,10 +154,10 @@ private fun FeeRow(b: Broker, amount: Double, highlight: Boolean) {
                 Text(b.name, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     color = if (b.closed) c.onSurfaceVariant else c.onSurface)
                 val lines = when {
-                    b.closed -> listOfNotNull("Closed, no new accounts", f?.note)
-                    f == null -> listOf("Fees not known")
+                    b.closed -> listOfNotNull(tx("Closed, no new accounts"), f?.note)
+                    f == null -> listOf(tx("Fees not known"))
                     else -> listOfNotNull(
-                        f.order + " · " + planPhrase(f) + if (f.custody != "Free") " · custody ${f.custody}" else "",
+                        f.order + " · " + planPhrase(f) + if (f.custody != "Free") txf(" · custody {0}", f.custody) else "",
                         f.note,
                     )
                 }

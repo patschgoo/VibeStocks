@@ -1,5 +1,7 @@
 package com.vibestocks.app.data
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -151,16 +153,16 @@ class AppUpdate(private val context: Context) {
             val r = raw.orEmpty().uppercase()
             return when {
                 "INCOMPATIBLE" in r || "SIGNATURE" in r ->
-                    "Android won't install $version over this copy: it was signed with a different key. Download it in the browser, uninstall this copy, then install the download (your watchlist starts empty)."
+                    txf("Android won't install {0} over this copy: it was signed with a different key. Download it in the browser, uninstall this copy, then install the download (your watchlist starts empty).", version)
                 "STORAGE" in r || "INSUFFICIENT" in r || "NO SPACE" in r || "ENOSPC" in r ->
-                    "Not enough free space on the phone for $version. Free up some space and try again, or download it in the browser."
+                    txf("Not enough free space on the phone for {0}. Free up some space and try again, or download it in the browser.", version)
                 "ABORTED" in r || "CANCEL" in r ->
-                    "The install of $version was cancelled. Try again, or download it in the browser."
+                    txf("The install of {0} was cancelled. Try again, or download it in the browser.", version)
                 "BLOCKED" in r ->
-                    "Android blocked the install of $version. Download it in the browser and install it from there."
+                    txf("Android blocked the install of {0}. Download it in the browser and install it from there.", version)
                 "HTTP" in r || "TIMEOUT" in r || "UNABLE TO RESOLVE" in r || "DOWNLOAD" in r || "CONNECT" in r ->
-                    "The download of $version stopped (no connection?). Try again, or download it in the browser."
-                else -> "Android couldn't install $version${raw?.let { " ($it)" }.orEmpty()}. Try again, or download it in the browser."
+                    txf("The download of {0} stopped (no connection?). Try again, or download it in the browser.", version)
+                else -> txf("Android couldn't install {0}{1}. Try again, or download it in the browser.", version, raw?.let { " (${it})" }.orEmpty())
             }
         }
 
@@ -189,7 +191,7 @@ class UpdateReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // Android restarts the app; it says "Updated to …" when it opens.
             else -> AppUpdate.failure.value =
-                intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "The update could not be installed."
+                intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: tx("The update could not be installed.")
         }
     }
 }

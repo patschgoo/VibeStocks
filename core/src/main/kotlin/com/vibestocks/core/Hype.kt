@@ -20,12 +20,12 @@ import kotlin.math.roundToInt
 object Hype {
 
     enum class Sign(val label: String, val weight: Int) {
-        RUN_UP("Run-up, 6 months", 25),
-        ABOVE_AVERAGE("Above its 10-month average", 20),
-        VOLUME("Trading volume", 15),
-        PRICE_VS_SALES("Price vs sales, 1 year", 20),
-        TARGET("Vs analysts' target", 10),
-        HEADLINES("Headlines this week", 10),
+        RUN_UP(tx("Run-up, 6 months"), 25),
+        ABOVE_AVERAGE(tx("Above its 10-month average"), 20),
+        VOLUME(tx("Trading volume"), 15),
+        PRICE_VS_SALES(tx("Price vs sales, 1 year"), 20),
+        TARGET(tx("Vs analysts' target"), 10),
+        HEADLINES(tx("Headlines this week"), 10),
     }
 
     /** One sign: how lit it is (0..1) and its own number in words, e.g. "+212 % (usual ±40 %)". */
@@ -39,9 +39,9 @@ object Hype {
     const val HIGH = 60
 
     fun word(percent: Int) = when {
-        percent >= HIGH -> "High hype"
-        percent >= 30 -> "Some hype"
-        else -> "Calm"
+        percent >= HIGH -> tx("High hype")
+        percent >= 30 -> tx("Some hype")
+        else -> tx("Calm")
     }
 
     /** From monthly bars alone (the nightly list); null without a year of prices. */
@@ -67,7 +67,7 @@ object Hype {
         val moves = (maxOf(0, v.size - 127) until v.size - 7).map { abs(v[it + 6] / v[it] - 1) }
         val usual = if (moves.size >= 12) median(moves) else 0.3
         val run = minOf(lerp(r6, 0.25, 0.8), lerp(r6 / usual.coerceAtLeast(0.05), 1.5, 3.0))
-        out += Reading(Sign.RUN_UP, run, "${pct(r6, true)} (usual ±${pct(usual, false)})")
+        out += Reading(Sign.RUN_UP, run, txf("{0} (usual ±{1})", pct(r6, true), pct(usual, false)))
 
         // Above the 10-month average.
         val avg = v.takeLast(10).average()
@@ -80,7 +80,7 @@ object Hype {
             val last = vols.last()!!
             val before = median(vols.takeLast(13).dropLast(1).map { it!! })
             val ratio = last / before
-            out += Reading(Sign.VOLUME, lerp(ratio, 1.5, 3.5), String.format(java.util.Locale.US, "%.1f× normal", ratio))
+            out += Reading(Sign.VOLUME, lerp(ratio, 1.5, 3.5), String.format(com.vibestocks.core.Lang.locale, tx("%.1f× normal"), ratio))
         }
 
         // Price against sales over the last 12 months.
@@ -90,7 +90,7 @@ object Hype {
             val ahead = (1 + r12) / (1 + sales.coerceAtLeast(-0.5)) - 1
             val loss = (business.profitMargin ?: 0.0) < 0
             val lvl = (lerp(ahead, 0.4, 1.5) + if (loss && r12 > 0.5) 0.3 else 0.0).coerceAtMost(1.0)
-            out += Reading(Sign.PRICE_VS_SALES, lvl, "Price ${pct(r12, true)}, sales ${pct(sales, true)}" + if (loss) ", loss" else "")
+            out += Reading(Sign.PRICE_VS_SALES, lvl, txf("Price {0}, sales {1}", pct(r12, true), pct(sales, true)) + if (loss) tx(", loss") else "")
         }
 
         // Above the analysts' average target.
@@ -98,12 +98,12 @@ object Hype {
         val price = analysts?.price
         if (target != null && price != null && target > 0 && price > 0) {
             val over = price / target - 1
-            out += Reading(Sign.TARGET, lerp(over, 0.0, 0.3), if (over >= 0) "${pct(over, false)} above" else "${pct(-over, false)} below")
+            out += Reading(Sign.TARGET, lerp(over, 0.0, 0.3), if (over >= 0) txf("{0} above", pct(over, false)) else txf("{0} below", pct(-over, false)))
         }
 
         buzz(buzz)?.let { (week, usualWeek) ->
             val ratio = week / usualWeek.coerceAtLeast(1.0)
-            out += Reading(Sign.HEADLINES, lerp(ratio, 2.0, 5.0), (if (week >= CAP) "$CAP+" else "$week") + " (usual ${usualWeek.roundToInt()})")
+            out += Reading(Sign.HEADLINES, lerp(ratio, 2.0, 5.0), (if (week >= CAP) "${CAP}+" else "${week}") + txf(" (usual {0})", usualWeek.roundToInt()))
         }
 
         val w = out.sumOf { it.sign.weight }
@@ -138,7 +138,7 @@ object Hype {
 
     internal fun pct(f: Double, signed: Boolean): String {
         val p = (f * 100).roundToInt()
-        val n = String.format(java.util.Locale.US, "%,d", abs(p))
+        val n = String.format(com.vibestocks.core.Lang.locale, "%,d", abs(p))
         return (if (signed) (if (p >= 0) "+" else "−") else "") + n + " %"
     }
 }
@@ -150,12 +150,12 @@ object Hype {
 object Outlook {
 
     enum class Part(val label: String, val weight: Int) {
-        PROFIT("Profit forecast, next year", 25),
-        SALES("Sales forecast, next year", 15),
-        BEATS("Beat the forecast", 15),
-        MOOD("Analysts' mood", 15),
-        TARGET("Analysts' target", 15),
-        NEWS("News mood, last 2 weeks", 15),
+        PROFIT(tx("Profit forecast, next year"), 25),
+        SALES(tx("Sales forecast, next year"), 15),
+        BEATS(tx("Beat the forecast"), 15),
+        MOOD(tx("Analysts' mood"), 15),
+        TARGET(tx("Analysts' target"), 15),
+        NEWS(tx("News mood, last 2 weeks"), 15),
     }
 
     /** One part: 0 (bad) to 1 (good), and its number in words. */
@@ -166,9 +166,9 @@ object Outlook {
     }
 
     fun word(score: Int) = when {
-        score >= 60 -> "Good"
-        score >= 40 -> "Mixed"
-        else -> "Weak"
+        score >= 60 -> tx("Good")
+        score >= 40 -> tx("Mixed")
+        else -> tx("Weak")
     }
 
     fun compute(insights: Insights?, headlines: List<Headline>?, nowSec: Long = System.currentTimeMillis() / 1000): Result? {
@@ -179,7 +179,7 @@ object Outlook {
         val year = e?.years?.lastOrNull { it.growth != null || it.eps != null }
         if (year != null) {
             val g = year.growth
-            if (year.eps != null && year.eps < 0) out += Reading(Part.PROFIT, 0.1, "Losses expected")
+            if (year.eps != null && year.eps < 0) out += Reading(Part.PROFIT, 0.1, tx("Losses expected"))
             else if (g != null) out += Reading(Part.PROFIT, Hype.lerp(g, -0.1, 0.25), Hype.pct(g, true))
         }
         e?.years?.lastOrNull { it.revenueGrowth != null }?.revenueGrowth?.let { g ->
@@ -188,21 +188,21 @@ object Outlook {
         val past = e?.past?.filter { it.surprise != null }.orEmpty()
         if (past.size >= 2) {
             val beats = past.count { it.surprise!! > 0 }
-            out += Reading(Part.BEATS, beats.toDouble() / past.size, "$beats of last ${past.size}")
+            out += Reading(Part.BEATS, beats.toDouble() / past.size, txf("{0} of last {1}", beats, past.size))
         }
         a?.now?.let { n ->
-            if (n.total >= 3) out += Reading(Part.MOOD, Hype.lerp(n.buys.toDouble() / n.total, 0.3, 0.85), a.mood ?: "Mixed")
+            if (n.total >= 3) out += Reading(Part.MOOD, Hype.lerp(n.buys.toDouble() / n.total, 0.3, 0.85), a.mood ?: tx("Mixed"))
         }
         val t = a?.targetMean
         val p = a?.price
         if (t != null && p != null && t > 0 && p > 0) {
             val up = t / p - 1
-            out += Reading(Part.TARGET, Hype.lerp(up, -0.15, 0.3), if (up >= 0) "${Hype.pct(up, false)} above price" else "${Hype.pct(-up, false)} below price")
+            out += Reading(Part.TARGET, Hype.lerp(up, -0.15, 0.3), if (up >= 0) txf("{0} above price", Hype.pct(up, false)) else txf("{0} below price", Hype.pct(-up, false)))
         }
         val recent = headlines.orEmpty().filter { (it.epochSec ?: 0) >= nowSec - 14 * 86_400 }.map { NewsTags.mood(it.title) }
         val good = recent.count { it > 0 }
         val bad = recent.count { it < 0 }
-        if (good + bad >= 3) out += Reading(Part.NEWS, (good + 1.0) / (good + bad + 2.0), "$good good, $bad bad")
+        if (good + bad >= 3) out += Reading(Part.NEWS, (good + 1.0) / (good + bad + 2.0), txf("{0} good, {1} bad", good, bad))
 
         if (out.size < 3) return null
         val w = out.sumOf { it.part.weight }
@@ -216,25 +216,25 @@ object Outlook {
  */
 object NewsTags {
 
-    enum class Tag(val label: String) { DEAL("Deal"), RESULTS("Results"), LEGAL("Legal"), PRODUCT("Product") }
+    enum class Tag(val label: String) { DEAL("Deal"), RESULTS(tx("Results")), LEGAL(tx("Legal")), PRODUCT(tx("Product")) }
 
     private fun words(vararg w: String) = w.toList()
 
     // Checked in this order: a lawsuit about a deal is Legal.
     private val TAGS = listOf(
-        Tag.LEGAL to words("lawsuit", "sues", "sued", "probe", "investigation", "antitrust", "regulator", "fined", "court", "settlement", "sec charges", "klage", "verklagt", "ermittlung", "kartell", "strafe", "gericht"),
-        Tag.DEAL to words("acquire", "acquisition", "acquires", "merger", "merge ", "takeover", "buyout", "to buy ", "deal", "contract", "partnership", "partners with", "agreement", "stake in", "übernahme", "übernimmt", "fusion", "auftrag", "vertrag", "partnerschaft", "kooperation", "beteiligung"),
+        Tag.LEGAL to words("lawsuit", "sues", "sued", "probe", "investigation", "antitrust", "regulator", "fined", "court", "settlement", tx("sec charges"), "klage", "verklagt", "ermittlung", "kartell", "strafe", "gericht"),
+        Tag.DEAL to words("acquire", "acquisition", "acquires", "merger", tx("merge "), "takeover", "buyout", tx("to buy "), "deal", "contract", "partnership", tx("partners with"), "agreement", tx("stake in"), tx("übernahme"), tx("übernimmt"), "fusion", "auftrag", "vertrag", "partnerschaft", "kooperation", "beteiligung"),
         Tag.RESULTS to words("earnings", "results", "quarter", "revenue", "profit", "guidance", "eps", "q1 ", "q2 ", "q3 ", "q4 ", "quartal", "zahlen", "umsatz", "gewinn", "prognose"),
-        Tag.PRODUCT to words("launch", "unveil", "introduces", "new product", "rolls out", "approval", "approved", "fda", "stellt vor", "neues", "zulassung", "präsentiert"),
+        Tag.PRODUCT to words("launch", "unveil", "introduces", tx("new product"), tx("rolls out"), "approval", "approved", "fda", tx("stellt vor"), "neues", "zulassung", tx("präsentiert")),
     )
 
     private val GOOD = words(
-        "beat", "beats", "surge", "soar", "jump", "rally", "record", "raise", "raises", "raised", "upgrade", "strong", "growth", "wins", "win ", "approval", "approved", "boost", "gain", "tops", "outperform", "higher", "rises", "climbs", "buy rating",
-        "steigt", "rekord", "hebt", "kaufempfehlung", "stark", "gewinnt", "übertrifft", "erhöht", "zulassung", "kursziel angehoben",
+        "beat", "beats", "surge", "soar", "jump", "rally", "record", "raise", "raises", "raised", "upgrade", "strong", "growth", "wins", tx("win "), "approval", "approved", "boost", "gain", "tops", "outperform", "higher", "rises", "climbs", tx("buy rating"),
+        "steigt", "rekord", "hebt", "kaufempfehlung", "stark", "gewinnt", tx("übertrifft"), tx("erhöht"), "zulassung", tx("kursziel angehoben"),
     )
     private val BAD = words(
         "miss", "misses", "plunge", "plunges", "fall", "falls", "drop", "drops", "slump", "cut", "cuts", "downgrade", "weak", "lawsuit", "probe", "fined", "loss", "losses", "warns", "warning", "layoff", "recall", "lower", "sell-off", "crash", "investigation", "sues",
-        "fällt", "sinkt", "einbruch", "verlust", "warnt", "senkt", "abstufung", "klage", "schwach", "rückruf", "stellenabbau", "verfehlt",
+        tx("fällt"), "sinkt", "einbruch", "verlust", "warnt", "senkt", "abstufung", "klage", "schwach", tx("rückruf"), "stellenabbau", "verfehlt",
     )
 
     /** Words match at the start of a word, so "acquire" also finds "acquires". */

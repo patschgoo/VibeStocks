@@ -1,5 +1,6 @@
 package com.vibestocks.app.widget
 
+import com.vibestocks.core.tx
 import android.widget.FrameLayout
 import android.widget.RemoteViews
 import androidx.compose.foundation.background
@@ -46,12 +47,12 @@ fun WidgetGallery(page: Int, onBack: () -> Unit) {
     }
     val wide = 379.dp
     val specs: List<Triple<String, GlanceAppWidget, DpSize>> = if (page == 2) listOf(
-        Triple("One asset, 4×1", AssetWidget(), DpSize(wide, 92.dp)),
-        Triple("Pick of the day, 4×2", PickWidget(), DpSize(wide, 190.dp)),
+        Triple(tx("One asset, 4×1"), AssetWidget(), DpSize(wide, 92.dp)),
+        Triple(tx("Pick of the day, 4×2"), PickWidget(), DpSize(wide, 190.dp)),
     ) else listOf(
-        Triple("Watchlist, 4×1: strip", WatchlistWidget(), DpSize(wide, 92.dp)),
-        Triple("Watchlist, 4×2: list", WatchlistWidget(), DpSize(wide, 210.dp)),
-        Triple("Watchlist, 4×3: cards", WatchlistWidget(), DpSize(wide, 300.dp)),
+        Triple(tx("Watchlist, 4×1: strip"), WatchlistWidget(), DpSize(wide, 92.dp)),
+        Triple(tx("Watchlist, 4×2: list"), WatchlistWidget(), DpSize(wide, 210.dp)),
+        Triple(tx("Watchlist, 4×3: cards"), WatchlistWidget(), DpSize(wide, 300.dp)),
     )
     Box(
         Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF1D3B4F), Color(0xFF0B1220), Color(0xFF173327)))),
@@ -60,11 +61,11 @@ fun WidgetGallery(page: Int, onBack: () -> Unit) {
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Home screen widgets", color = Color.White, fontSize = 24.sp)
-            if (!ready) Text("Loading…", color = Color.White)
+            Text(tx("Home screen widgets"), color = Color.White, fontSize = 24.sp)
+            if (!ready) Text(tx("Loading…"), color = Color.White)
             else {
                 if (page == 2) {
-                    Label("One asset, 1×1 and 2×2")
+                    Label(tx("One asset, 1×1 and 2×2"))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         WidgetView(AssetWidget(), DpSize(90.dp, 100.dp))
                         WidgetView(AssetWidget(), DpSize(180.dp, 190.dp))

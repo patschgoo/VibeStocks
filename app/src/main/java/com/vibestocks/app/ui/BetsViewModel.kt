@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.tx
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -68,7 +69,7 @@ class BetsViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(loading = true, error = null) }
             runCatching { store.download(if (force) 0 else 3 * 60 * 60 * 1000L) }
                 .onSuccess { f -> _state.update { it.copy(file = f ?: it.file, loading = false) } }
-                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: "Download failed") } }
+                .onFailure { e -> _state.update { it.copy(loading = false, error = e.message ?: tx("Download failed")) } }
         }
     }
 

@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -47,11 +49,11 @@ import kotlin.math.ln
 import kotlin.math.pow
 
 enum class ChartRange(val label: String, val days: Long?) {
-    M1("1M", 31), M6("6M", 183), Y1("1Y", 366), Y3("3Y", 3 * 366), Y5("5Y", 5 * 366), Y10("10Y", 10 * 366), MAX("Max", null)
+    M1("1M", 31), M6("6M", 183), Y1("1Y", 366), Y3("3Y", 3 * 366), Y5("5Y", 5 * 366), Y10("10Y", 10 * 366), MAX(tx("Max"), null)
 }
 
-private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.US)
-private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
+private val dateFmt = DateTimeFormatter.ofPattern("d MMM yyyy", com.vibestocks.core.Lang.locale)
+private val monthFmt = DateTimeFormatter.ofPattern("MMM yyyy", com.vibestocks.core.Lang.locale)
 
 /**
  * Interactive price chart: drag to read date and price, tap once to pin a start point and tap again
@@ -84,13 +86,13 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
             Spacer(Modifier.height(10.dp))
             Segmented(ChartRange.entries, range, label = { it.label }, onPick = { range = it; hover = null; pinA = null; pinB = null })
             if (paysOut) Spacer(Modifier.height(6.dp))
-            if (paysOut) Segmented(listOf(false, true), withDividends, label = { if (it) "With dividends" else "Price" }, onPick = { withDividends = it }, height = 36.dp)
+            if (paysOut) Segmented(listOf(false, true), withDividends, label = { if (it) tx("With dividends") else tx("Price") }, onPick = { withDividends = it }, height = 36.dp)
         }
-        if (points.size < 2) { Text("Not enough data for this range"); switches(); return@Column }
+        if (points.size < 2) { Text(tx("Not enough data for this range")); switches(); return@Column }
 
         val cur = history.currency ?: ""
         fun label(i: Int) = LocalDate.ofEpochDay(points[i].epochDay).format(if (daily) dateFmt else monthFmt)
-        fun money(v: Double) = String.format(Locale.US, "%,.2f %s", v, cur).trim()
+        fun money(v: Double) = String.format(com.vibestocks.core.Lang.locale, "%,.2f %s", v, cur).trim()
 
         // Header: hovered point, or the comparison between pins, or the whole range.
         val (a, b) = when {
@@ -106,8 +108,8 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
             Text(money(value(points[b])), style = MaterialTheme.typography.headlineSmall)
             Text(label(b), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                "${pct(change, signed = true)} since ${label(a)} (${money(va)})" +
-                    if (yrs >= 1.5) " · ${pct((vb / va).pow(1 / yrs) - 1, signed = true)}/yr" else "",
+                txf("{0} since {1} ({2})", pct(change, signed = true), label(a), money(va)) +
+                    if (yrs >= 1.5) txf(" · {0}/yr", pct((vb / va).pow(1 / yrs) - 1, signed = true)) else "",
                 color = if (change >= 0) Positive else Negative,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -217,9 +219,9 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
         }
         switches()
         Text(
-            if (pinA == null) "Drag along the chart to read prices. Tap a point to compare from there."
-            else if (pinB == null) "Tap a second point to compare the two dates. Tap again to start over."
-            else "Tap to start a new comparison.",
+            if (pinA == null) tx("Drag along the chart to read prices. Tap a point to compare from there.")
+            else if (pinB == null) tx("Tap a second point to compare the two dates. Tap again to start over.")
+            else tx("Tap to start a new comparison."),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),

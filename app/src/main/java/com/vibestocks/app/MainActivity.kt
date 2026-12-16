@@ -1,5 +1,7 @@
 package com.vibestocks.app
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.runtime.mutableIntStateOf
 import android.graphics.Color
 import android.os.Bundle
@@ -72,6 +74,7 @@ import com.vibestocks.app.ui.VibeTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.vibestocks.core.Lang.german = resources.configuration.locales[0].language == "de"
         enableEdgeToEdge()
         val prefs = getSharedPreferences("ui", MODE_PRIVATE)
         com.vibestocks.app.widget.WidgetStore.themeOverride = intent.getStringExtra("theme")
@@ -163,7 +166,7 @@ class MainActivity : ComponentActivity() {
                     val now = state.appVersion
                     val before = prefs.getString("version", null)
                     prefs.edit().putString("version", now).apply()
-                    if (before != null && before != now && now.isNotEmpty()) snackbar.showSnackbar("Updated to $now")
+                    if (before != null && before != now && now.isNotEmpty()) snackbar.showSnackbar(txf("Updated to {0}", now))
                 }
                 // Keeps each screen's saved state (scroll position, Plan inputs, Compare switch) while it is
                 // off screen: behind a detail page, or on another tab.
@@ -231,7 +234,7 @@ class MainActivity : ComponentActivity() {
                                         onClick = { if (t == Tab.RANKING && tab == Tab.RANKING) rankingTop++; tab = t },
                                         icon = { Icon(t.icon, null) },
                                         // Never break a name mid-word ("Compar / e") at a large font: shrink it instead.
-                                        label = { com.vibestocks.app.ui.FitText(t.label, minScale = 0.7f) },
+                                        label = { com.vibestocks.app.ui.FitText(t.label, minScale = 0.55f) },
                                         colors = NavigationBarItemDefaults.colors(
                                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -362,9 +365,9 @@ private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort
 
 /** The bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {
-    HOME("Home", Icons.Default.Home),
-    RANKING("Ranking", Icons.Default.Leaderboard),
-    COMPARE("Compare", Icons.Default.StackedLineChart),
-    PLAN("Plan", Icons.Default.Savings),
-    BETS("Bets", com.vibestocks.app.ui.BetsIcon),
+    HOME(tx("Home"), Icons.Default.Home),
+    RANKING(tx("Ranking"), Icons.Default.Leaderboard),
+    COMPARE(tx("Compare"), Icons.Default.StackedLineChart),
+    PLAN(tx("Plan"), Icons.Default.Savings),
+    BETS(tx("Bets"), com.vibestocks.app.ui.BetsIcon),
 }

@@ -1,7 +1,12 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.tx
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -13,11 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -176,31 +178,36 @@ fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (
     }
 }
 
-/** Top bar used by every tab: a big title with one quiet line under it. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Top bar used by every tab: a big title with one quiet line under it. Unlike Material's TopAppBar
+ * (fixed 64 dp) it grows with the system font size, so the line under the title is never clipped.
+ */
 @Composable
 fun ScreenTitle(
     title: String,
     subtitle: String,
-    navigationIcon: @Composable () -> Unit = {},
+    navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     /** Pass WindowInsets(0, 0, 0, 0) when the title sits inside scrolling content below the status bar. */
-    windowInsets: WindowInsets = TopAppBarDefaults.windowInsets,
+    windowInsets: WindowInsets = WindowInsets.statusBars,
     modifier: Modifier = Modifier,
 ) {
-    TopAppBar(
-        modifier = modifier,
-        windowInsets = windowInsets,
-        title = {
-            Column {
-                FitTitle(title)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        },
-        navigationIcon = navigationIcon,
-        actions = actions,
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-    )
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(windowInsets)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (navigationIcon != null) navigationIcon() else Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f).padding(end = 4.dp)) {
+            FitTitle(title)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
+    }
 }
 
 /** A tab's title that scrolls away with the page (it sits inside the scrolling column). */
@@ -300,10 +307,10 @@ fun AssetPicker(title: String, rows: List<Row>, onPick: (String) -> Unit, onDism
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tx("Cancel")) } },
         text = {
             Column {
-                OutlinedTextField(query, { query = it }, label = { Text("Name or symbol") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(query, { query = it }, label = { Text(tx("Name or symbol")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
                     items(shown, key = { it.asset.symbol }) { r ->
                         Row(

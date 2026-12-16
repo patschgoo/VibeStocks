@@ -47,7 +47,7 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="#user-content-brokers"><b>🏦 27 brokers</b></a><br><sub>Where each asset is available, and what a buy costs.</sub></td>
-    <td width="50%" valign="top"><a href="#user-content-help"><b>💡 Plain words</b></a><br><sub>Help built in, ⓘ next to every number, 38 words explained.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-help"><b>💡 Plain words</b></a><br><sub>Help built in, tap any number to see what it means, 38 words explained.</sub></td>
   </tr>
   <tr>
     <td width="50%" valign="top"><a href="#user-content-ranking"><b>🗂️ Ready-made collections</b></a><br><sub>Never lost a quarter, longest winning streaks, smoothest ride and more.</sub></td>
@@ -276,7 +276,7 @@ On every stock:
 </p>
 
 - A separate **Bets** tab for short-term, GameStop-style chances, kept apart from the long-term ranking and rebuilt every weeknight after the US close
-- **Two halves by what you can lose**: “Lose at most your stake” (shares, bought calls, warrants: a stock can still go to zero and bought options often expire worthless) and “Can lose more” (shorting, selling options, margin). EU CFDs stop at your account balance, so that side depends on broker and country. The red side asks once that you understand it, and every red card shows a **capped way** to make the same bet
+- **Two halves by what you can lose**: “Stake only” (shares, bought calls, warrants: a stock can still go to zero and bought options often expire worthless) and “Can lose more” (shorting, selling options, margin). EU CFDs stop at your account balance, so that side depends on broker and country. The red side asks once that you understand it, and every red card shows a **capped way** to make the same bet
 - **Signals**: results coming up (past beats, options' expected move), analyst upgrades, insider buying, volume spikes, 52-week highs on heavy volume, oversold big names, short squeeze setups, unusual call buying, FDA dates and index additions from headlines, Reddit buzz, big run-ups to short, deep dips on margin, selling options before results, IPO lock-ups ending
 - **Odds, not promises**: how many similar setups in the last two years were up or down 10 % a month later; signals without enough history say “no track record”. Strength dots show how many signs fire
 - Each bet's page: key date, why it was flagged with the source of every fact, past results moves, **what 100 € could do** in shares or a warrant at −20 / 0 / +20 % (also after fees and German tax), what could go wrong
@@ -322,11 +322,11 @@ On every stock:
 
 <p align="center">
   <img src="docs/screenshots/help.png" width="200" alt="Help: topics and common questions">
-  <img src="docs/screenshots/explain.png" width="200" alt="Tap ⓘ to see what a number means">
+  <img src="docs/screenshots/explain.png" width="200" alt="Tap a number to see what a number means">
   <img src="docs/screenshots/words.png" width="200" alt="Words explained: a plain-language word list">
 </p>
 
-- **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start. Topics cover the score, the chart, collections, compare and plan, home screen widgets, crash test, dividends, hype check, outlook, brokers, data and coin/currency quirks, plus common questions (why filters reset, getting back to the top, adding a widget)
+- **Help built in**: a ? on Home, tap any number on a detail page (or ⓘ next to a section), welcome pages on the first start. Topics cover the score, the chart, collections, compare and plan, home screen widgets, crash test, dividends, hype check, outlook, brokers, data and coin/currency quirks, plus common questions (why filters reset, getting back to the top, adding a widget)
 - **Beginner-friendly words**: “Pays out” instead of Dist, “Reinvests” instead of Acc, plain labels like “Deepest fall”; tap any underlined word or tag for what it means, or browse **Words explained** (38 words, from ISIN and .DE to TER and Class A vs C)
 - A **Good to know** card on each page has tips that fit it, e.g. Alphabet Class A or C, Acc vs Dist and taxes, prices in dollars
 
@@ -377,6 +377,7 @@ Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget s
 </p>
 
 - **Dark mode** (pure black) or light, with the sun/moon button at the top
+- **Big text friendly**: with a large system font or display size nothing is cut mid-word: tab names, switches and numbers shrink to fit and keep their units, longer lines wrap or end with “…”. Dates and numbers are always written the English way (16 Dec 2026, 1,234.56)
 - List style Cards or Classic in Settings
 - Watchlist, offline cache, in-app updates
 - **Settings** from the gear on Home or Ranking, with the app version and **Check for updates** on top
@@ -398,7 +399,7 @@ Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget s
 | Check a monthly savings plan | **Plan** tab → **Savings plan**: amount, years, asset |
 | Get ideas how to invest 100 € | **Plan** tab → **My profile**: amount, time, style, goal |
 | Find the cheapest broker | **Settings → Compare broker fees** |
-| Understand the score, or any number | The **?** on Home opens Help. On a detail page, tap **ⓘ** next to a number |
+| Understand the score, or any number | The **?** on Home opens Help. On a detail page, tap a number |
 | Get back to the top of the list | Tap **↑**, or tap the **Ranking** tab again |
 | Switch dark / light | The sun/moon button at the top |
 

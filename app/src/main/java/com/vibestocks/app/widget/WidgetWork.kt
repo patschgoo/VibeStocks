@@ -1,5 +1,6 @@
 package com.vibestocks.app.widget
 
+import com.vibestocks.core.tx
 import android.content.Context
 import android.util.Log
 import androidx.work.Constraints
@@ -32,10 +33,10 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
         }
         if (inputData.getBoolean(KEY_DOWNLOAD, false)) {
             // The app downloads the list itself when it is older than 6 hours; do the same.
-            runCatching { Repository(ctx).downloadRanking() }.onFailure { Log.w("VibeStocks", "widgets: list download failed", it) }
+            runCatching { Repository(ctx).downloadRanking() }.onFailure { Log.w(tx("VibeStocks"), "widgets: list download failed", it) }
         }
         return runCatching { WidgetStore.rebuild(ctx) }
-            .fold({ Result.success() }, { e -> Log.w("VibeStocks", "widgets: rebuild failed", e); Result.retry() })
+            .fold({ Result.success() }, { e -> Log.w(tx("VibeStocks"), "widgets: rebuild failed", e); Result.retry() })
     }
 
     companion object {

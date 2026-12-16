@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.tx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,13 +34,13 @@ private val MONTHS = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N
 @Composable
 fun MonthlyTable(points: List<PricePoint>, yearTotals: Map<Int, Double>) {
     val table = remember(points) { MetricsCalculator.monthlyTable(points) }
-    if (table.isEmpty()) { Text("Not enough data"); return }
+    if (table.isEmpty()) { Text(tx("Not enough data")); return }
     // Cells share the available width so the grid always fits the screen (no sideways scroll).
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("", Modifier.width(YEAR_LABEL))
             MONTHS.forEach { FitText(it, Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.Center) }
-            FitText("Year", Modifier.width(YEAR_TOTAL), fontSize = 11.sp, textAlign = TextAlign.Center)
+            FitText(tx("Year"), Modifier.width(YEAR_TOTAL), fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         table.keys.reversed().forEach { year ->
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -65,7 +66,7 @@ private fun pct(r: Double, plus: Boolean): String {
     val n = (r * 100).roundToInt()
     return when {
         n < 0 -> "\u2212" + (-n)
-        plus && n > 0 -> "+$n"
+        plus && n > 0 -> "+${n}"
         else -> n.toString()
     }
 }

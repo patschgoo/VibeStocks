@@ -36,21 +36,21 @@ enum class Quality(val label: String) { SOLID("solid"), LIMITED("limited"), PATC
 
 /** The kinds of signals, which side they belong to, and where their data comes from. */
 enum class BetKind(val label: String, val title: String, val side: BetSide, val quality: Quality, val source: String) {
-    RESULTS("Results", "Results coming up", BetSide.STAKE, Quality.SOLID, "Nasdaq earnings calendar, past beats and misses"),
-    UPGRADES("Upgrades", "Analyst upgrades", BetSide.STAKE, Quality.SOLID, "Rating changes from Yahoo, years of history"),
-    INSIDERS("Insiders", "Insider buying", BetSide.STAKE, Quality.SOLID, "SEC Form 4 filings (via Yahoo), US only"),
-    VOLUME("Volume", "Volume spike", BetSide.STAKE, Quality.SOLID, "Yahoo daily prices"),
-    BREAKOUT("Breakout", "52-week high on heavy volume", BetSide.STAKE, Quality.SOLID, "Yahoo daily prices"),
-    BOUNCE("Bounce", "Oversold big name", BetSide.STAKE, Quality.SOLID, "Yahoo daily prices"),
-    SQUEEZE("Squeeze", "Short squeeze setup", BetSide.STAKE, Quality.SOLID, "Yahoo short interest, twice a month, US only"),
-    OPTIONS("Options", "Unusual options", BetSide.STAKE, Quality.LIMITED, "Yahoo option chains, most-traded US names"),
-    FDA("FDA", "FDA decision dates", BetSide.STAKE, Quality.PATCHY, "Picked out of headlines, no free calendar"),
-    INDEX("Index", "Index additions", BetSide.STAKE, Quality.PATCHY, "Picked out of headlines (“to join S&P 500”)"),
-    BUZZ("Buzz", "Reddit buzz", BetSide.STAKE, Quality.UNOFFICIAL, "ApeWisdom mention counts, unofficial"),
-    SHORT("Short", "Short a run-up", BetSide.MORE, Quality.SOLID, "Yahoo daily prices"),
-    SELL_OPTIONS("Sell options", "Sell options before results", BetSide.MORE, Quality.LIMITED, "Yahoo option chains, past results moves"),
-    LEVERAGE("Leverage", "Margin on a deep dip", BetSide.MORE, Quality.SOLID, "Yahoo daily prices"),
-    LOCKUP("Lock-up", "IPO lock-up ending", BetSide.MORE, Quality.SOLID, "First trading day + about 180 days"),
+    RESULTS(tx("Results"), tx("Results coming up"), BetSide.STAKE, Quality.SOLID, tx("Nasdaq earnings calendar, past beats and misses")),
+    UPGRADES(tx("Upgrades"), tx("Analyst upgrades"), BetSide.STAKE, Quality.SOLID, tx("Rating changes from Yahoo, years of history")),
+    INSIDERS(tx("Insiders"), tx("Insider buying"), BetSide.STAKE, Quality.SOLID, tx("SEC Form 4 filings (via Yahoo), US only")),
+    VOLUME(tx("Volume"), tx("Volume spike"), BetSide.STAKE, Quality.SOLID, tx("Yahoo daily prices")),
+    BREAKOUT(tx("Breakout"), tx("52-week high on heavy volume"), BetSide.STAKE, Quality.SOLID, tx("Yahoo daily prices")),
+    BOUNCE(tx("Bounce"), tx("Oversold big name"), BetSide.STAKE, Quality.SOLID, tx("Yahoo daily prices")),
+    SQUEEZE(tx("Squeeze"), tx("Short squeeze setup"), BetSide.STAKE, Quality.SOLID, tx("Yahoo short interest, twice a month, US only")),
+    OPTIONS(tx("Options"), tx("Unusual options"), BetSide.STAKE, Quality.LIMITED, tx("Yahoo option chains, most-traded US names")),
+    FDA("FDA", tx("FDA decision dates"), BetSide.STAKE, Quality.PATCHY, tx("Picked out of headlines, no free calendar")),
+    INDEX(tx("Index"), tx("Index additions"), BetSide.STAKE, Quality.PATCHY, tx("Picked out of headlines (“to join S&P 500”)")),
+    BUZZ("Buzz", tx("Reddit buzz"), BetSide.STAKE, Quality.UNOFFICIAL, tx("ApeWisdom mention counts, unofficial")),
+    SHORT(tx("Short"), tx("Short a run-up"), BetSide.MORE, Quality.SOLID, tx("Yahoo daily prices")),
+    SELL_OPTIONS(tx("Sell options"), tx("Sell options before results"), BetSide.MORE, Quality.LIMITED, tx("Yahoo option chains, past results moves")),
+    LEVERAGE(tx("Leverage"), tx("Margin on a deep dip"), BetSide.MORE, Quality.SOLID, tx("Yahoo daily prices")),
+    LOCKUP(tx("Lock-up"), tx("IPO lock-up ending"), BetSide.MORE, Quality.SOLID, tx("First trading day + about 180 days")),
     ;
 
     companion object {
@@ -112,7 +112,7 @@ data class Bet(
     val betKind: BetKind? get() = BetKind.of(kind)
     val side: BetSide get() = betKind?.side ?: BetSide.STAKE
     /** A stable id for stars and "new since yesterday". */
-    val id: String get() = "$kind:$symbol"
+    val id: String get() = "${kind}:${symbol}"
 }
 
 object Bets {
@@ -125,14 +125,14 @@ object Bets {
 
     /** The "capped way" to make the same bet with at most the stake at risk. */
     fun cappedWay(kind: BetKind): String? = when (kind) {
-        BetKind.SHORT, BetKind.LOCKUP -> "A put warrant or knock-out short (Trade Republic, Scalable): you can lose only what you put in."
-        BetKind.SELL_OPTIONS -> "Sell, but also buy cheaper options further out (an “iron condor”), so the worst case has a floor."
-        BetKind.LEVERAGE -> "A 2× factor certificate or knock-out long: you can lose only what you put in."
+        BetKind.SHORT, BetKind.LOCKUP -> tx("A put warrant or knock-out short (Trade Republic, Scalable): you can lose only what you put in.")
+        BetKind.SELL_OPTIONS -> tx("Sell, but also buy cheaper options further out (an “iron condor”), so the worst case has a floor.")
+        BetKind.LEVERAGE -> tx("A 2× factor certificate or knock-out long: you can lose only what you put in.")
         else -> null
     }
 
     /** How the worst case reads on a card. */
-    fun maxLoss(side: BetSide) = if (side == BetSide.STAKE) "Max loss: your stake" else "Loss: no limit"
+    fun maxLoss(side: BetSide) = if (side == BetSide.STAKE) tx("Max loss: your stake") else tx("Loss: no limit")
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -344,17 +344,17 @@ object Payoff {
                 val m = listOf(-0.2, 0.0, 0.2)
                 val lev = lever(v)
                 Table(m, listOf(
-                    Row("Shares", m.map { e(stake * (1 + it)) }),
-                    Row("Call warrant, lever ${Math.round(lev)}", warrant(true, m)),
-                ), "Warrant: 3 months, at today's price, a month later.")
+                    Row(tx("Shares"), m.map { e(stake * (1 + it)) }),
+                    Row(txf("Call warrant, lever {0}", Math.round(lev)), warrant(true, m)),
+                ), tx("Warrant: 3 months, at today's price, a month later."))
             }
             BetSide.MORE -> when (kind) {
                 BetKind.LEVERAGE -> {
                     val m = listOf(-0.6, -0.2, 0.0, 0.2)
                     Table(m, listOf(
-                        Row("2× on margin", m.map { e(stake * (1 + 2 * it)) }),
-                        Row("2× factor certificate", m.map { e(max(0.0, stake * (1 + 2 * it))) }, capped = true),
-                    ), "Margin: 100 € of yours plus 100 € borrowed; interest left out.")
+                        Row(tx("2× on margin"), m.map { e(stake * (1 + 2 * it)) }),
+                        Row(tx("2× factor certificate"), m.map { e(max(0.0, stake * (1 + 2 * it))) }, capped = true),
+                    ), tx("Margin: 100 € of yours plus 100 € borrowed; interest left out."))
                 }
                 BetKind.SELL_OPTIONS -> {
                     // Sell an at-the-money straddle for [im] of the price; the condor also buys wings 2 × im out.
@@ -364,15 +364,15 @@ object Payoff {
                     val straddle = m.map { e(stake + units * (im - abs(it))) }
                     val wing = 2 * im; val wingCost = im * 0.25
                     val condor = m.map { mv -> e(stake + units * (im - wingCost - min(abs(mv), wing))) }
-                    Table(m, listOf(Row("Sell straddle", straddle), Row("Iron condor", condor, capped = true)),
-                        "Collect 100 € of option money, plus 100 € as cushion; at expiry.")
+                    Table(m, listOf(Row(tx("Sell straddle"), straddle), Row(tx("Iron condor"), condor, capped = true)),
+                        tx("Collect 100 € of option money, plus 100 € as cushion; at expiry."))
                 }
                 else -> {
                     val m = listOf(-0.2, 0.0, 0.2, 1.0, 2.0)
                     Table(m, listOf(
-                        Row("Short the shares", m.map { e(stake * (1 - it)) }),
-                        Row("Put warrant, lever ${Math.round(lever(v, call = false))}", warrant(false, m), capped = true),
-                    ), "A short owes the rise: after +200 % you owe 100 € on top.")
+                        Row(tx("Short the shares"), m.map { e(stake * (1 - it)) }),
+                        Row(txf("Put warrant, lever {0}", Math.round(lever(v, call = false))), warrant(false, m), capped = true),
+                    ), tx("A short owes the rise: after +200 % you owe 100 € on top."))
                 }
             }
         }

@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,19 +39,19 @@ fun DividendCard(row: Row, d: DividendStats) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(pct(d.yield), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = Positive)
                 Text(
-                    "  yield · ${money(d.last12m)} $currency per share in the last 12 months",
+                    txf("  yield · {0} {1} per share in the last 12 months", money(d.last12m), currency),
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
             Spacer(Modifier.height(6.dp))
-            Kv("Payments", if (d.paymentsPerYear == 1) "once a year" else "${d.paymentsPerYear} × a year")
-            if (d.raisedYears > 0) Kv("Raised every year", if (d.raisedYears == 1) "1 year in a row" else "${d.raisedYears} years in a row")
+            Kv(tx("Payments"), if (d.paymentsPerYear == 1) tx("once a year") else txf("{0} × a year", d.paymentsPerYear))
+            if (d.raisedYears > 0) Kv(tx("Raised every year"), if (d.raisedYears == 1) tx("1 year in a row") else txf("{0} years in a row", d.raisedYears))
         } else {
             Text(
-                if (row.asset.type == AssetType.ETF) "This fund reinvests its income instead of paying it out. The growth numbers already include it."
-                else "Paid no dividend in the last 12 months.",
+                if (row.asset.type == AssetType.ETF) tx("This fund reinvests its income instead of paying it out. The growth numbers already include it.")
+                else tx("Paid no dividend in the last 12 months."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.onSurfaceVariant,
             )
@@ -58,7 +60,7 @@ fun DividendCard(row: Row, d: DividendStats) {
         if (d.yearly.any { it.second > 0 }) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Per share, each year", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+                Text(tx("Per share, each year"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
                 d.growth?.let { Text(pct(it, signed = true) + "/yr", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (it >= 0) Positive else Negative) }
             }
             Spacer(Modifier.height(6.dp))
@@ -73,7 +75,7 @@ fun DividendCard(row: Row, d: DividendStats) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 3.dp)) {
                 Text(d.yearly.first().first.toString(), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                Text("${d.yearly.last().first}: ${money(d.yearly.last().second)} $currency", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                Text("${d.yearly.last().first}: ${money(d.yearly.last().second)} ${currency}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
         }
 
@@ -83,7 +85,7 @@ fun DividendCard(row: Row, d: DividendStats) {
         if (d.pays && total != null && price != null) {
             val fromDiv = total - price
             Spacer(Modifier.height(14.dp))
-            Text("Where the ${pct(total, signed = true)}/yr came from", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            Text(txf("Where the {0}/yr came from", pct(total, signed = true)), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             val priceColor = c.tertiary
             if (price > 0 && fromDiv > 0) {
@@ -94,8 +96,8 @@ fun DividendCard(row: Row, d: DividendStats) {
                 Spacer(Modifier.height(6.dp))
             }
             Row(Modifier.fillMaxWidth()) {
-                Legend(priceColor, "Price ${pct(price, signed = true)}", Modifier.weight(1f))
-                Legend(Positive, "Dividends ${pct(fromDiv, signed = true)}")
+                Legend(priceColor, txf("Price {0}", pct(price, signed = true)), Modifier.weight(1f))
+                Legend(Positive, txf("Dividends {0}", pct(fromDiv, signed = true)))
             }
         }
     }
@@ -118,4 +120,4 @@ private fun Legend(color: Color, text: String, modifier: Modifier = Modifier) {
     }
 }
 
-private fun money(v: Double) = String.format(Locale.US, "%.2f", v)
+private fun money(v: Double) = String.format(com.vibestocks.core.Lang.locale, "%.2f", v)
