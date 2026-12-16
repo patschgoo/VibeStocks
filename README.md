@@ -282,7 +282,7 @@ On every stock:
   <img src="docs/screenshots/words.png" width="200" alt="Words explained: a plain-language word list">
 </p>
 
-- **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start
+- **Help built in**: a ? on Home, ⓘ next to every number, welcome pages on the first start. Topics cover the score, the chart, collections, compare and plan, home screen widgets, crash test, dividends, hype check, outlook, brokers, data and coin/currency quirks, plus common questions (why filters reset, getting back to the top, adding a widget)
 - **Beginner-friendly words**: “Pays out” instead of Dist, “Reinvests” instead of Acc, plain labels like “Deepest fall”; tap any underlined word or tag for what it means, or browse **Words explained** (38 words, from ISIN and .DE to TER and Class A vs C)
 - A **Good to know** card on each page has tips that fit it, e.g. Alphabet Class A or C, Acc vs Dist and taxes, prices in dollars
 

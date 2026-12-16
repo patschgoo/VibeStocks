@@ -31,6 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CollectionsBookmark
+import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -97,6 +99,43 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
             "The crash test lists every fall of 15 % or more from a high, on month-end prices. Each one is named by the crisis it bottomed in: the dot-com bubble, the financial crisis, the Covid crash and so on.",
             "For each fall you see how deep it went, how the MSCI World did over the same months, and how long it took to get back to the old high (or that it hasn't yet).",
             "Open it from the Crash test card on a detail page. The card's line shows how far below its last high the price was over time.",
+        ),
+    ),
+    CHART(
+        "The chart", "Drag it, compare two dates, every month", Icons.AutoMirrored.Filled.ShowChart,
+        listOf(
+            "Drag along the price chart to read the price on any day: a bright line and a ringed dot follow your finger, and the part after it turns grey.",
+            "Tap a point to pin a start (From), then tap a second point (To). The stretch between them is shaded and the card shows how much it went up or down. Tap again to start over.",
+            "Pick a range from 1M to Max. “With dividends” counts payouts as reinvested, so it matches the Growth per year tile; “Price” shows the price alone.",
+            "Below the chart, Every year and Every month show each calendar year and month, green when it ended higher and red when it ended lower, fitted to the screen.",
+        ),
+    ),
+    COLLECTIONS(
+        "Collections", "Never lost a quarter, winning streaks and more", Icons.Default.CollectionsBookmark,
+        listOf(
+            "Home has ready-made lists. Tap one to open it in the ranking:",
+            "• Never lost a quarter: up in each of the last 12 calendar quarters. Money-market and short-bond funds that hardly move are left out unless you show them.\n" +
+                "• Longest winning streaks: most quarters up in a row, longest first, with 12 small quarter bars on each row.\n" +
+                "• Smoothest ride: the 100 closest to a straight line upward.\n" +
+                "• Never lost over 5 years, Quick to bounce back, Shallow dips, Steady dividend payers and High dividends.",
+            "Opening a collection resets the filters and the sort, so the list matches the count on Home. Change them again afterwards if you like.",
+            "Quarter lists use month-end prices since 2022; listings whose price didn't move for months are left out, since a frozen price would read as “never lost”.",
+        ),
+    ),
+    COMPARE(
+        "Compare and plan", "Side by side, and a monthly savings plan", Icons.Default.StackedLineChart,
+        listOf(
+            "Compare shows up to four assets from the same start: what 1,000 invested would have become, and a table of their numbers with the best one in bold. Add them with + on the Compare tab.",
+            "Plan works out what a fixed amount every month would have become over 5, 10, 15 or 20 years on real past prices, against what you paid in.",
+        ),
+    ),
+    WIDGETS(
+        "Home screen widgets", "Watchlist, one asset, pick of the day", Icons.Default.Widgets,
+        listOf(
+            "Long-press your home screen, tap Widgets, then VibeStocks. There are three: your Watchlist, One asset you pick, and the Pick of the day from the top 100.",
+            "Each widget switches to a layout made for its size when you resize it: a slim strip, a list or cards for the watchlist; a score ring, a row or a square with a chart for one asset.",
+            "Widgets refresh once a day around 06:30, after the nightly list, and right away when you open the app or star an asset. Prices are the last close. Nothing runs while no widget is placed.",
+            "Settings → Home screen widgets switches between a solid and a see-through background.",
         ),
     ),
     DIVIDENDS(
@@ -187,6 +226,12 @@ private val FAQ = listOf(
         "Tap the star on a detail page. Starred assets show on Home and under the Watchlist chip.",
     "Why no derivatives?" to
         "Options, knock-outs and leveraged or short products are built for short trades. Leverage loses value when markets go up and down, knock-outs can drop to zero in a day, and many expire, so a long-term ranking can't judge them. Search marks them with a red tag.",
+    "Why did my filters change?" to
+        "Opening a collection from Home resets the filters and the sort, so the list matches the count on Home. Set them again in Filters if you like.",
+    "How do I get back to the top?" to
+        "The whole ranking page scrolls. Scroll up a little and the search and filters come back; tap ↑ or the Ranking tab again to jump to the top.",
+    "How do I add a widget?" to
+        "Long-press your home screen, tap Widgets, then VibeStocks. Resize it to switch its layout.",
     "Is this investment advice?" to
         "No. The app shows how things did in the past, which doesn't predict the future.",
 )
