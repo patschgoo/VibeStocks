@@ -263,7 +263,13 @@ class MainActivity : ComponentActivity() {
                                     scrollToTop = rankingTop,
                                 )
                                 Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
-                                Tab.PLAN -> SavingsScreen(state = state)
+                                Tab.PLAN -> PlanScreen(
+                                    state = state,
+                                    startInSavings = intent.getStringExtra("plan") == "savings",
+                                    startWithAdvice = intent.getStringExtra("advice") != null,
+                                    skipAdvice = CI_EXTRAS.any(intent::hasExtra),
+                                    startStyle = intent.getStringExtra("style"),
+                                )
                             }
                             }
                         }
@@ -330,7 +336,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection", "widgets", "settings")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection", "widgets", "settings", "plan", "advice", "style")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

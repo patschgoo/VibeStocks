@@ -48,7 +48,7 @@ private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefaul
 
 /** What a monthly savings plan in one asset would have become, on its real price history. */
 @Composable
-fun SavingsScreen(state: UiState) {
+fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTitle("Savings plan", "What a monthly plan would have become", sidePadding = 16.dp) }) {
     val c = MaterialTheme.colorScheme
     val candidates = state.rows.filter { it.metrics != null && it.history != null }
     var symbol by rememberSaveable { mutableStateOf<String?>(null) }
@@ -67,7 +67,7 @@ fun SavingsScreen(state: UiState) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // The title scrolls away with the page, like on every tab.
-            ScrollingTitle("Savings plan", "What a monthly plan would have become", sidePadding = 16.dp)
+            header()
             if (row == null) {
                 Text(if (state.refreshing) "Loading prices…" else "No price data yet.", color = c.onSurfaceVariant)
                 return@Column

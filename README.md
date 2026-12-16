@@ -38,7 +38,7 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
     <td width="50%" valign="top"><a href="#user-content-dividends"><b>💶 Dividends</b></a><br><sub>Yield, payout growth, years raised in a row.</sub></td>
   </tr>
   <tr>
-    <td width="50%" valign="top"><a href="#user-content-compare"><b>⚖️ Compare and plan</b></a><br><sub>Up to four side by side, and what a monthly savings plan would have become.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-compare"><b>⚖️ Compare and plan</b></a><br><sub>Up to four side by side, a savings plan on real prices, and “help me invest”: ways to invest with their risks.</sub></td>
     <td width="50%" valign="top"><a href="#user-content-insights"><b>📰 Analysts and news</b></a><br><sub>Ratings, targets, earnings, results dates and headlines.</sub></td>
   </tr>
   <tr>
@@ -72,6 +72,7 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
   <img src="docs/screenshots/crash-test.png" width="160" alt="Every crash, named">
   <img src="docs/screenshots/compare.png" width="160" alt="Compare up to four">
   <img src="docs/screenshots/savings-plan.png" width="160" alt="Savings plan on real prices">
+  <img src="docs/screenshots/profile-mix.png" width="160" alt="Help me invest: a mix for your style, with its risks">
   <img src="docs/screenshots/detail-hype.png" width="160" alt="Hype check">
   <img src="docs/screenshots/detail-analysts.png" width="160" alt="Analysts">
   <img src="docs/screenshots/etf-inside.png" width="160" alt="What's inside an ETF">
@@ -186,7 +187,7 @@ How deep it fell, and how long the way back took.
 </details>
 
 <details>
-<summary><b>⚖️&nbsp; Compare and savings plan</b></summary>
+<summary><b>⚖️&nbsp; Compare, savings plan and help me invest</b></summary>
 <a name="compare"></a>
 <br>
 
@@ -197,6 +198,17 @@ How deep it fell, and how long the way back took.
 
 - **Compare** up to four, side by side from the same start
 - **Savings plan**: what a monthly amount would have become, on real prices
+
+<p align="center">
+  <img src="docs/screenshots/profile.png" width="200" alt="My profile: how much, how long, how bold, what for">
+  <img src="docs/screenshots/profile-mix.png" width="200" alt="A ready mix with bad, typical and good outcome and chance of loss">
+  <img src="docs/screenshots/profile-risky.png" width="200" alt="Other ways, calm to risky, and short-term bets for Risky">
+  <img src="docs/screenshots/profile-advice.png" width="200" alt="Not financial advice note">
+</p>
+
+- **Help me invest** (Plan → My profile): say how much (once or monthly), for how long, how much up and down you can take and what for. You get a ready mix of funds for that style plus four ways from calm to risky, each with what the money could become (bad, typical, good), the chance of ending below what you put in, its deepest past fall and yearly swing, and a plain warning
+- **Sober numbers**: every share is assumed to earn a normal market return (about 8 % a year) with its own past swing, so a hot single share isn't painted rosier than it is
+- **Before you start**: emergency money first, nothing is truly safe, spread it out, fees and taxes. Short-term bets (options, short selling) only appear for Risky. Not financial advice
 
 </details>
 
@@ -351,7 +363,8 @@ Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget s
 | See them on my home screen | Long-press the home screen → **Widgets** → **VibeStocks** |
 | See how bad it got in crises | On its page, the **Crash test** card. Tap it for every fall |
 | Compare two or more | **Compare** tab, pick up to four |
-| Check a monthly savings plan | **Plan** tab: amount, years, asset |
+| Check a monthly savings plan | **Plan** tab → **Savings plan**: amount, years, asset |
+| Get ideas how to invest 100 € | **Plan** tab → **My profile**: amount, time, style, goal |
 | Find the cheapest broker | **Settings → Compare broker fees** |
 | Understand the score, or any number | The **?** on Home opens Help. On a detail page, tap **ⓘ** next to a number |
 | Get back to the top of the list | Tap **↑**, or tap the **Ranking** tab again |

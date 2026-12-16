@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material.icons.filled.CloudDownload
@@ -126,7 +127,17 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
         "Compare and plan", "Side by side, and a monthly savings plan", Icons.Default.StackedLineChart,
         listOf(
             "Compare shows up to four assets from the same start: what 1,000 invested would have become, and a table of their numbers with the best one in bold. Add them with + on the Compare tab.",
-            "Plan works out what a fixed amount every month would have become over 5, 10, 15 or 20 years on real past prices, against what you paid in.",
+            "Plan → Savings plan works out what a fixed amount every month would have become over 5, 10, 15 or 20 years on real past prices, against what you paid in.",
+        ),
+    ),
+    PROFILE(
+        "Help me invest", "My profile on the Plan tab: ways to invest and their risks", Icons.Default.Explore,
+        listOf(
+            "Plan → My profile asks four things: how much (once or every month), for how long, how much up and down you can take (Safe, Balanced, Growth, Risky) and what for. It then shows a ready mix of funds for that style and four other ways from calm to risky.",
+            "Each way shows what the money could become: Bad (1 in 10 results end lower), Typical and Good (1 in 10 end higher), the chance of ending below what you put in, its deepest past fall and its typical yearly swing.",
+            "The ranges are sober on purpose. Every share holding is assumed to earn a normal stock-market return of about 8 % a year (cash-like funds 2 %, inflation-linked bonds 2.5 %) with its own past ups and downs. Big swings pull the typical result down, so a single hot share doesn't look better than it is. Past growth is not simply repeated.",
+            "Short-term bets (options, short selling and the like) only show when you pick Risky, split into what can lose at most your stake and what can lose more.",
+            "This is not financial advice: it doesn't know your situation and recommends nothing. Fees and taxes are left out of the numbers.",
         ),
     ),
     WIDGETS(

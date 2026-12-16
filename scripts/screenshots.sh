@@ -111,9 +111,28 @@ shot settings
 adb shell am start -S -W -n $PKG --es tab COMPARE --es compare EUNL.DE,MSFT,V --es theme dark
 sleep 15
 shot compare
-adb shell am start -S -W -n $PKG --es tab PLAN --es theme dark
+adb shell am start -S -W -n $PKG --es tab PLAN --es plan savings --es theme dark
 sleep 15
 shot savings-plan
+# Investment helper ("My profile" on the Plan tab): first-time note, the form, the mix, the ways for Risky.
+adb shell am start -S -W -n $PKG --es tab PLAN --es advice 1 --es theme dark
+sleep 15
+shot profile-advice
+adb shell am start -S -W -n $PKG --es tab PLAN --es theme dark
+sleep 15
+shot profile
+adb shell input swipe 540 1900 540 500 400
+sleep 3
+shot profile-mix
+adb shell am start -S -W -n $PKG --es tab PLAN --es style RISKY --es theme dark
+sleep 15
+adb shell input swipe 540 2000 540 300 300
+sleep 1
+adb shell input swipe 540 2000 540 300 300
+sleep 1
+adb shell input swipe 540 2000 540 300 300
+sleep 3
+shot profile-risky
 adb shell am start -S -W -n $PKG --es symbol MSFT --es crash 1 --es theme dark
 sleep 15
 shot crash-test
