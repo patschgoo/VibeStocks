@@ -38,16 +38,15 @@ run() {
   go --es widgets 1; shot widgets
   go --es collection NEVER_LOST_QUARTER; shot quarter
 }
+if [ "${MODE:-all}" = all ]; then
 run base 1.0 420
 run font130 1.3 420
 run phone115 1.15 480
 run big130 1.3 480
 run huge200 2.0 420
-# German phone: only dates/numbers can change, at the user's likely look.
-adb root || true; sleep 3
-adb shell "setprop persist.sys.locale de-DE; setprop ctl.restart zygote" || true
-sleep 40; adb wait-for-device
-until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done; sleep 15
-adb shell getprop persist.sys.locale
-run de115 1.15 480
+fi
+# German phone: the app's own language set to German (Android 13+ per-app language), at the user's likely look.
+adb shell cmd locale set-app-locales com.vibestocks.app --locales de-DE --user 0 || true
+adb shell cmd locale get-app-locales com.vibestocks.app --user 0 || true
+run de 1.15 480
 adb shell wm density reset; adb shell settings put system font_scale 1.0
