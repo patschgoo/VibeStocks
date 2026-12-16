@@ -21,9 +21,9 @@ object Trend {
         val averages: List<Double?>,
     ) {
         val label: String get() = when {
-            vsAverage > 0.02 -> "Uptrend"
-            vsAverage < -0.02 -> "Downtrend"
-            else -> "Sideways"
+            vsAverage > 0.02 -> tx("Uptrend")
+            vsAverage < -0.02 -> tx("Downtrend")
+            else -> tx("Sideways")
         }
     }
 
@@ -36,11 +36,11 @@ object Trend {
         val pressure: Double,
     ) {
         val label: String get() = when {
-            pressure >= 0.8 -> "Strong buy pressure"
-            pressure >= 0.6 -> "Buy pressure"
-            pressure > 0.4 -> "Neutral"
-            pressure > 0.2 -> "Sell pressure"
-            else -> "Strong sell pressure"
+            pressure >= 0.8 -> tx("Strong buy pressure")
+            pressure >= 0.6 -> tx("Buy pressure")
+            pressure > 0.4 -> tx("Neutral")
+            pressure > 0.2 -> tx("Sell pressure")
+            else -> tx("Strong sell pressure")
         }
     }
 

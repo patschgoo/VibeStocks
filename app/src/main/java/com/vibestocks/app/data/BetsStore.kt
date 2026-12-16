@@ -1,5 +1,7 @@
 package com.vibestocks.app.data
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -58,7 +60,7 @@ class BetsStore(private val context: Context) {
     suspend fun download(maxAgeMs: Long = 3 * 60 * 60 * 1000L): BetsFile? = withContext(Dispatchers.IO) {
         if (file.exists() && System.currentTimeMillis() - file.lastModified() < maxAgeMs) return@withContext null
         val tmp = File(context.filesDir, "bets.part")
-        http.newCall(Request.Builder().url(URL).header("User-Agent", "VibeStocks-Android").build()).execute().use { r ->
+        http.newCall(Request.Builder().url(URL).header("User-Agent", tx("VibeStocks-Android")).build()).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code}")
             r.body?.byteStream()?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: throw IOException("empty answer")
         }
@@ -161,16 +163,16 @@ object BetsWork {
         if (remind) for (b in file.bets) {
             val d = b.date ?: continue
             if (b.id !in starred || d != today + 1) continue
-            val key = "${b.id}@$d"; if (key in reminded) continue
-            out += Triple(key, "★ ${b.name}: ${(b.dateLabel ?: "big day").lowercase()} tomorrow", "Your starred bet. ${b.whyBold}")
+            val key = "${b.id}@${d}"; if (key in reminded) continue
+            out += Triple(key, txf("★ {0}: {1} tomorrow", b.name, (b.dateLabel ?: tx("big day")).lowercase()), txf("Your starred bet. {0}", b.whyBold))
         }
         if (morning) {
             val fresh = file.bets.filter { it.strength >= 4 && it.id !in announced }
             if (fresh.isNotEmpty()) {
                 val first = fresh.maxBy { it.strength }
-                val more = if (fresh.size > 1) " and ${fresh.size - 1} more" else ""
-                out += Triple("new", "New strong bet: ${first.name}$more",
-                    "${first.betKind?.title ?: first.kind}, strength ${first.strength} of 5. ${Bets.maxLoss(first.side)}.")
+                val more = if (fresh.size > 1) txf(" and {0} more", fresh.size - 1) else ""
+                out += Triple("new", txf("New strong bet: {0}{1}", first.name, more),
+                    txf("{0}, strength {1} of 5. {2}.", first.betKind?.title ?: first.kind, first.strength, Bets.maxLoss(first.side)))
             }
         }
         return out
@@ -184,8 +186,8 @@ object BetsWork {
         store.setReminded(store.reminded() + msgs.filter { it.first != "new" }.map { it.first })
         if (msgs.isEmpty() || !canNotify(context)) return
         val nm = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, "Bets", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Reminders for starred bets and new strong bets"
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, tx("Bets"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+            description = tx("Reminders for starred bets and new strong bets")
         })
         val open = PendingIntent.getActivity(context, 7, Intent(context, MainActivity::class.java).putExtra("tab", "BETS").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

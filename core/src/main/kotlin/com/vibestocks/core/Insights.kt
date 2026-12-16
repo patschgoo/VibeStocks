@@ -115,11 +115,11 @@ data class Analysts(
         val n = now ?: return null
         val t = n.total.toDouble()
         return when {
-            n.buys / t >= 0.7 -> "Mostly Buy"
-            n.buys / t >= 0.5 -> "More Buy than Hold"
-            n.sells / t >= 0.5 -> "Mostly Sell"
-            n.hold / t >= 0.5 -> "Mostly Hold"
-            else -> "Mixed"
+            n.buys / t >= 0.7 -> tx("Mostly Buy")
+            n.buys / t >= 0.5 -> tx("More Buy than Hold")
+            n.sells / t >= 0.5 -> tx("Mostly Sell")
+            n.hold / t >= 0.5 -> tx("Mostly Hold")
+            else -> tx("Mixed")
         }
     }
 
@@ -158,7 +158,7 @@ object InsightsParser {
 
     fun quoteSummaryUrl(symbol: String, crumb: String): String =
         "https://query2.finance.yahoo.com/v10/finance/quoteSummary/" + java.net.URLEncoder.encode(symbol, "UTF-8") +
-            "?modules=$MODULES&crumb=" + java.net.URLEncoder.encode(crumb, "UTF-8")
+            "?modules=${MODULES}&crumb=" + java.net.URLEncoder.encode(crumb, "UTF-8")
 
     fun newsUrl(symbol: String): String =
         "https://query2.finance.yahoo.com/v1/finance/search?q=" + java.net.URLEncoder.encode(symbol, "UTF-8") +
@@ -166,7 +166,7 @@ object InsightsParser {
 
     /** Google News in German, searched by name: "Microsoft Aktie", "iShares Core MSCI World ETF", "Bitcoin Kurs". */
     fun germanNewsUrl(name: String, type: AssetType): String {
-        val word = when (type) { AssetType.STOCK -> "Aktie"; AssetType.ETF -> "ETF"; else -> "Kurs" }
+        val word = when (type) { AssetType.STOCK -> tx("Aktie"); AssetType.ETF -> "ETF"; else -> "Kurs" }
         val q = "\"" + name.substringBefore(" (").trim() + "\" " + word
         return "https://news.google.com/rss/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=de&gl=DE&ceid=DE:de"
     }
@@ -176,7 +176,7 @@ object InsightsParser {
      */
     fun englishNewsUrl(name: String, type: AssetType, after: java.time.LocalDate, before: java.time.LocalDate): String {
         val word = when (type) { AssetType.STOCK -> "stock"; AssetType.ETF -> "ETF"; else -> "price" }
-        val q = "\"" + name.substringBefore(" (").trim() + "\" " + word + " after:$after before:$before"
+        val q = "\"" + name.substringBefore(" (").trim() + "\" " + word + txf(" after:{0} before:{1}", after, before)
         return "https://news.google.com/rss/search?q=" + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=en-US&gl=US&ceid=US:en"
     }
 
@@ -184,12 +184,12 @@ object InsightsParser {
 
     fun parse(body: String): Insights {
         val root = Json.parseToJsonElement(body).jsonObject
-        val qs = root["quoteSummary"]?.jsonObject ?: throw YahooParser.YahooException("No quoteSummary in response")
+        val qs = root["quoteSummary"]?.jsonObject ?: throw YahooParser.YahooException(tx("No quoteSummary in response"))
         val err = qs["error"]
         if (err != null && err !is JsonNull) {
-            throw YahooParser.YahooException((err as? JsonObject)?.get("description")?.jsonPrimitive?.contentOrNull ?: "Yahoo returned an error")
+            throw YahooParser.YahooException((err as? JsonObject)?.get("description")?.jsonPrimitive?.contentOrNull ?: tx("Yahoo returned an error"))
         }
-        val r = (qs["result"] as? JsonArray)?.firstOrNull() as? JsonObject ?: throw YahooParser.YahooException("Empty result")
+        val r = (qs["result"] as? JsonArray)?.firstOrNull() as? JsonObject ?: throw YahooParser.YahooException(tx("Empty result"))
         val currency = r.obj("price")?.str("currency") ?: r.obj("financialData")?.str("financialCurrency")
         return Insights(
             earnings = earnings(r, r.obj("financialData")?.str("financialCurrency") ?: currency)?.takeUnless { it.isEmpty },
@@ -261,10 +261,10 @@ object InsightsParser {
     }
 
     private val SECTOR_NAMES = mapOf(
-        "realestate" to "Real estate", "consumer_cyclical" to "Consumer goods", "basic_materials" to "Materials",
-        "consumer_defensive" to "Everyday goods", "technology" to "Technology", "communication_services" to "Communication",
-        "financial_services" to "Finance", "utilities" to "Utilities", "industrials" to "Industry", "energy" to "Energy",
-        "healthcare" to "Health care",
+        "realestate" to tx("Real estate"), "consumer_cyclical" to tx("Consumer goods"), "basic_materials" to tx("Materials"),
+        "consumer_defensive" to tx("Everyday goods"), "technology" to tx("Technology"), "communication_services" to tx("Communication"),
+        "financial_services" to tx("Finance"), "utilities" to tx("Utilities"), "industrials" to tx("Industry"), "energy" to tx("Energy"),
+        "healthcare" to tx("Health care"),
     )
 
     private fun holdings(r: JsonObject): Holdings? {
@@ -307,7 +307,7 @@ object InsightsParser {
         val raw = tag(item, "title") ?: return@mapNotNull null
         val link = tag(item, "link") ?: return@mapNotNull null
         val source = tag(item, "source")
-        val title = if (source != null && raw.endsWith(" - $source")) raw.removeSuffix(" - $source") else raw
+        val title = if (source != null && raw.endsWith(" - ${source}")) raw.removeSuffix(" - ${source}") else raw
         val time = tag(item, "pubDate")?.let { runCatching { java.time.ZonedDateTime.parse(it, RFC822).toEpochSecond() }.getOrNull() }
         Headline(title, source, link, time)
     }.toList().sortedByDescending { it.epochSec ?: 0 }
@@ -329,7 +329,7 @@ object InsightsParser {
     /** "Q4 '26" style label from a quarter's end day, by calendar quarter. */
     fun quarterLabel(endDay: Long): String {
         val d = java.time.LocalDate.ofEpochDay(endDay)
-        return d.format(DateTimeFormatter.ofPattern("MMM ''yy", Locale.US))
+        return d.format(DateTimeFormatter.ofPattern("MMM ''yy", Lang.locale))
     }
 
     @Suppress("unused")

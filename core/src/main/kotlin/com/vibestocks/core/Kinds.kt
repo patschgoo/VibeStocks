@@ -8,11 +8,11 @@ package com.vibestocks.core
 object Kinds {
 
     fun label(t: AssetType): String = when (t) {
-        AssetType.STOCK -> "Stock"
+        AssetType.STOCK -> tx("Stock")
         AssetType.ETF -> "ETF"
-        AssetType.COMMODITY -> "Commodity"
-        AssetType.CRYPTO -> "Crypto"
-        AssetType.CURRENCY -> "Currency"
+        AssetType.COMMODITY -> tx("Commodity")
+        AssetType.CRYPTO -> tx("Crypto")
+        AssetType.CURRENCY -> tx("Currency")
     }
 
     /** What one unit is called in "12.40 € per share". */
@@ -26,19 +26,19 @@ object Kinds {
 
     enum class Risk(val tag: String, val title: String, val body: String) {
         LEVERAGE(
-            "Leverage", "Leveraged product",
-            "This product moves two or three times as much as its index, every day. That daily reset eats value when markets go up and down, " +
-                "so it can lose money over months even when the index ends up higher. It is built for short trades, not for holding, so the app doesn't score it.",
+            tx("Leverage"), tx("Leveraged product"),
+            tx("This product moves two or three times as much as its index, every day. That daily reset eats value when markets go up and down, ") +
+                tx("so it can lose money over months even when the index ends up higher. It is built for short trades, not for holding, so the app doesn't score it."),
         ),
         SHORT(
-            "Short", "Short (bet on falling prices)",
-            "This product rises when its index falls. Markets climb over the long run, so holding a short product tends to lose money, " +
-                "and the daily reset makes it worse. It is built for short trades or hedging, so the app doesn't score it.",
+            tx("Short"), tx("Short (bet on falling prices)"),
+            tx("This product rises when its index falls. Markets climb over the long run, so holding a short product tends to lose money, ") +
+                tx("and the daily reset makes it worse. It is built for short trades or hedging, so the app doesn't score it."),
         ),
         KNOCKOUT(
-            "Knock-out", "Knock-out certificate",
-            "A leveraged bet with a barrier: if the price touches it, the certificate is worth (almost) nothing, often within a day. " +
-                "Many also expire. It is built for trading, so the app doesn't score it.",
+            tx("Knock-out"), tx("Knock-out certificate"),
+            tx("A leveraged bet with a barrier: if the price touches it, the certificate is worth (almost) nothing, often within a day. ") +
+                tx("Many also expire. It is built for trading, so the app doesn't score it."),
         ),
     }
 
@@ -80,16 +80,16 @@ object Kinds {
         val m = METAL.find(name) ?: return null
         if (!BACKED.containsMatchIn(name)) return null
         return when (m.value.lowercase()) {
-            "gold" -> "Gold"
-            "silver", "silber" -> "Silver"
-            "platinum", "platin" -> "Platinum"
-            "palladium" -> "Palladium"
-            else -> "Metals"
+            "gold" -> tx("Gold")
+            "silver", "silber" -> tx("Silver")
+            "platinum", "platin" -> tx("Platinum")
+            "palladium" -> tx("Palladium")
+            else -> tx("Metals")
         }
     }
 
     /** The small tag on a commodity's row: the metal for physical ETCs, otherwise a futures warning. */
     fun commodityTag(name: String): String = backedMetal(name) ?: FUTURES_TAG
 
-    const val FUTURES_TAG = "Rolls futures"
+    val FUTURES_TAG: String get() = tx("Rolls futures")
 }

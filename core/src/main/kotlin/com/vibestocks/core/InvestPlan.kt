@@ -22,17 +22,17 @@ object InvestPlan {
     const val DIVIDEND = "ISPA.DE"
 
     enum class Style(val label: String, val short: String, val about: String) {
-        SAFE("Safe-ish", "Safe", "Mostly cash-like funds and bonds, with a small slice of shares. Calm, but grows slowly."),
-        BALANCED("Balanced", "Balanced", "Mostly a world ETF, with bonds and cash as a cushion. Dips, but usually not deep."),
-        GROWTH("Long-term growth", "Growth", "Shares only: a world ETF plus some tech. Can fall by a third or more along the way."),
-        RISKY("Risky", "Risky", "Shares only, including one single company. Can lose half or more, and a single company can go to zero."),
+        SAFE(tx("Safe-ish"), tx("Safe"), tx("Mostly cash-like funds and bonds, with a small slice of shares. Calm, but grows slowly.")),
+        BALANCED(tx("Balanced"), tx("Balanced"), tx("Mostly a world ETF, with bonds and cash as a cushion. Dips, but usually not deep.")),
+        GROWTH(tx("Long-term growth"), tx("Growth"), tx("Shares only: a world ETF plus some tech. Can fall by a third or more along the way.")),
+        RISKY(tx("Risky"), tx("Risky"), tx("Shares only, including one single company. Can lose half or more, and a single company can go to zero.")),
     }
 
     enum class Goal(val label: String, val short: String, val about: String) {
-        GROW("Grow my money", "Grow", "Let it grow and leave it alone."),
-        SAVE("Save for something", "Save up", "For something you'll buy later. Money you need soon should stay calm."),
-        INCOME("Extra income", "Income", "Uses a world fund that pays out dividends instead of the plain world ETF."),
-        INFLATION("Beat inflation", "Inflation", "Puts more of the calm part into inflation-linked bonds."),
+        GROW(tx("Grow my money"), "Grow", tx("Let it grow and leave it alone.")),
+        SAVE(tx("Save for something"), tx("Save up"), tx("For something you'll buy later. Money you need soon should stay calm.")),
+        INCOME(tx("Extra income"), tx("Income"), tx("Uses a world fund that pays out dividends instead of the plain world ETF.")),
+        INFLATION(tx("Beat inflation"), tx("Inflation"), tx("Puts more of the calm part into inflation-linked bonds.")),
     }
 
     /** What a holding is, with the yearly return assumed for it. */
@@ -86,14 +86,14 @@ object InvestPlan {
 
     /** The four alternatives, calm to risky. [share] is the single company shown as the risky step. */
     fun ways(goal: Goal, share: String?): List<Way> = listOfNotNull(
-        Way(1, "Calm: cash-like ETF", CASH, Kind.CASH, "Grows about like a savings account. After inflation it may barely grow."),
+        Way(1, tx("Calm: cash-like ETF"), CASH, Kind.CASH, tx("Grows about like a savings account. After inflation it may barely grow.")),
         if (goal == Goal.INCOME) {
-            Way(2, "Steady: world dividend ETF", DIVIDEND, Kind.SHARES, "Not truly safe: it fell about a third in 2020. Safer only if you can wait a bad year out.")
+            Way(2, tx("Steady: world dividend ETF"), DIVIDEND, Kind.SHARES, tx("Not truly safe: it fell about a third in 2020. Safer only if you can wait a bad year out."))
         } else {
-            Way(2, "Steady: whole world", WORLD, Kind.SHARES, "Not truly safe: world ETFs fell about 50 % in 2008–09, before this fund's data starts. Safer only if you can wait it out.")
+            Way(2, tx("Steady: whole world"), WORLD, Kind.SHARES, tx("Not truly safe: world ETFs fell about 50 % in 2008–09, before this fund's data starts. Safer only if you can wait it out."))
         },
-        Way(3, "Growth: tech-heavy ETF", TECH, Kind.SHARES, "Few sectors, bigger dips: the Nasdaq 100 fell about 80 % in 2000–02."),
-        share?.let { Way(4, "Risky: one company", it, Kind.SHARES, "One company can go to zero. If you do this, spread over many.") },
+        Way(3, tx("Growth: tech-heavy ETF"), TECH, Kind.SHARES, tx("Few sectors, bigger dips: the Nasdaq 100 fell about 80 % in 2000–02.")),
+        share?.let { Way(4, tx("Risky: one company"), it, Kind.SHARES, tx("One company can go to zero. If you do this, spread over many.")) },
     )
 
     /**

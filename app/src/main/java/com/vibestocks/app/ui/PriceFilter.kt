@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -60,13 +62,13 @@ private val PRESETS = listOf(10.0, 25.0, 50.0, 100.0, 250.0)
 
 /** "50 €", "7.50 €". */
 fun euros(v: Double): String =
-    if (v == Math.floor(v)) String.format(Locale.US, "%,.0f €", v) else String.format(Locale.US, "%,.2f €", v)
+    if (v == Math.floor(v)) String.format(com.vibestocks.core.Lang.locale, "%,.0f €", v) else String.format(com.vibestocks.core.Lang.locale, "%,.2f €", v)
 
 /** The share price as shown on a row: in euros when the rate is known ("≈" when converted), else in its own currency. */
 fun sharePrice(state: UiState, row: Row): String? {
     val p = row.price ?: return null
     val eur = state.priceEur(row)
-    fun fmt(v: Double) = if (v >= 1000) String.format(Locale.US, "%,.0f", v) else String.format(Locale.US, "%,.2f", v)
+    fun fmt(v: Double) = if (v >= 1000) String.format(com.vibestocks.core.Lang.locale, "%,.0f", v) else String.format(com.vibestocks.core.Lang.locale, "%,.2f", v)
     return when {
         eur == null -> "${fmt(p)} ${row.currency.orEmpty()}".trim()
         row.currency == "EUR" -> "${fmt(eur)} €"
@@ -82,7 +84,7 @@ fun FiltersChip(state: UiState, onClick: () -> Unit) {
     AssistChip(
         onClick = onClick,
         label = {
-            val text = listOfNotNull(state.maxPrice?.let { "Up to ${euros(it)}" }, "No hype".takeIf { state.hideHyped }).joinToString(" · ").ifEmpty { "Filters" }
+            val text = listOfNotNull(state.maxPrice?.let { txf("Up to {0}", euros(it)) }, tx("No hype").takeIf { state.hideHyped }).joinToString(" · ").ifEmpty { tx("Filters") }
             Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(18.dp)) },
@@ -119,11 +121,11 @@ fun PriceSheet(state: UiState, onApply: (Double?, Boolean) -> Unit, onDismiss: (
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheet, containerColor = c.surfaceContainerHigh) {
         Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
-            Text("Price per share", style = MaterialTheme.typography.titleMedium, fontFamily = Display, fontWeight = FontWeight.Bold)
+            Text(tx("Price per share"), style = MaterialTheme.typography.titleMedium, fontFamily = Display, fontWeight = FontWeight.Bold)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("1 €", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 Text(
-                    if (draft == null) "Any price" else "up to ${euros(draft)}",
+                    if (draft == null) tx("Any price") else txf("up to {0}", euros(draft)),
                     style = MaterialTheme.typography.titleSmall,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.weight(1f),
@@ -153,7 +155,7 @@ fun PriceSheet(state: UiState, onApply: (Double?, Boolean) -> Unit, onDismiss: (
                 VibeChip(selected = draft == null, onClick = { pos = STOPS.size.toFloat() }, label = "Any")
             }
             Text(
-                "Only for buying whole shares. Savings plans at Trade Republic and Scalable buy parts of a share, so any price works there.",
+                tx("Only for buying whole shares. Savings plans at Trade Republic and Scalable buy parts of a share, so any price works there."),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = 12.dp),
@@ -162,13 +164,13 @@ fun PriceSheet(state: UiState, onApply: (Double?, Boolean) -> Unit, onDismiss: (
             Row(Modifier.fillMaxWidth().clickable { hideHyped = !hideHyped }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Whatshot, null, Modifier.size(20.dp), tint = HypeHot)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text("Hide hyped stocks", style = MaterialTheme.typography.titleSmall)
-                    Text("Hype check 60 % or more, from the price signs", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(tx("Hide hyped stocks"), style = MaterialTheme.typography.titleSmall)
+                    Text(tx("Hype check 60 % or more, from the price signs"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 }
                 Switch(checked = hideHyped, onCheckedChange = { hideHyped = it })
             }
             Button(onClick = { onApply(draft, hideHyped) }, modifier = Modifier.fillMaxWidth().padding(top = 14.dp).height(48.dp)) {
-                Text("Show ${String.format(Locale.US, "%,d", matching)}", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(txf("Show {0}", String.format(com.vibestocks.core.Lang.locale, "%,d", matching)), fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }
@@ -183,19 +185,19 @@ fun FractionHint(maxPrice: Double, onShowAll: () -> Unit, onGotIt: () -> Unit, m
             Icon(Icons.Default.Info, null, tint = c.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Saving monthly? Price doesn't matter there.", style = MaterialTheme.typography.titleSmall)
+                Text(tx("Saving monthly? Price doesn't matter there."), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Savings plans at Trade Republic and Scalable buy parts of a share, so ${euros(maxPrice)} a month also goes into a 1,000 € share.",
+                    txf("Savings plans at Trade Republic and Scalable buy parts of a share, so {0} a month also goes into a 1,000 € share.", euros(maxPrice)),
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
                 Row {
                     TextButton(onClick = onShowAll, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) {
-                        Text("Show all prices", fontWeight = FontWeight.Bold)
+                        Text(tx("Show all prices"), fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(16.dp))
-                    TextButton(onClick = onGotIt) { Text("Got it", color = c.onSurfaceVariant, fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onGotIt) { Text(tx("Got it"), color = c.onSurfaceVariant, fontWeight = FontWeight.Bold) }
                 }
             }
         }

@@ -2,6 +2,8 @@
 
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -52,13 +54,13 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
+private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", com.vibestocks.core.Lang.locale)
 private fun day(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).format(monthYear)
 private fun year(epochDay: Long): String = LocalDate.ofEpochDay(epochDay).year.toString()
 
 /** "back in 2.5 y", or how long it has been below its high so far. */
 private fun wayBack(e: CrashTest.Episode, lastDay: Long): String =
-    if (e.recovered) "back in " + months(e.monthsBelow(lastDay)) else "not back yet, " + months(e.monthsBelow(lastDay))
+    if (e.recovered) tx("back in ") + months(e.monthsBelow(lastDay)) else tx("not back yet, ") + months(e.monthsBelow(lastDay))
 
 /** Filled line of how far the price was below its last high over time. */
 @Composable
@@ -97,11 +99,11 @@ fun CrashCard(monthly: List<PricePoint>, onOpen: () -> Unit) {
         UnderwaterChart(monthly, Negative, 48.dp)
         Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp)) {
             Text(year(firstDay), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-            Text("Distance below the last high", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(tx("Distance below the last high"), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, textAlign = TextAlign.Center)
             Text(year(lastDay), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
         }
         if (episodes.isEmpty()) {
-            Text("It never fell ${pct(CrashTest.MIN_DEPTH, 0)} or more from a high.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            Text(txf("It never fell {0} or more from a high.", pct(CrashTest.MIN_DEPTH, 0)), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             return@Column
         }
         // The four deepest, in the order they happened.
@@ -117,7 +119,7 @@ fun CrashCard(monthly: List<PricePoint>, onOpen: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (episodes.size > shown.size) "See all ${episodes.size} crashes" else "See every crash",
+                if (episodes.size > shown.size) txf("See all {0} crashes", episodes.size) else tx("See every crash"),
                 Modifier.weight(1f),
                 color = c.primary,
                 fontWeight = FontWeight.SemiBold,
@@ -147,9 +149,9 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             ScreenTitle(
-                "Crash test",
-                row.asset.name + " · every crisis",
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                tx("Crash test"),
+                row.asset.name + tx(" · every crisis"),
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tx("Back")) } },
             )
         },
     ) { pad ->
@@ -165,11 +167,11 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            if (episodes.isEmpty()) "0" else "${episodes.count { it.recovered }} of ${episodes.size}",
+                            if (episodes.isEmpty()) "0" else txf("{0} of {1}", episodes.count { it.recovered }, episodes.size),
                             fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 38.sp, color = cardInk,
                         )
                         Text(
-                            if (episodes.isEmpty()) "crashes of ${pct(CrashTest.MIN_DEPTH, 0)} or more" else "crashes fully recovered",
+                            if (episodes.isEmpty()) txf("crashes of {0} or more", pct(CrashTest.MIN_DEPTH, 0)) else tx("crashes fully recovered"),
                             Modifier.padding(start = 10.dp, bottom = 8.dp),
                             style = MaterialTheme.typography.bodyMedium,
                             color = cardMute,
@@ -179,7 +181,7 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
                     UnderwaterChart(monthly, Color(0xFFFF8A7A), 96.dp)
                     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
                         Text(year(firstDay), style = MaterialTheme.typography.labelSmall, color = cardMute)
-                        Text("Distance below the last high", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = cardMute, textAlign = TextAlign.Center)
+                        Text(tx("Distance below the last high"), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = cardMute, textAlign = TextAlign.Center)
                         Text(year(lastDay), style = MaterialTheme.typography.labelSmall, color = cardMute)
                     }
                 }
@@ -191,8 +193,8 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
                         // Wraps onto a second line at large text instead of cutting "Time to recover".
                         FlowRow(Modifier.padding(top = 12.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Legend(Negative, row.asset.symbol.substringBefore('.'))
-                            if (benchFalls.any { it != null }) Legend(benchColor, "MSCI World")
-                            Legend(backColor, "Time to recover")
+                            if (benchFalls.any { it != null }) Legend(benchColor, tx("MSCI World"))
+                            Legend(backColor, tx("Time to recover"))
                         }
                         episodes.forEachIndexed { i, e ->
                             HorizontalDivider()
@@ -200,15 +202,15 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(CrashTest.name(e), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        day(e.peakDay) + " to " + (e.recoveryDay?.let(::day) ?: "today"),
+                                        day(e.peakDay) + tx(" to ") + (e.recoveryDay?.let(::day) ?: "today"),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = c.onSurfaceVariant,
                                     )
                                 }
                                 BarLine("Drop", (-e.depth).toFloat(), Negative, pct(e.depth, 0))
-                                benchFalls[i]?.let { BarLine("MSCI World", (-it).toFloat(), benchColor, pct(it, 0)) }
+                                benchFalls[i]?.let { BarLine(tx("MSCI World"), (-it).toFloat(), benchColor, pct(it, 0)) }
                                 BarLine(
-                                    if (e.recovered) "Back in" else "Below for",
+                                    if (e.recovered) tx("Back in") else tx("Below for"),
                                     e.monthsBelow(lastDay).toFloat() / longest,
                                     backColor,
                                     months(e.monthsBelow(lastDay)),
@@ -219,9 +221,9 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
                 }
             }
             Text(
-                "A crash is a fall of ${pct(CrashTest.MIN_DEPTH, 0)} or more from a high, on monthly closes with dividends reinvested. " +
-                    (if (benchFalls.any { it != null }) "MSCI World is the deepest fall of the iShares Core MSCI World ETF (in EUR) over the same months. " else "") +
-                    "The past does not predict the future.",
+                txf("A crash is a fall of {0} or more from a high, on monthly closes with dividends reinvested. ", pct(CrashTest.MIN_DEPTH, 0)) +
+                    (if (benchFalls.any { it != null }) tx("MSCI World is the deepest fall of the iShares Core MSCI World ETF (in EUR) over the same months. ") else "") +
+                    tx("The past does not predict the future."),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
             )

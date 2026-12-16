@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,25 +105,25 @@ internal fun ConsentCard(declined: Boolean, onAnswer: (Boolean) -> Unit) {
         if (declined) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Off: you said Not now to Yahoo's cookies, which this data needs.",
+                    tx("Off: you said Not now to Yahoo's cookies, which this data needs."),
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { onAnswer(true) }) { Text("Accept") }
+                TextButton(onClick = { onAnswer(true) }) { Text(tx("Accept")) }
             }
             return@Column
         }
-        Text("Analysts and earnings need Yahoo's OK", style = MaterialTheme.typography.titleSmall)
+        Text(tx("Analysts and earnings need Yahoo's OK"), style = MaterialTheme.typography.titleSmall)
         Text(
-            "Yahoo asks you to accept cookies before it shares this data. VibeStocks only uses them to load these sections; nothing about you is sent.",
+            tx("Yahoo asks you to accept cookies before it shares this data. VibeStocks only uses them to load these sections; nothing about you is sent."),
             style = MaterialTheme.typography.bodyMedium,
             color = c.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.weight(1f)) { Text("Not now") }
-            Button(onClick = { onAnswer(true) }, modifier = Modifier.weight(1f)) { Text("Accept") }
+            OutlinedButton(onClick = { onAnswer(false) }, modifier = Modifier.weight(1f)) { Text(tx("Not now")) }
+            Button(onClick = { onAnswer(true) }, modifier = Modifier.weight(1f)) { Text(tx("Accept")) }
         }
     }
 }
@@ -138,15 +140,15 @@ internal fun LoadNote(loading: Boolean, error: String?, what: String, onRetry: (
     ) {
         if (loading) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-            Text("Loading $what…", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
+            Text(txf("Loading {0}…", what), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
         } else {
             Text(
-                "$what didn't load${error?.let { " ($it)" } ?: ""}. Yahoo may be busy or changed something.",
+                txf("{0} didn't load{1}. Yahoo may be busy or changed something.", what, error?.let { " (${it})" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onRetry) { Text("Try again") }
+            TextButton(onClick = onRetry) { Text(tx("Try again")) }
         }
     }
 }
@@ -161,7 +163,7 @@ internal fun AnalystsCard(a: Analysts) {
         if (n != null) {
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(a.mood ?: "", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.weight(1f))
-                Text("${a.opinions ?: n.total} analysts", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                Text(txf("{0} analysts", a.opinions ?: n.total), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
             Row(Modifier.padding(top = 8.dp, bottom = 6.dp).fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (n.buys > 0) Box(Modifier.weight(n.buys.toFloat()).fillMaxSize().background(Positive))
@@ -169,17 +171,17 @@ internal fun AnalystsCard(a: Analysts) {
                 if (n.sells > 0) Box(Modifier.weight(n.sells.toFloat()).fillMaxSize().background(Negative))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Legend(Positive, "Buy ${n.buys}")
-                Legend(Grey, "Hold ${n.hold}")
-                Legend(Negative, "Sell ${n.sells}")
+                Legend(Positive, txf("Buy {0}", n.buys))
+                Legend(Grey, txf("Hold {0}", n.hold))
+                Legend(Negative, txf("Sell {0}", n.sells))
             }
         }
         val mean = a.targetMean
         if (mean != null) {
             val cur = a.currency.orEmpty()
             Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.Bottom) {
-                Text("Average 12-month target", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Text("${num(mean)} $cur", fontWeight = FontWeight.Bold)
+                Text(tx("Average 12-month target"), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                Text("${num(mean)} ${cur}", fontWeight = FontWeight.Bold)
                 a.price?.takeIf { it > 0 }?.let { p ->
                     val up = mean / p - 1
                     Text("  " + pct(up, 0, signed = true), fontWeight = FontWeight.Bold, color = if (up >= 0) Positive else Negative)
@@ -198,9 +200,9 @@ internal fun AnalystsCard(a: Analysts) {
                     drawLine(pc, Offset(pos(mean) * size.width, 0f), Offset(pos(mean) * size.width, size.height), strokeWidth = 3.dp.toPx())
                 }
                 Row(Modifier.fillMaxWidth()) {
-                    Text("Lowest ${num(lo)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    if (p != null) Text("Today ${num(p)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
-                    Text("  Highest ${num(hi)}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    Text(txf("Lowest {0}", num(lo)), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    if (p != null) Text(txf("Today {0}", num(p)), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    Text(txf("  Highest {0}", num(hi)), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                 }
             }
         }
@@ -209,12 +211,12 @@ internal fun AnalystsCard(a: Analysts) {
             var open by rememberSaveable { mutableStateOf(false) }
             HorizontalDivider(Modifier.padding(top = 14.dp))
             Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Mood and latest changes", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(tx("Mood and latest changes"), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 a.buyChange?.takeIf { it != 0 }?.let {
-                    Text("  · ${if (it > 0) "$it more" else "${-it} fewer"} Buy${if (abs(it) == 1) "" else "s"}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(txf("  · {0} Buy{1}", if (it > 0) txf("{0} more", it) else txf("{0} fewer", -it), if (abs(it) == 1) "" else "s"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 }
                 Spacer(Modifier.weight(1f))
-                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Fold" else "Open")
+                Icon(if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore, if (open) "Fold" else tx("Open"))
             }
             if (open) {
                 val months = a.counts.filter { it.total > 0 }.sortedByDescending { it.monthsAgo }
@@ -222,14 +224,14 @@ internal fun AnalystsCard(a: Analysts) {
                     val maxBuys = months.maxOf { it.buys }.coerceAtLeast(1)
                     val minBuys = months.minOf { it.buys }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(bottom = 8.dp)) {
-                        Text("Buy ratings per month", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        Text(tx("Buy ratings per month"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
                         months.forEach { m ->
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("${m.buys}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 // Bars start a little below the smallest month, so small changes still show.
                                 val h = 10 + 26 * (m.buys - minBuys + 1) / (maxBuys - minBuys + 1)
                                 Box(Modifier.width(22.dp).height(h.dp).clip(RoundedCornerShape(5.dp)).background(Positive))
-                                Text(LocalDate.now().minusMonths(m.monthsAgo.toLong()).format(DateTimeFormatter.ofPattern("MMM", Locale.US)), fontSize = 11.sp, color = c.onSurfaceVariant)
+                                Text(LocalDate.now().minusMonths(m.monthsAgo.toLong()).format(DateTimeFormatter.ofPattern("MMM", com.vibestocks.core.Lang.locale)), fontSize = 11.sp, color = c.onSurfaceVariant)
                             }
                         }
                     }
@@ -241,18 +243,18 @@ internal fun AnalystsCard(a: Analysts) {
                             buildString {
                                 append(ch.firm); append(" · "); append(ch.toGrade.ifBlank { "rating" })
                                 when (ch.action) {
-                                    "up" -> append(", up from ${ch.fromGrade ?: "lower"}")
-                                    "down" -> append(", down from ${ch.fromGrade ?: "higher"}")
-                                    "init" -> append(", started covering")
-                                    else -> append(", kept")
+                                    "up" -> append(txf(", up from {0}", ch.fromGrade ?: "lower"))
+                                    "down" -> append(txf(", down from {0}", ch.fromGrade ?: "higher"))
+                                    "init" -> append(tx(", started covering"))
+                                    else -> append(tx(", kept"))
                                 }
                                 ch.target?.let { t ->
                                     val prior = ch.priorTarget
                                     append(
                                         when {
-                                            prior == null || prior == t -> ", target ${num(t)}"
-                                            t > prior -> ", target raised to ${num(t)}"
-                                            else -> ", target cut to ${num(t)}"
+                                            prior == null || prior == t -> txf(", target {0}", num(t))
+                                            t > prior -> txf(", target raised to {0}", num(t))
+                                            else -> txf(", target cut to {0}", num(t))
                                         },
                                     )
                                 }
@@ -266,7 +268,7 @@ internal fun AnalystsCard(a: Analysts) {
             }
         }
         Text(
-            "Targets are guesses for the next 12 months and often miss. This is what analysts say, not advice.",
+            tx("Targets are guesses for the next 12 months and often miss. This is what analysts say, not advice."),
             style = MaterialTheme.typography.bodySmall,
             color = c.onSurfaceVariant,
             modifier = Modifier.padding(top = 10.dp),
@@ -295,24 +297,24 @@ internal fun EarningsCard(e: Earnings, companyName: String, showNext: Boolean = 
                     Icon(Icons.Default.CalendarMonth, null, tint = c.onPrimaryContainer)
                 }
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text("Next results", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(tx("Next results"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     Text(date(next, "EEE d MMM yyyy"), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    if (e.nextEstimated) Text("Estimated from past dates", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    if (e.nextEstimated) Text(tx("Estimated from past dates"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 }
             }
         }
         if (e.past.isNotEmpty() || e.coming.isNotEmpty()) {
             Text(
-                "Profit per share${e.currency?.let { " in $it" } ?: ""}, last ${e.past.size} and next ${e.coming.size} quarters",
+                txf("Profit per share{0}, last {1} and next {2} quarters", e.currency?.let { txf(" in {0}", it) } ?: "", e.past.size, e.coming.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
                 modifier = Modifier.padding(top = 14.dp),
             )
             EpsChart(e)
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 2.dp)) {
-                Legend(Grey, "Expected")
+                Legend(Grey, tx("Expected"))
                 Legend(Positive, "Beat")
-                Legend(Negative, "Missed")
+                Legend(Negative, tx("Missed"))
             }
             // The exact numbers under the chart, newest first.
             Column(Modifier.padding(top = 8.dp)) {
@@ -321,12 +323,12 @@ internal fun EarningsCard(e: Earnings, companyName: String, showNext: Boolean = 
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         Text(InsightsParser.quarterLabel(q.end), style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(64.dp))
                         if (q.actual != null) {
-                            Text("expected ${q.expected?.let(::num) ?: "–"} → ", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                            Text(txf("expected {0} → ", q.expected?.let(::num) ?: "–"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
                             Text(num(q.actual!!), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
                             q.surprise?.let { s -> Text("  " + pct(s, 0, signed = true), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = if (s >= 0) Positive else Negative) }
                         } else {
                             Text(
-                                "expected ${q.expected?.let(::num) ?: "–"}" + (q.revenueExpected?.let { " · sales ${big(it)}" } ?: ""),
+                                txf("expected {0}", q.expected?.let(::num) ?: "–") + (q.revenueExpected?.let { txf(" · sales {0}", big(it)) } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = c.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
@@ -338,11 +340,11 @@ internal fun EarningsCard(e: Earnings, companyName: String, showNext: Boolean = 
             }
         }
         if (e.years.isNotEmpty()) {
-            Text("Analysts' forecast for the full business year", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            Text(tx("Analysts' forecast for the full business year"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 e.years.forEach { y ->
                     Column(Modifier.weight(1f).background(c.surface, RoundedCornerShape(12.dp)).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Year to ${LocalDate.ofEpochDay(y.end).format(DateTimeFormatter.ofPattern("MMM yyyy", Locale.US))}", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                        Text(txf("Year to {0}", LocalDate.ofEpochDay(y.end).format(DateTimeFormatter.ofPattern("MMM yyyy", com.vibestocks.core.Lang.locale))), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                         Row {
                             Text(y.eps?.let { num(it) + " " + (e.currency ?: "") } ?: "–", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             y.growth?.let { g -> Text("  " + pct(g, 0, signed = true), fontWeight = FontWeight.Bold, fontSize = 13.sp, color = if (g >= 0) Positive else Negative) }
@@ -353,12 +355,12 @@ internal fun EarningsCard(e: Earnings, companyName: String, showNext: Boolean = 
         }
         Row(
             Modifier.padding(top = 12.dp).clip(RoundedCornerShape(8.dp)).clickable {
-                runCatching { uri.openUri("https://www.google.com/search?q=" + java.net.URLEncoder.encode("$companyName investor relations earnings call", "UTF-8")) }
+                runCatching { uri.openUri("https://www.google.com/search?q=" + java.net.URLEncoder.encode(txf("{0} investor relations earnings call", companyName), "UTF-8")) }
             }.padding(vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp), tint = c.primary)
-            Text("Find the earnings call on $companyName's investor page", color = c.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+            Text(txf("Find the earnings call on {0}'s investor page", companyName), color = c.primary, fontWeight = FontWeight.SemiBold, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
         }
     }
 }
@@ -408,15 +410,15 @@ internal fun NewsCard(
             Segmented(listOf(false, true), german, label = { if (it) "DE" else "EN" }, onPick = onGerman, height = 28.dp)
         }
         Text(
-            if (german) "German headlines from Google News, found by name" else "English headlines from Yahoo Finance",
+            if (german) tx("German headlines from Google News, found by name") else tx("English headlines from Yahoo Finance"),
             style = MaterialTheme.typography.labelSmall,
             color = c.onSurfaceVariant,
             modifier = Modifier.padding(top = 6.dp, bottom = 4.dp),
         )
         when {
-            news == null || (news.loading && news.items.isEmpty()) -> LoadNote(true, null, "Headlines", onRetry)
-            news.error != null -> LoadNote(false, news.error, "Headlines", onRetry)
-            news.items.isEmpty() -> Text("No recent headlines.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            news == null || (news.loading && news.items.isEmpty()) -> LoadNote(true, null, tx("Headlines"), onRetry)
+            news.error != null -> LoadNote(false, news.error, tx("Headlines"), onRetry)
+            news.items.isEmpty() -> Text(tx("No recent headlines."), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             else -> {
                 val items = news.items.filter { it.link !in exclude }
                 val shown = if (all) items else items.take(4)
@@ -424,8 +426,8 @@ internal fun NewsCard(
                     if (i > 0) HorizontalDivider()
                     TaggedHeadline(h, h.epochSec?.let(::ago)) { runCatching { uri.openUri(h.link) } }
                 }
-                if (items.size > 4) TextButton(onClick = { all = !all }) { Text(if (all) "Show fewer" else "All ${items.size} headlines") }
-                Text("Tags and good or bad are read from the words in each headline, so they can be wrong.", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                if (items.size > 4) TextButton(onClick = { all = !all }) { Text(if (all) tx("Show fewer") else txf("All {0} headlines", items.size)) }
+                Text(tx("Tags and good or bad are read from the words in each headline, so they can be wrong."), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
         }
     }
@@ -440,7 +442,7 @@ internal fun TrendCard(daily: List<PricePoint>, benchmark: List<PricePoint>?) {
     val c = MaterialTheme.colorScheme
     var short by rememberSaveable { mutableStateOf(false) }
     Column {
-        if (st != null) Segmented(listOf(false, true), short, label = { if (it) "Short term" else "Long term" }, onPick = { short = it }, height = 34.dp)
+        if (st != null) Segmented(listOf(false, true), short, label = { if (it) tx("Short term") else tx("Long term") }, onPick = { short = it }, height = 34.dp)
         Spacer(Modifier.height(10.dp))
         if (!short || st == null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -450,7 +452,7 @@ internal fun TrendCard(daily: List<PricePoint>, benchmark: List<PricePoint>?) {
                     color = if (up) c.onPrimaryContainer else c.onErrorContainer,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (up) c.primaryContainer else c.errorContainer).padding(horizontal = 8.dp, vertical = 2.dp),
                 )
-                Text("  ${pct(abs(lt.vsAverage), 0)} ${if (up) "above" else "below"} its 200-day average", style = MaterialTheme.typography.bodyMedium)
+                Text(txf("  {0} {1} its 200-day average", pct(abs(lt.vsAverage), 0), if (up) "above" else "below"), style = MaterialTheme.typography.bodyMedium)
             }
             val line = Positive
             Canvas(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(90.dp)) {
@@ -465,21 +467,21 @@ internal fun TrendCard(daily: List<PricePoint>, benchmark: List<PricePoint>?) {
                 drawPath(pr, line, style = Stroke(2.dp.toPx()))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Legend(Positive, "Price, 1 year")
-                Legend(Grey, "200-day average")
+                Legend(Positive, tx("Price, 1 year"))
+                Legend(Grey, tx("200-day average"))
             }
-            lt.year?.let { Kv2("Last 12 months", pct(it, 0, signed = true), if (it >= 0) Positive else Negative) }
-            lt.benchmarkYear?.let { Kv2("MSCI World, same time", pct(it, 0, signed = true), null) }
+            lt.year?.let { Kv2(tx("Last 12 months"), pct(it, 0, signed = true), if (it >= 0) Positive else Negative) }
+            lt.benchmarkYear?.let { Kv2(tx("MSCI World, same time"), pct(it, 0, signed = true), null) }
             Text(
-                "A slow signal for the big picture, from the prices the app already has. Not a timing tool.",
+                tx("A slow signal for the big picture, from the prices the app already has. Not a timing tool."),
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
             )
         } else {
             Text(st.label, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text("Strong sell", fontSize = 11.sp, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
-                Text("Neutral", fontSize = 11.sp, color = c.onSurfaceVariant)
-                Text("Strong buy", fontSize = 11.sp, color = c.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                Text(tx("Strong sell"), fontSize = 11.sp, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                Text(tx("Neutral"), fontSize = 11.sp, color = c.onSurfaceVariant)
+                Text(tx("Strong buy"), fontSize = 11.sp, color = c.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
             val neg = Negative; val pos = Positive; val mark = c.onSurface
             Canvas(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(20.dp)) {
@@ -488,10 +490,10 @@ internal fun TrendCard(daily: List<PricePoint>, benchmark: List<PricePoint>?) {
                 val x = (st.pressure * size.width).toFloat()
                 drawLine(mark, Offset(x, 0f), Offset(x, size.height), strokeWidth = 4.dp.toPx())
             }
-            Kv2("Last 5 days", pct(st.fiveDays, 1, signed = true), if (st.fiveDays >= 0) Positive else Negative)
-            Kv2("RSI (14 days)", String.format(Locale.US, "%.0f", st.rsi), null)
+            Kv2(tx("Last 5 days"), pct(st.fiveDays, 1, signed = true), if (st.fiveDays >= 0) Positive else Negative)
+            Kv2(tx("RSI (14 days)"), String.format(com.vibestocks.core.Lang.locale, "%.0f", st.rsi), null)
             Text(
-                "RSI over 70 means it rose fast lately, under 30 that it fell fast. Short-term signals flip every few days: use them to understand a move, not to time buying and selling.",
+                tx("RSI over 70 means it rose fast lately, under 30 that it fell fast. Short-term signals flip every few days: use them to understand a move, not to time buying and selling."),
                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
             )
         }
@@ -513,12 +515,12 @@ internal fun InsideCard(h: Holdings, onSeeAll: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column {
         Text(
-            if (h.complete) "Biggest 5 of ${h.count ?: h.top.size} holdings" else "Biggest 5 holdings",
+            if (h.complete) txf("Biggest 5 of {0} holdings", h.count ?: h.top.size) else tx("Biggest 5 holdings"),
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
         )
         val max = h.top.maxOfOrNull { it.weight } ?: 1.0
         h.top.take(5).forEachIndexed { i, x -> HoldingRow(i, x, max) }
-        TextButton(onClick = onSeeAll) { Text("See what's inside") }
+        TextButton(onClick = onSeeAll) { Text(tx("See what's inside")) }
     }
 }
 
@@ -547,37 +549,37 @@ fun WhatsInsideScreen(name: String, isin: String?, h: Holdings, onBack: () -> Un
         TopAppBar(
             title = {
                 Column {
-                    Text("What's inside", fontFamily = Display, fontWeight = FontWeight.Bold)
-                    Text(name + (h.count?.let { " · $it holdings" } ?: ""), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tx("What's inside"), fontFamily = Display, fontWeight = FontWeight.Bold)
+                    Text(name + (h.count?.let { txf(" · {0} holdings", it) } ?: ""), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tx("Back")) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = c.background),
         )
     }) { pad ->
         Column(Modifier.padding(pad).padding(horizontal = 16.dp)) {
-            Segmented(listOf(0, 1, 2), tab, label = { listOf("Companies", "Countries", "Sectors")[it] }, onPick = { tab = it }, height = 36.dp)
+            Segmented(listOf(0, 1, 2), tab, label = { listOf(tx("Companies"), tx("Countries"), tx("Sectors"))[it] }, onPick = { tab = it }, height = 36.dp)
             Spacer(Modifier.height(10.dp))
             when (tab) {
                 0 -> {
-                    if (h.complete) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text("Search ${h.top.size} companies") })
+                    if (h.complete) OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text(txf("Search {0} companies", h.top.size)) })
                     val list = h.top.filter { query.isBlank() || it.name.contains(query, true) || it.symbol?.contains(query, true) == true }
                     val max = h.top.maxOfOrNull { it.weight } ?: 1.0
                     LazyColumn(Modifier.weight(1f)) {
-                        itemsIndexed(list, key = { i, x -> "$i ${x.name}" }) { _, x -> HoldingRow(h.top.indexOf(x), x, max); HorizontalDivider() }
+                        itemsIndexed(list, key = { i, x -> "${i} ${x.name}" }) { _, x -> HoldingRow(h.top.indexOf(x), x, max); HorizontalDivider() }
                         if (!h.complete) item {
                             Text(
-                                "Yahoo lists the biggest ${h.top.size} holdings only. The fund company publishes the full list:",
+                                txf("Yahoo lists the biggest {0} holdings only. The fund company publishes the full list:", h.top.size),
                                 style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
                             )
                             TextButton(onClick = {
-                                runCatching { uri.openUri("https://www.google.com/search?q=" + java.net.URLEncoder.encode("${isin ?: name} holdings", "UTF-8")) }
-                            }) { Text("Find every holding of this fund") }
+                                runCatching { uri.openUri("https://www.google.com/search?q=" + java.net.URLEncoder.encode(txf("{0} holdings", isin ?: name), "UTF-8")) }
+                            }) { Text(tx("Find every holding of this fund")) }
                         }
                     }
                 }
-                1 -> WeightList(h.countries, "No country split for this fund from Yahoo yet. The fund company's page has it.")
-                else -> WeightList(h.sectors, "No sector split for this fund.")
+                1 -> WeightList(h.countries, tx("No country split for this fund from Yahoo yet. The fund company's page has it."))
+                else -> WeightList(h.sectors, tx("No sector split for this fund."))
             }
         }
     }
@@ -609,9 +611,9 @@ fun ResultsTag(epochDay: Long, modifier: Modifier = Modifier) {
     if (epochDay < today || epochDay > today + 56) return
     val c = MaterialTheme.colorScheme
     val text = when (epochDay - today) {
-        0L -> "Results today"
-        1L -> "Results tomorrow"
-        else -> "Results " + LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
+        0L -> tx("Results today")
+        1L -> tx("Results tomorrow")
+        else -> tx("Results ") + LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale))
     }
     Row(
         modifier.clip(RoundedCornerShape(6.dp)).background(c.secondaryContainer).padding(horizontal = 6.dp, vertical = 1.dp),
@@ -624,24 +626,24 @@ fun ResultsTag(epochDay: Long, modifier: Modifier = Modifier) {
 
 // ---------- formatting ----------
 
-private fun num(v: Double): String = if (abs(v) >= 1000) String.format(Locale.US, "%,.0f", v) else String.format(Locale.US, "%.2f", v)
+private fun num(v: Double): String = if (abs(v) >= 1000) String.format(com.vibestocks.core.Lang.locale, "%,.0f", v) else String.format(com.vibestocks.core.Lang.locale, "%.2f", v)
 
 private fun big(v: Double): String = when {
-    abs(v) >= 1e9 -> String.format(Locale.US, "%.1f bn", v / 1e9)
-    abs(v) >= 1e6 -> String.format(Locale.US, "%.0f m", v / 1e6)
-    else -> String.format(Locale.US, "%,.0f", v)
+    abs(v) >= 1e9 -> String.format(com.vibestocks.core.Lang.locale, tx("%.1f bn"), v / 1e9)
+    abs(v) >= 1e6 -> String.format(com.vibestocks.core.Lang.locale, "%.0f m", v / 1e6)
+    else -> String.format(com.vibestocks.core.Lang.locale, "%,.0f", v)
 }
 
 private fun date(epochSec: Long, pattern: String): String =
-    Instant.ofEpochSecond(epochSec).atZone(ZoneId.of("UTC")).toLocalDate().format(DateTimeFormatter.ofPattern(pattern, Locale.US))
+    Instant.ofEpochSecond(epochSec).atZone(ZoneId.of("UTC")).toLocalDate().format(DateTimeFormatter.ofPattern(pattern, com.vibestocks.core.Lang.locale))
 
 private fun ago(epochSec: Long): String {
     val m = (System.currentTimeMillis() / 1000 - epochSec) / 60
     return when {
-        m < 1 -> "just now"
-        m < 60 -> "$m min ago"
-        m < 48 * 60 -> "${m / 60} h ago"
-        else -> "${m / 1440} d ago"
+        m < 1 -> tx("just now")
+        m < 60 -> txf("{0} min ago", m)
+        m < 48 * 60 -> txf("{0} h ago", m / 60)
+        else -> txf("{0} d ago", m / 1440)
     }
 }
 

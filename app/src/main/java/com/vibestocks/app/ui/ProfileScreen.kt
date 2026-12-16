@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -74,7 +76,7 @@ private val YEARS = listOf(1, 3, 5, 10, 20)
 
 const val NOT_ADVICE = "Not financial advice. VibeStocks shows past prices and rough estimates, not a recommendation to buy anything. You decide, and you carry the risk."
 
-private fun euro(v: Double) = String.format(Locale.US, "%,.0f €", v)
+private fun euro(v: Double) = String.format(com.vibestocks.core.Lang.locale, "%,.0f €", v)
 
 /** What the profile needs from one fund or share: name and swing from the app's own numbers. */
 private data class Fund(val symbol: String, val name: String, val vol: Double, val drop: Double)
@@ -136,7 +138,7 @@ fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice:
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("How much", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    Text(tx("How much"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     OutlinedTextField(
                         amountText, { amountText = it.filter(Char::isDigit).take(7) },
                         singleLine = true,
@@ -146,13 +148,13 @@ fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice:
                         modifier = Modifier.width(150.dp),
                     )
                 }
-                Segmented(listOf(false, true), monthly, label = { if (it) "Every month" else "Once" }, onPick = { monthly = it }, height = 36.dp)
-                Label("For how long")
-                Segmented(YEARS, years, label = { if (it == 1) "1 year" else if (it == 20) "20+ y" else "$it years" }, onPick = { years = it }, height = 36.dp)
-                Label("How much up and down can you take?")
+                Segmented(listOf(false, true), monthly, label = { if (it) tx("Every month") else "Once" }, onPick = { monthly = it }, height = 36.dp)
+                Label(tx("For how long"))
+                Segmented(YEARS, years, label = { if (it == 1) tx("1 year") else if (it == 20) "20+ y" else txf("{0} years", it) }, onPick = { years = it }, height = 36.dp)
+                Label(tx("How much up and down can you take?"))
                 Segmented(Style.entries, style, label = { it.short }, onPick = { style = it }, height = 36.dp)
                 Text(style.about, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                Label("What for")
+                Label(tx("What for"))
                 Segmented(Goal.entries, goal, label = { it.short }, onPick = { goal = it }, height = 36.dp)
                 Text(goal.about, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
@@ -163,25 +165,25 @@ fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice:
             Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Warning, null, tint = Amber, modifier = Modifier.size(20.dp))
                 Text(
-                    "Before you start: emergency money first, nothing is truly safe, spread it out, fees and taxes",
+                    tx("Before you start: emergency money first, nothing is truly safe, spread it out, fees and taxes"),
                     Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodyMedium,
                 )
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Open", tint = c.onSurfaceVariant)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tx("Open"), tint = c.onSurfaceVariant)
             }
         }
         if (years < 5 && style != Style.SAFE) {
-            Warn("Under 5 years, shares can easily be down just when you need the money. For a short time, calmer is usually wiser.")
+            Warn(tx("Under 5 years, shares can easily be down just when you need the money. For a short time, calmer is usually wiser."))
         }
 
         val r = result
         if (amount <= 0) {
-            Text("Enter an amount to see your options.", color = c.onSurfaceVariant)
+            Text(tx("Enter an amount to see your options."), color = c.onSurfaceVariant)
         } else if (r == null || funds.isEmpty()) {
-            Text(if (state.refreshing) "Loading prices…" else "No price data yet.", color = c.onSurfaceVariant)
+            Text(if (state.refreshing) tx("Loading prices…") else tx("No price data yet."), color = c.onSurfaceVariant)
         } else {
             MixCard(r, funds)
-            Text("Other ways", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.padding(top = 6.dp))
-            Text("Calm to risky, one fund or share each. Tap one for its range and risks.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Text(tx("Other ways"), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 19.sp, modifier = Modifier.padding(top = 6.dp))
+            Text(tx("Calm to risky, one fund or share each. Tap one for its range and risks."), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             r.ways.forEach { (w, o) -> funds[w.symbol]?.let { WayCard(w, it, o, r.profile) } }
             if (style == Style.RISKY) BetsCard(onBets)
         }
@@ -194,11 +196,11 @@ fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice:
                 Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text("Before you start", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                Tip("Emergency money first", "Keep 3 to 6 months of living costs on a savings account before you invest. Then a broken car or a lost job never forces you to sell at a bad moment.")
-                Tip("Nothing is truly safe", "Even broad world ETFs fell 30 to 50 % in bad years (2008–09, early 2020). They are only safer if you can wait it out, often for several years. Only invest money you can leave alone.")
-                Tip("Spread it out", "Many companies beat one. A single company can go to zero; a world ETF holds over 1,000 of them. Short-term bets like bought options often expire worthless.")
-                Tip("Fees and taxes", "Savings plans are free at Trade Republic and Scalable; a single order costs about 1 € (see Broker fees in Settings). In Germany gains above 1,000 € a year (2,000 € for couples) are taxed at about 26.4 %. Fill in an exemption order (Freistellungsauftrag) at your broker.")
+                Text(tx("Before you start"), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Tip(tx("Emergency money first"), tx("Keep 3 to 6 months of living costs on a savings account before you invest. Then a broken car or a lost job never forces you to sell at a bad moment."))
+                Tip(tx("Nothing is truly safe"), tx("Even broad world ETFs fell 30 to 50 % in bad years (2008–09, early 2020). They are only safer if you can wait it out, often for several years. Only invest money you can leave alone."))
+                Tip(tx("Spread it out"), tx("Many companies beat one. A single company can go to zero; a world ETF holds over 1,000 of them. Short-term bets like bought options often expire worthless."))
+                Tip(tx("Fees and taxes"), tx("Savings plans are free at Trade Republic and Scalable; a single order costs about 1 € (see Broker fees in Settings). In Germany gains above 1,000 € a year (2,000 € for couples) are taxed at about 26.4 %. Fill in an exemption order (Freistellungsauftrag) at your broker."))
             }
         }
     }
@@ -209,13 +211,13 @@ fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice:
             sheetState = sheet, containerColor = c.surfaceContainerHigh,
         ) {
             Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Before you look: this isn't advice", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                Text("The helper shows ways people invest and how bumpy each has been. It doesn't know your whole situation and doesn't recommend anything.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                Text("Outcome ranges are estimates from past prices. Real results can be better or much worse, and you can lose money.", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                Text(tx("Before you look: this isn't advice"), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                Text(tx("The helper shows ways people invest and how bumpy each has been. It doesn't know your whole situation and doesn't recommend anything."), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                Text(tx("Outcome ranges are estimates from past prices. Real results can be better or much worse, and you can lose money."), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                 Button(onClick = { advice = false; prefs.edit().putBoolean("profile_ok", true).apply() }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text("I understand")
+                    Text(tx("I understand"))
                 }
-                Text("The same note stays at the bottom of the results.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
+                Text(tx("The same note stays at the bottom of the results."), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
         }
     }
@@ -253,8 +255,8 @@ private fun LossChance(o: Outcome?) {
         else -> Positive
     }
     Column(horizontalAlignment = Alignment.End) {
-        Text("$p %", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = col)
-        Text("chance of loss", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${p} %", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = col)
+        Text(tx("chance of loss"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -276,11 +278,11 @@ private fun OutcomeBar(o: Outcome, color: Color) {
     }
     Row(Modifier.fillMaxWidth()) {
         BarLabel("Bad", o.bad, Modifier.weight(1f), TextAlign.Start)
-        BarLabel("Typical", o.typical, Modifier.weight(1f), TextAlign.Center)
-        BarLabel("Good", o.good, Modifier.weight(1f), TextAlign.End)
+        BarLabel(tx("Typical"), o.typical, Modifier.weight(1f), TextAlign.Center)
+        BarLabel(tx("Good"), o.good, Modifier.weight(1f), TextAlign.End)
     }
     Text(
-        "Grey line: the ${euro(o.paid)} you put in. 1 in 10 results end below Bad, 1 in 10 above Good.",
+        txf("Grey line: the {0} you put in. 1 in 10 results end below Bad, 1 in 10 above Good.", euro(o.paid)),
         style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
     )
 }
@@ -304,9 +306,9 @@ private fun MixCard(r: PlanResult, funds: Map<String, Fund>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Explore, null, tint = c.primary, modifier = Modifier.size(22.dp))
                 Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                    Text("A mix that fits ${r.profile.style.label}", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                    Text(txf("A mix that fits {0}", r.profile.style.label), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                     Text(
-                        "${r.parts.size} funds, put back to these shares once a year",
+                        txf("{0} funds, put back to these shares once a year", r.parts.size),
                         style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                     )
                 }
@@ -322,7 +324,7 @@ private fun MixCard(r: PlanResult, funds: Map<String, Fund>) {
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Text(f?.name ?: p.symbol, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            p.symbol + (f?.let { " · deepest past fall " + pct(it.drop, 0) } ?: ""),
+                            p.symbol + (f?.let { tx(" · deepest past fall ") + pct(it.drop, 0) } ?: ""),
                             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant,
                         )
                     }
@@ -332,20 +334,20 @@ private fun MixCard(r: PlanResult, funds: Map<String, Fund>) {
             r.mix?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "What ${euro(it.paid)} could become in ${r.profile.years} ${if (r.profile.years == 1) "year" else "years"}",
+                    txf("What {0} could become in {1} {2}", euro(it.paid), r.profile.years, if (r.profile.years == 1) "year" else "years"),
                     fontWeight = FontWeight.SemiBold,
                 )
                 OutcomeBar(it, Color(0xFF3DDC97))
             }
             Text(
-                "Typical yearly swing about ±${(r.mixSwing * 100).roundToInt()} %",
+                txf("Typical yearly swing about ±{0} %", (r.mixSwing * 100).roundToInt()),
                 style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant,
             )
             if (r.parts.any { it.symbol == InvestPlan.WORLD }) {
-                Warn("Not truly safe: world ETFs fell about 50 % in 2008–09, before this fund's data starts. Safer only if you can wait it out.")
+                Warn(tx("Not truly safe: world ETFs fell about 50 % in 2008–09, before this fund's data starts. Safer only if you can wait it out."))
             }
             if (r.parts.any { it.symbol !in setOf(InvestPlan.WORLD, InvestPlan.TECH, InvestPlan.CASH, InvestPlan.INFLATION_BONDS, InvestPlan.DIVIDEND) }) {
-                Warn("Includes one single company. It can go to zero.")
+                Warn(tx("Includes one single company. It can go to zero."))
             }
         }
     }
@@ -372,22 +374,22 @@ private fun WayCard(w: InvestPlan.Way, f: Fund, o: Outcome?, profile: Profile) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(w.title, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                         if (fits) Text(
-                            "Your style", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer,
+                            tx("Your style"), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.onPrimaryContainer,
                             modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(6.dp)).background(c.primaryContainer).padding(horizontal = 6.dp, vertical = 1.dp),
                         )
                     }
                     Text("${f.name} · ${w.symbol}", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 LossChance(o)
-                Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, if (open) "Fold" else "Open", tint = c.onSurfaceVariant)
+                Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, if (open) "Fold" else tx("Open"), tint = c.onSurfaceVariant)
             }
             if (open) {
                 o?.let { OutcomeBar(it, col) }
                 Row {
-                    Text("Deepest past fall ", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    Text(tx("Deepest past fall "), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     Text(pct(f.drop, 0), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    Text("Yearly swing ", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                    Text(tx("Yearly swing "), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                     Text("±" + pct(f.vol, 0), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 }
                 Warn(w.warning)
@@ -409,14 +411,14 @@ private fun BetsCard(onOpen: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Bolt, null, tint = Negative, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp)) {
-                    Text("Short-term bets", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    Text("Shown because you picked Risky · days to weeks", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(tx("Short-term bets"), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Text(tx("Shown because you picked Risky · days to weeks"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 }
             }
-            BetKind("Lose at most what you put in", Amber, "Shares bought on a short-term signal, bought call or put options, knock-outs and warrants. Bought options often expire worthless.")
-            BetKind("Can lose more than you put in", Negative, "Short selling, selling (writing) options, buying on credit (margin) and futures. In the EU, retail CFD accounts can't go below zero, but most of them lose money.")
-            Text("No outcome range here: short moves can't be estimated from long-term history.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-            Text("See tonight's bets on the Bets tab ›", color = c.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            BetKind(tx("Lose at most what you put in"), Amber, tx("Shares bought on a short-term signal, bought call or put options, knock-outs and warrants. Bought options often expire worthless."))
+            BetKind(tx("Can lose more than you put in"), Negative, tx("Short selling, selling (writing) options, buying on credit (margin) and futures. In the EU, retail CFD accounts can't go below zero, but most of them lose money."))
+            Text(tx("No outcome range here: short moves can't be estimated from long-term history."), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Text(tx("See tonight's bets on the Bets tab ›"), color = c.primary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         }
     }
 }
@@ -434,8 +436,8 @@ private fun BetKind(title: String, color: Color, body: String) {
 fun PlanScreen(state: UiState, startInSavings: Boolean = false, startWithAdvice: Boolean = false, skipAdvice: Boolean = false, startStyle: String? = null, onBets: () -> Unit = {}) {
     var savings by rememberSaveable { mutableStateOf(startInSavings) }
     val header: @Composable () -> Unit = {
-        ScrollingTitle("Plan", if (savings) "What a monthly plan would have become" else "Ways to invest, with their risks", sidePadding = 16.dp)
-        Segmented(listOf(false, true), savings, label = { if (it) "Savings plan" else "My profile" }, onPick = { savings = it })
+        ScrollingTitle(tx("Plan"), if (savings) tx("What a monthly plan would have become") else tx("Ways to invest, with their risks"), sidePadding = 16.dp)
+        Segmented(listOf(false, true), savings, label = { if (it) tx("Savings plan") else tx("My profile") }, onPick = { savings = it })
     }
     if (savings) {
         SavingsScreen(state, header)

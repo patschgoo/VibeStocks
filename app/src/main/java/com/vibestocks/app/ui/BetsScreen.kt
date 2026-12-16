@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -97,26 +99,26 @@ private fun betColors(): BetColors {
     else BetColors(Color(0xFF9A5B00), Color(0xFFFFF1D6), c.error, Color(0xFFFDE3DF), Color(0xFFDDEEFF), Color(0xFF1C5D99), Color(0xFFD9F2E9))
 }
 
-private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH)
-private val DM = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+private val DAY = DateTimeFormatter.ofPattern("EEE d MMM", com.vibestocks.core.Lang.locale)
+private val DM = DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale)
 
 private fun dayText(day: Long, today: Long): String {
     val d = LocalDate.ofEpochDay(day).format(DAY)
     return when (day - today) {
-        0L -> "$d · today"
-        1L -> "$d · tomorrow"
-        in 2..13 -> "$d · in ${day - today} days"
-        -1L -> "$d · yesterday"
+        0L -> txf("{0} · today", d)
+        1L -> "${d} · tomorrow"
+        in 2..13 -> txf("{0} · in {1} days", d, day - today)
+        -1L -> txf("{0} · yesterday", d)
         else -> d
     }
 }
 
 private fun pct(f: Double) = "${(abs(f) * 100).roundToInt()} %"
 private fun signedPct(f: Double) = (if (f >= 0) "+" else "−") + pct(f)
-private fun price(b: Bet) = String.format(Locale.US, if (b.price >= 1000) "%,.2f" else "%.2f", b.price) + " " + b.currency
+private fun price(b: Bet) = String.format(com.vibestocks.core.Lang.locale, if (b.price >= 1000) "%,.2f" else "%.2f", b.price) + " " + b.currency
 
 private fun changeText(b: Bet): String =
-    b.change?.let { c -> b.changeFrom?.let { " · ${signedPct(c)} since ${LocalDate.ofEpochDay(it).format(DM)}" } }.orEmpty()
+    b.change?.let { c -> b.changeFrom?.let { txf(" · {0} since {1}", signedPct(c), LocalDate.ofEpochDay(it).format(DM)) } }.orEmpty()
 
 private fun subLine(b: Bet): String = "${b.symbol} · ${price(b)}${changeText(b)}"
 
@@ -153,10 +155,10 @@ fun BetsScreen(
     val c = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            ScrollingTitle("Bets", "Short-term · high risk", actions = {
-                IconButton(onClick = { vm.refresh() }) { Icon(Icons.Default.Refresh, "Refresh") }
-                IconButton(onClick = { sheet = true }) { Icon(Icons.Default.Tune, "Signal types and notifications") }
-                IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Filled.HelpOutline, "Help") }
+            ScrollingTitle(tx("Bets"), tx("Short-term · high risk"), actions = {
+                IconButton(onClick = { vm.refresh() }) { Icon(Icons.Default.Refresh, tx("Refresh")) }
+                IconButton(onClick = { sheet = true }) { Icon(Icons.Default.Tune, tx("Signal types and notifications")) }
+                IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Filled.HelpOutline, tx("Help")) }
             })
         }
         item {
@@ -174,11 +176,11 @@ fun BetsScreen(
                         val col = if (on) fg else c.onSurfaceVariant
                         // Short title with the count in a small bubble; the line under it may wrap, so nothing is cut.
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            FitText(if (side == BetSide.STAKE) "Stake only" else "Can lose more", Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = col)
+                            FitText(if (side == BetSide.STAKE) tx("Stake only") else tx("Can lose more"), Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = col)
                             Text("${state.count(side)}", Modifier.padding(start = 5.dp).border(1.dp, col, RoundedCornerShape(50)).padding(horizontal = 5.dp),
                                 fontSize = 10.sp, fontWeight = FontWeight.Bold, color = col, maxLines = 1)
                         }
-                        Text(if (side == BetSide.STAKE) "Shares, calls, warrants" else "Short, sell options, margin",
+                        Text(if (side == BetSide.STAKE) tx("Shares, calls, warrants") else tx("Short, sell options, margin"),
                             fontSize = 11.sp, lineHeight = 14.sp, color = col, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
                 }
@@ -190,8 +192,8 @@ fun BetsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Warning, null, tint = if (more) bc.red else bc.amber, modifier = Modifier.size(16.dp).padding(top = 1.dp))
                 Text(
-                    if (more) "Here a loss can be bigger than what you put in. Exception: EU brokers must stop CFD losses at your account balance, so it depends on broker and country."
-                    else "Rough odds from past cases, not advice. A stock can go to zero, and bought options and warrants often expire worthless, but you never lose more than you put in.",
+                    if (more) tx("Here a loss can be bigger than what you put in. Exception: EU brokers must stop CFD losses at your account balance, so it depends on broker and country.")
+                    else tx("Rough odds from past cases, not advice. A stock can go to zero, and bought options and warrants often expire worthless, but you never lose more than you put in."),
                     fontSize = 12.sp, lineHeight = 16.sp, color = if (more) bc.red else bc.amber,
                 )
             }
@@ -206,17 +208,17 @@ fun BetsScreen(
         if (state.file == null) item {
             Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
                 if (state.loading) CircularProgressIndicator()
-                else Text("Couldn't load the bets list${state.error?.let { ": $it" } ?: ""}. Pull the refresh button to try again.", textAlign = TextAlign.Center, color = c.onSurfaceVariant)
+                else Text(txf("Couldn't load the bets list{0}. Pull the refresh button to try again.", state.error?.let { ": ${it}" } ?: ""), textAlign = TextAlign.Center, color = c.onSurfaceVariant)
             }
         } else if (list.isEmpty()) item {
-            Text("Nothing here tonight. Signals come and go; the list is rebuilt every weeknight.", Modifier.padding(24.dp), color = c.onSurfaceVariant, textAlign = TextAlign.Center)
+            Text(tx("Nothing here tonight. Signals come and go; the list is rebuilt every weeknight."), Modifier.padding(24.dp), color = c.onSurfaceVariant, textAlign = TextAlign.Center)
         }
         items(list, key = { it.id }) { b ->
             BetCard(b, starred = b.id in state.starred, today = today, onClick = { openId = b.id }, onStar = { vm.toggleStar(b) })
         }
         state.file?.let { f ->
             item {
-                Text("From the US close of ${LocalDate.ofEpochDay(f.day).format(DAY)}. Rebuilt every weeknight, so nothing here is live. Odds count what happened after similar setups in the past; they are not a forecast and not advice.",
+                Text(txf("From the US close of {0}. Rebuilt every weeknight, so nothing here is live. Odds count what happened after similar setups in the past; they are not a forecast and not advice.", LocalDate.ofEpochDay(f.day).format(DAY)),
                     Modifier.padding(20.dp, 12.dp), fontSize = 11.sp, lineHeight = 15.sp, color = c.onSurfaceVariant)
             }
         }
@@ -238,7 +240,7 @@ private fun Dots(n: Int, color: Color) {
 private fun OddsBar(o: Odds?, noOdds: String?) {
     val c = MaterialTheme.colorScheme
     if (o == null) {
-        Text(noOdds ?: "No track record.", Modifier.padding(top = 8.dp), fontSize = 11.5.sp, color = c.onSurfaceVariant, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
+        Text(noOdds ?: tx("No track record."), Modifier.padding(top = 8.dp), fontSize = 11.5.sp, color = c.onSurfaceVariant, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
         return
     }
     val n = o.n.coerceAtLeast(1).toFloat()
@@ -265,7 +267,7 @@ private fun DateChip(b: Bet, today: Long) {
     Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).background(if (soon) bc.blueBg else MaterialTheme.colorScheme.surfaceContainerHigh).padding(8.dp, 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(Icons.Default.CalendarToday, null, Modifier.size(12.dp), tint = if (soon) bc.blue else MaterialTheme.colorScheme.onSurface)
-        Text("${b.dateLabel ?: "Date"} ${if (b.dateRough) "about " else ""}${dayText(d, today)}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
+        Text("${b.dateLabel ?: "Date"} ${if (b.dateRough) tx("about ") else ""}${dayText(d, today)}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
             color = if (soon) bc.blue else MaterialTheme.colorScheme.onSurface)
     }
 }
@@ -282,7 +284,7 @@ private fun BetCard(b: Bet, starred: Boolean, today: Long, onClick: () -> Unit, 
             // Only the name shares its row with the star and the tag; the price line below gets the full width.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, if (starred) "Unstar" else "Star",
+                Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, if (starred) tx("Unstar") else "Star",
                     tint = if (starred) bc.amber else c.onSurfaceVariant, modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onStar).padding(4.dp))
                 Text(b.betKind?.label ?: b.kind, Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp)).background(if (red) bc.redBg else bc.amberBg).padding(8.dp, 3.dp),
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, color = edge, maxLines = 1)
@@ -293,11 +295,11 @@ private fun BetCard(b: Bet, starred: Boolean, today: Long, onClick: () -> Unit, 
             Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = c.onSurface)) { append(b.whyBold) }; if (b.why.isNotBlank()) append(" " + b.why) },
                 Modifier.padding(top = 7.dp), fontSize = 12.sp, lineHeight = 16.5.sp, color = c.onSurfaceVariant)
             if (red) b.betKind?.let(Bets::cappedWay)?.let { cap ->
-                Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.primary)) { append("Capped way: ") }; append(cap) },
+                Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.primary)) { append(tx("Capped way: ")) }; append(cap) },
                     Modifier.padding(top = 8.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(bc.capBg).padding(9.dp, 6.dp), fontSize = 11.5.sp, lineHeight = 15.sp)
             }
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Strength ", fontSize = 11.sp, color = c.onSurfaceVariant); Dots(b.strength, bc.amber)
+                Text(tx("Strength "), fontSize = 11.sp, color = c.onSurfaceVariant); Dots(b.strength, bc.amber)
                 Spacer(Modifier.weight(1f))
                 Text(Bets.maxLoss(b.side), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = edge)
             }
@@ -317,18 +319,18 @@ private fun BetDetail(b: Bet, starred: Boolean, onStar: () -> Unit, onBack: () -
     val c = MaterialTheme.colorScheme
     val kind = b.betKind
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle("${b.name}", "${kind?.label ?: b.kind} bet · ${if (b.side == BetSide.STAKE) "max loss = stake" else "can lose more"}",
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        ScreenTitle("${b.name}", txf("{0} bet · {1}", kind?.label ?: b.kind, if (b.side == BetSide.STAKE) "max loss = stake" else tx("can lose more")),
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tx("Back")) } },
             actions = { IconButton(onClick = onStar) { Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, "Star", tint = if (starred) bc.amber else c.onSurfaceVariant) } })
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text(price(b), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(b.symbol + changeText(b) + " · Strength ", fontSize = 12.5.sp, color = c.onSurfaceVariant)
+                Text(b.symbol + changeText(b) + tx(" · Strength "), fontSize = 12.5.sp, color = c.onSurfaceVariant)
                 Dots(b.strength, bc.amber)
             }
-            if (b.date != null) { Section("Key date"); DateChip(b, today) }
+            if (b.date != null) { Section(tx("Key date")); DateChip(b, today) }
 
-            Section("Why it's flagged")
+            Section(tx("Why it's flagged"))
             Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(b.whyBold) }; if (b.why.isNotBlank()) append(" " + b.why) }, fontSize = 13.sp, lineHeight = 18.sp)
             b.facts.forEach { f ->
                 Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -337,33 +339,33 @@ private fun BetDetail(b: Bet, starred: Boolean, onStar: () -> Unit, onBack: () -
                     Text(f.source, Modifier.border(1.dp, c.outlineVariant, RoundedCornerShape(6.dp)).padding(5.dp, 1.dp), fontSize = 10.sp, color = c.onSurfaceVariant)
                 }
             }
-            kind?.let { Text("Data: ${it.source} (${it.quality.label})", Modifier.padding(top = 8.dp), fontSize = 11.sp, color = c.onSurfaceVariant) }
+            kind?.let { Text(txf("Data: {0} ({1})", it.source, it.quality.label), Modifier.padding(top = 8.dp), fontSize = 11.sp, color = c.onSurfaceVariant) }
 
             Section("Odds")
             OddsBar(b.odds, b.noOdds)
 
             if (b.pastMoves.isNotEmpty()) {
-                Section("Last ${b.pastMoves.size} results: move over the day")
+                Section(txf("Last {0} results: move over the day", b.pastMoves.size))
                 PastMoves(b.pastMoves, b.impliedMove)
             }
 
             kind?.let { k ->
                 val vol = b.volatility ?: 0.5
                 val t = Payoff.table(k, vol, b.impliedMove)
-                Section("What 100 € could do")
+                Section(tx("What 100 € could do"))
                 PayoffTable(t, b.side)
                 Text(t.note, Modifier.padding(top = 4.dp), fontSize = 11.sp, color = c.onSurfaceVariant)
             }
             if (b.side == BetSide.MORE) kind?.let(Bets::cappedWay)?.let { cap ->
-                Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.primary)) { append("Capped way: ") }; append(cap) },
+                Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = c.primary)) { append(tx("Capped way: ")) }; append(cap) },
                     Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(bc.capBg).padding(12.dp, 9.dp), fontSize = 12.5.sp, lineHeight = 17.sp)
             }
 
-            Section("Costs and taxes")
+            Section(tx("Costs and taxes"))
             listOf(
-                "Order fee about 1 € each way (Trade Republic, Scalable); warrants also lose about 1–2 % in the gap between buy and sell price." +
-                    if (b.side == BetSide.MORE) " A short also pays a borrowing fee every day, often high for hyped names." else "",
-                "In Germany gains are taxed about 26.4 % (25 % plus solidarity surcharge, more with church tax) once your 1,000 € allowance is used up. Losses on shares only offset gains on shares.",
+                tx("Order fee about 1 € each way (Trade Republic, Scalable); warrants also lose about 1–2 % in the gap between buy and sell price.") +
+                    if (b.side == BetSide.MORE) tx(" A short also pays a borrowing fee every day, often high for hyped names.") else "",
+                tx("In Germany gains are taxed about 26.4 % (25 % plus solidarity surcharge, more with church tax) once your 1,000 € allowance is used up. Losses on shares only offset gains on shares."),
             ).forEach { line ->
                 Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     Box(Modifier.padding(top = 6.dp).size(6.dp).clip(CircleShape).background(c.onSurfaceVariant))
@@ -372,12 +374,12 @@ private fun BetDetail(b: Bet, starred: Boolean, onStar: () -> Unit, onBack: () -
             }
 
             b.risk?.let {
-                Section("What could go wrong")
+                Section(tx("What could go wrong"))
                 Text(it, Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (b.side == BetSide.MORE) bc.redBg else bc.amberBg).padding(12.dp, 9.dp),
                     fontSize = 12.5.sp, lineHeight = 17.sp, color = if (b.side == BetSide.MORE) bc.red else bc.amber)
             }
-            OutlinedButton(onClick = onOpenStock, Modifier.padding(top = 16.dp)) { Text("Open its long-term page") }
-            Text("Not advice. Odds count past cases and say nothing certain about this one. Only bet money you can lose.",
+            OutlinedButton(onClick = onOpenStock, Modifier.padding(top = 16.dp)) { Text(tx("Open its long-term page")) }
+            Text(tx("Not advice. Odds count past cases and say nothing certain about this one. Only bet money you can lose."),
                 Modifier.padding(top = 12.dp, bottom = 32.dp), fontSize = 11.sp, color = c.onSurfaceVariant)
         }
     }
@@ -402,7 +404,7 @@ private fun PastMoves(moves: List<Double>, implied: Double?) {
         }
     }
     val usual = moves.map { abs(it) }.average()
-    Text("Usual move ±${pct(usual)}" + (implied?.let { " · options now expect ±${pct(it)}" } ?: ""), fontSize = 11.sp, color = c.onSurfaceVariant)
+    Text(txf("Usual move ±{0}", pct(usual)) + (implied?.let { txf(" · options now expect ±{0}", pct(it)) } ?: ""), fontSize = 11.sp, color = c.onSurfaceVariant)
 }
 
 @Composable
@@ -414,19 +416,19 @@ private fun PayoffTable(t: Payoff.Table, side: BetSide) {
             textAlign = if (start) TextAlign.Start else TextAlign.End, maxLines = 2)
     Column {
         Row(Modifier.fillMaxWidth()) {
-            Cell("If it moves", 1f, color = c.onSurfaceVariant, start = true, mod = Modifier.weight(1.6f))
+            Cell(tx("If it moves"), 1f, color = c.onSurfaceVariant, start = true, mod = Modifier.weight(1.6f))
             t.moves.forEach { m -> Cell(if (m == 0.0) "±0" else signedPct(m), 1f, color = c.onSurfaceVariant, mod = Modifier.weight(1f)) }
         }
         HorizontalDivider()
         val rows = t.rows + listOfNotNull(
             // After costs and tax for the way most people would actually trade.
             (if (side == BetSide.STAKE) t.rows.getOrNull(1) else t.rows.firstOrNull())?.let { r ->
-                Payoff.Row("${r.label.substringBefore(",")} after costs + tax", r.values.map { Payoff.afterCosts(it, spread = if (r.label.startsWith("Shares") || r.label.startsWith("Short")) 0.002 else 0.015) })
+                Payoff.Row(txf("{0} after costs + tax", r.label.substringBefore(",")), r.values.map { Payoff.afterCosts(it, spread = if (r.label == tx("Shares") || r.label == tx("Short the shares")) 0.002 else 0.015) })
             },
         )
         rows.forEach { r ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Cell(r.label + if (r.capped) " (capped)" else "", 1f, start = true, mod = Modifier.weight(1.6f))
+                Cell(r.label + if (r.capped) tx(" (capped)") else "", 1f, start = true, mod = Modifier.weight(1.6f))
                 r.values.forEach { v -> Cell(money(v), 1f, bold = true, color = if (v < 100) c.error else if (v > 100) c.primary else c.onSurface, mod = Modifier.weight(1f)) }
             }
             HorizontalDivider(color = c.outlineVariant)
@@ -443,20 +445,20 @@ private fun MoreGate(onAccept: () -> Unit, onBack: () -> Unit) {
     AlertDialog(
         onDismissRequest = onBack,
         icon = { Icon(Icons.Default.Warning, null, tint = bc.red) },
-        title = { Text("These bets can cost more than you put in", color = bc.red) },
+        title = { Text(tx("These bets can cost more than you put in"), color = bc.red) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Shorting, selling options and buying on margin have no floor. Trade Republic and Scalable don't offer them; you'd need a broker like Interactive Brokers. CFDs at EU brokers can't take your account below zero, but they can empty it.", fontSize = 13.sp, lineHeight = 18.sp)
-                Text("Example: you short 1,000 € of a hyped stock. It doubles, like GameStop did in January 2021 several times over. You now owe 2,000 €: a 1,000 € loss on top of your stake.",
+                Text(tx("Shorting, selling options and buying on margin have no floor. Trade Republic and Scalable don't offer them; you'd need a broker like Interactive Brokers. CFDs at EU brokers can't take your account below zero, but they can empty it."), fontSize = 13.sp, lineHeight = 18.sp)
+                Text(tx("Example: you short 1,000 € of a hyped stock. It doubles, like GameStop did in January 2021 several times over. You now owe 2,000 €: a 1,000 € loss on top of your stake."),
                     Modifier.clip(RoundedCornerShape(12.dp)).background(bc.redBg).padding(10.dp, 8.dp), fontSize = 12.5.sp, lineHeight = 17.sp)
                 Row(Modifier.clickable { ok = !ok }, verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(ok, { ok = it }, colors = CheckboxDefaults.colors(checkedColor = bc.red))
-                    Text("I understand I can lose more than I put in", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(tx("I understand I can lose more than I put in"), fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onAccept, enabled = ok) { Text("Show these bets", color = if (ok) bc.red else MaterialTheme.colorScheme.onSurfaceVariant) } },
-        dismissButton = { TextButton(onClick = onBack) { Text("Back") } },
+        confirmButton = { TextButton(onClick = onAccept, enabled = ok) { Text(tx("Show these bets"), color = if (ok) bc.red else MaterialTheme.colorScheme.onSurfaceVariant) } },
+        dismissButton = { TextButton(onClick = onBack) { Text(tx("Back")) } },
     )
 }
 
@@ -467,13 +469,13 @@ private fun SignalSheet(state: BetsUi, vm: BetsViewModel, onDismiss: () -> Unit)
     val bc = betColors()
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState())) {
-            Text("Notifications", style = MaterialTheme.typography.titleLarge)
-            SwitchRow("Reminder the day before", "For bets you starred: results, FDA date, lock-up end…", null, state.remindStarred) { vm.setRemindStarred(it) }
-            SwitchRow("Morning note on new strong bets", "When a bet with strength 4 or 5 shows up, around 06:30", null, state.morningNote) { vm.setMorningNote(it) }
-            Text("Signal types", Modifier.padding(top = 18.dp), style = MaterialTheme.typography.titleLarge)
-            Text("What the nightly run looks for, and where the data comes from", fontSize = 12.sp, color = c.onSurfaceVariant)
+            Text(tx("Notifications"), style = MaterialTheme.typography.titleLarge)
+            SwitchRow(tx("Reminder the day before"), tx("For bets you starred: results, FDA date, lock-up end…"), null, state.remindStarred) { vm.setRemindStarred(it) }
+            SwitchRow(tx("Morning note on new strong bets"), tx("When a bet with strength 4 or 5 shows up, around 06:30"), null, state.morningNote) { vm.setMorningNote(it) }
+            Text(tx("Signal types"), Modifier.padding(top = 18.dp), style = MaterialTheme.typography.titleLarge)
+            Text(tx("What the nightly run looks for, and where the data comes from"), fontSize = 12.sp, color = c.onSurfaceVariant)
             listOf(BetSide.STAKE, BetSide.MORE).forEach { side ->
-                Text(if (side == BetSide.STAKE) "Lose at most your stake" else "Can lose more", Modifier.padding(top = 12.dp, bottom = 2.dp),
+                Text(if (side == BetSide.STAKE) tx("Lose at most your stake") else tx("Can lose more"), Modifier.padding(top = 12.dp, bottom = 2.dp),
                     fontWeight = FontWeight.Bold, color = if (side == BetSide.STAKE) bc.amber else bc.red)
                 BetKind.entries.filter { it.side == side }.forEach { k ->
                     SwitchRow(k.title, k.source, k.quality, k !in state.hidden) { vm.setKindShown(k, it) }

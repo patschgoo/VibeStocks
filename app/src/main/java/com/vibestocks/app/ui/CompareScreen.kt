@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -75,7 +77,7 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             // The title scrolls away with the page, like on every tab.
-            ScrollingTitle("Compare", "Up to four stocks or ETFs, side by side", sidePadding = 16.dp)
+            ScrollingTitle(tx("Compare"), tx("Up to four stocks or ETFs, side by side"), sidePadding = 16.dp)
             Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -88,12 +90,12 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
                             Spacer(Modifier.width(8.dp))
                             Text(r.asset.symbol, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                             Spacer(Modifier.width(6.dp))
-                            Icon(Icons.Default.Close, "Remove ${r.asset.name}", Modifier.size(16.dp), tint = c.onSurfaceVariant)
+                            Icon(Icons.Default.Close, txf("Remove {0}", r.asset.name), Modifier.size(16.dp), tint = c.onSurfaceVariant)
                         }
                     }
                 }
                 if (chosen.size < UiState.MAX_COMPARE) {
-                    FilledTonalIconButton(onClick = { picking = true }) { Icon(Icons.Default.Add, "Add a stock or ETF to compare") }
+                    FilledTonalIconButton(onClick = { picking = true }) { Icon(Icons.Default.Add, tx("Add a stock or ETF to compare")) }
                 }
             }
             val ready = chosen.withIndex().filter { it.value.metrics != null && it.value.history != null && it.value.score != null }
@@ -101,9 +103,9 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
                 Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
                     Text(
                         when {
-                            chosen.size > ready.size -> "Loading prices…"
-                            chosen.isEmpty() -> "Tap + and pick two to four stocks or ETFs to see them side by side."
-                            else -> "Add at least one more to compare."
+                            chosen.size > ready.size -> tx("Loading prices…")
+                            chosen.isEmpty() -> tx("Tap + and pick two to four stocks or ETFs to see them side by side.")
+                            else -> tx("Add at least one more to compare.")
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.onSurfaceVariant,
@@ -112,11 +114,11 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
                 }
             } else {
                 GrowthCard(ready.map { it.value }, ready.map { colors[it.index % colors.size] })
-                Segmented(listOf(true, false), common, label = { if (it) "Common period" else "Full history" }, onPick = { common = it }, height = 36.dp)
+                Segmented(listOf(true, false), common, label = { if (it) tx("Common period") else tx("Full history") }, onPick = { common = it }, height = 36.dp)
                 TableCard(ready.map { it.value }, ready.map { colors[it.index % colors.size] }, common, onOpen)
                 Text(
-                    if (common) "Every row except Score starts where the youngest history begins, like the chart. Score always uses the full history. Amounts are in each listing's own currency."
-                    else "Every row uses each one's full history, so the periods differ. Amounts are in each listing's own currency.",
+                    if (common) tx("Every row except Score starts where the youngest history begins, like the chart. Score always uses the full history. Amounts are in each listing's own currency.")
+                    else tx("Every row uses each one's full history, so the periods differ. Amounts are in each listing's own currency."),
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                 )
@@ -125,7 +127,7 @@ fun CompareScreen(state: UiState, vm: RankingViewModel, onOpen: (String) -> Unit
     }
     if (picking) {
         AssetPicker(
-            title = "Add to compare",
+            title = tx("Add to compare"),
             rows = state.rows.filter { it.metrics != null && it.asset.symbol !in state.compare },
             onPick = { vm.addCompare(it); picking = false },
             onDismiss = { picking = false },
@@ -147,14 +149,14 @@ private fun commonMetrics(row: Row, start: Long): Metrics? {
 
 /** "7,337 €": the amount with its listing's currency, since compared assets can trade in different ones. */
 private fun money(v: Double, currency: String?): String {
-    val n = String.format(Locale.US, "%,.0f", v)
+    val n = String.format(com.vibestocks.core.Lang.locale, "%,.0f", v)
     return when (currency) {
-        "EUR" -> "$n €"
-        "USD" -> "$n $"
-        "GBP" -> "£$n"
-        "GBp", "GBX" -> "$n p"
+        "EUR" -> "${n} €"
+        "USD" -> "${n} $"
+        "GBP" -> "£${n}"
+        "GBp", "GBX" -> "${n} p"
         null -> n
-        else -> "$n $currency"
+        else -> "${n} ${currency}"
     }
 }
 
@@ -182,8 +184,8 @@ private fun GrowthCard(rows: List<Row>, colors: List<Color>) {
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Bottom) {
-                Text("1,000 invested in $startYear", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text("log scale", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                Text(txf("1,000 invested in {0}", startYear), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(tx("log scale"), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
             }
             Spacer(Modifier.height(10.dp))
             val grid = c.outlineVariant
@@ -243,13 +245,13 @@ private fun TableCard(rows: List<Row>, colors: List<Color>, common: Boolean, onO
         return Line(label, vals.map { v -> v?.let(show) ?: "–" }, best)
     }
     val lines = listOf(
-        Line("1,000 became", ends.mapIndexed { i, v -> money(v, rows[i].history?.currency) }, bestOf(ends)),
-        Line("Score", rows.map { it.score!!.total.toInt().toString() }, bestOf(rows.map { it.score!!.total }), note = if (common) "full history" else null),
-        line("Growth per year", { it.cagr }, { pct(it, signed = true) }),
-        line("Years up", { it.positiveYears }, { pct(it, 0) }),
-        line("Deepest fall", { it.maxDrawdown }, { pct(it, 0) }),
-        line("Way back to a high", { it.longestRecoveryMonths }, { months(it) }, lowest = true),
-        line("How steady", { it.trendR2 }, { String.format(Locale.US, "%.2f", it) }),
+        Line(tx("1,000 became"), ends.mapIndexed { i, v -> money(v, rows[i].history?.currency) }, bestOf(ends)),
+        Line(tx("Score"), rows.map { it.score!!.total.toInt().toString() }, bestOf(rows.map { it.score!!.total }), note = if (common) tx("full history") else null),
+        line(tx("Growth per year"), { it.cagr }, { pct(it, signed = true) }),
+        line(tx("Years up"), { it.positiveYears }, { pct(it, 0) }),
+        line(tx("Deepest fall"), { it.maxDrawdown }, { pct(it, 0) }),
+        line(tx("Way back to a high"), { it.longestRecoveryMonths }, { months(it) }, lowest = true),
+        line(tx("How steady"), { it.trendR2 }, { String.format(com.vibestocks.core.Lang.locale, "%.2f", it) }),
     )
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
@@ -270,7 +272,7 @@ private fun TableCard(rows: List<Row>, colors: List<Color>, common: Boolean, onO
             }
             lines.forEach { line ->
                 HorizontalDivider()
-                Text(line.label + (line.note?.let { " ($it)" } ?: ""), Modifier.padding(top = 8.dp), fontSize = 12.sp, color = c.onSurfaceVariant)
+                Text(line.label + (line.note?.let { " (${it})" } ?: ""), Modifier.padding(top = 8.dp), fontSize = 12.sp, color = c.onSurfaceVariant)
                 Row(Modifier.padding(top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     line.values.forEachIndexed { i, v ->
                         FitText(
@@ -284,7 +286,7 @@ private fun TableCard(rows: List<Row>, colors: List<Color>, common: Boolean, onO
                     }
                 }
             }
-            Text("Bold marks the best value in each row.", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
+            Text(tx("Bold marks the best value in each row."), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.padding(vertical = 8.dp))
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.vibestocks.app.widget
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import androidx.compose.runtime.Composable
@@ -67,8 +69,8 @@ internal fun WatchlistContent(context: Context, pal: Pal, snap: WidgetSnapshot?)
     val size = LocalSize.current
     val items = snap?.watch.orEmpty()
     when {
-        snap == null -> Message(context, pal, "Watchlist", "Loading… open VibeStocks once if this stays empty.")
-        items.isEmpty() -> Message(context, pal, "Watchlist", "Tap ☆ on an asset's page in VibeStocks to see it here.")
+        snap == null -> Message(context, pal, tx("Watchlist"), tx("Loading… open VibeStocks once if this stays empty."))
+        items.isEmpty() -> Message(context, pal, tx("Watchlist"), tx("Tap ☆ on an asset's page in VibeStocks to see it here."))
         size.height < ONE_ROW -> WatchStrip(context, pal, items, size)
         size.height < CARDS || size.width < WIDE -> WatchList(context, pal, snap, items, size)
         else -> WatchCards(context, pal, snap, items, size)
@@ -82,7 +84,7 @@ private fun WatchStrip(context: Context, pal: Pal, items: List<WidgetItem>, size
     Frame(pal, pad = 10.dp) {
         Row(GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             Box(GlanceModifier.clickable(openApp(context))) {
-                androidx.glance.Image(androidx.glance.ImageProvider(com.vibestocks.app.R.drawable.widget_logo), "VibeStocks", GlanceModifier.width(18.dp).height(18.dp))
+                androidx.glance.Image(androidx.glance.ImageProvider(com.vibestocks.app.R.drawable.widget_logo), tx("VibeStocks"), GlanceModifier.width(18.dp).height(18.dp))
             }
             items.take(n).forEach { a ->
                 Spacer(GlanceModifier.width(8.dp))
@@ -108,13 +110,13 @@ private fun WatchList(context: Context, pal: Pal, snap: WidgetSnapshot, items: L
     val shown = items.take(if (items.size > fit) (fit - 1).coerceAtLeast(1) else fit)
     Frame(pal) {
         Column(GlanceModifier.fillMaxSize()) {
-            Header(context, pal, "Watchlist", pricesLabel(snap.pricesDay, snap.built))
+            Header(context, pal, tx("Watchlist"), pricesLabel(snap.pricesDay, snap.built))
             Column(GlanceModifier.fillMaxWidth()) {
                 shown.forEach { a -> if (narrow) NarrowRow(context, pal, a) else ListRow(context, pal, a) }
             }
             if (shown.size < items.size) {
                 Text(
-                    "+${items.size - shown.size} more in the app",
+                    txf("+{0} more in the app", items.size - shown.size),
                     style = style(pal.mute, 11f),
                     modifier = GlanceModifier.padding(top = 3.dp).clickable(openApp(context)),
                 )
@@ -171,7 +173,7 @@ private fun WatchCards(context: Context, pal: Pal, snap: WidgetSnapshot, items: 
     val cardW = ((size.width.value - 24 - 8) / 2).dp
     Frame(pal) {
         Column(GlanceModifier.fillMaxSize()) {
-            Header(context, pal, "Watchlist", pricesLabel(snap.pricesDay, snap.built))
+            Header(context, pal, tx("Watchlist"), pricesLabel(snap.pricesDay, snap.built))
             Column(GlanceModifier.fillMaxWidth()) {
                 for (r in 0 until usedRows) {
                     if (r > 0) Spacer(GlanceModifier.height(8.dp))
@@ -233,7 +235,7 @@ class AssetWidget : GlanceAppWidget() {
 internal fun AssetContent(context: Context, pal: Pal, item: WidgetItem?, label: String?) {
     val size = LocalSize.current
     when {
-        item == null -> Message(context, pal, label ?: "VibeStocks", "Loading… open VibeStocks once if this stays empty.")
+        item == null -> Message(context, pal, label ?: tx("VibeStocks"), tx("Loading… open VibeStocks once if this stays empty."))
         size.width < 110.dp && size.height < ONE_ROW -> AssetDot(context, pal, item)
         size.height < ONE_ROW -> AssetRow(context, pal, item, label, size)
         else -> AssetSquare(context, pal, item, label, size)
@@ -265,7 +267,7 @@ private fun AssetRow(context: Context, pal: Pal, a: WidgetItem, label: String?, 
                 label?.let { Text(it, style = style(pal.mute, 10.5f, FontWeight.Medium), maxLines = 1) }
                 Text(a.name, style = style(pal.ink, 15f, FontWeight.Bold), maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    price(a)?.let { Text("$it · ", style = style(pal.mute, 11.5f), maxLines = 1) }
+                    price(a)?.let { Text("${it} · ", style = style(pal.mute, 11.5f), maxLines = 1) }
                     Change(pal, a, 11.5f)
                 }
             }
@@ -322,12 +324,12 @@ class PickWidget : GlanceAppWidget() {
 internal fun PickContent(context: Context, pal: Pal, item: WidgetItem?) {
     val size = LocalSize.current
     if (item == null || size.height < ONE_ROW || size.width < WIDE) {
-        AssetContent(context, pal, item, "Pick of the day")
+        AssetContent(context, pal, item, tx("Pick of the day"))
         return
     }
     Frame(pal) {
         Column(GlanceModifier.fillMaxSize()) {
-            Header(context, pal, "Pick of the day", "Top 100")
+            Header(context, pal, tx("Pick of the day"), tx("Top 100"))
             Row(
                 GlanceModifier.fillMaxWidth().defaultWeight().clickable(openApp(context, item.symbol)),
                 verticalAlignment = Alignment.CenterVertically,
@@ -344,7 +346,7 @@ internal fun PickContent(context: Context, pal: Pal, item: WidgetItem?) {
                 Spacer(GlanceModifier.width(8.dp))
                 Ring(context, pal, item.score, 48.dp, 4.dp, 15f)
             }
-            Text("A new one from the top 100 each morning", style = style(pal.mute, 10.5f), maxLines = 1)
+            Text(tx("A new one from the top 100 each morning"), style = style(pal.mute, 10.5f), maxLines = 1)
         }
     }
 }

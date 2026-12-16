@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.tx
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
@@ -306,10 +307,10 @@ fun AssetPicker(title: String, rows: List<Row>, onPick: (String) -> Unit, onDism
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tx("Cancel")) } },
         text = {
             Column {
-                OutlinedTextField(query, { query = it }, label = { Text("Name or symbol") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(query, { query = it }, label = { Text(tx("Name or symbol")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 LazyColumn(Modifier.heightIn(max = 360.dp).padding(top = 8.dp)) {
                     items(shown, key = { it.asset.symbol }) { r ->
                         Row(

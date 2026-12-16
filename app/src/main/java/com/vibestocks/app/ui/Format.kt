@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import java.util.Locale
@@ -8,16 +9,18 @@ import kotlin.math.abs
 fun pct(v: Double?, digits: Int = 1, signed: Boolean = false): String {
     if (v == null) return "–"
     // Huge totals (e.g. +460606.3 %) read better without decimals and with separators.
-    val s = if (abs(v) >= 10) String.format(Locale.US, "%,.0f %%", v * 100) else String.format(Locale.US, "%.${digits}f %%", v * 100)
-    return if (signed && v > 0) "+$s" else s
+    val s = if (abs(v) >= 10) String.format(com.vibestocks.core.Lang.locale, "%,.0f %%", v * 100) else String.format(com.vibestocks.core.Lang.locale, "%.${digits}f %%", v * 100)
+    return if (signed && v > 0) "+${s}" else s
 }
 
-fun years(v: Double) = String.format(Locale.US, "%.0f y", v)
+private val yUnit get() = if (com.vibestocks.core.Lang.german) "J." else "y"
+
+fun years(v: Double) = String.format(com.vibestocks.core.Lang.locale, "%.0f ", v) + yUnit
 
 fun months(m: Int): String = when {
-    m == 0 -> "none"
-    m < 12 -> "$m mo"
-    else -> String.format(Locale.US, "%.1f y", m / 12.0)
+    m == 0 -> if (com.vibestocks.core.Lang.german) "keine" else "none"
+    m < 12 -> txf("{0} mo", m)
+    else -> String.format(com.vibestocks.core.Lang.locale, "%.1f ", m / 12.0) + yUnit
 }
 
 /** Gains and losses as text or lines: readable on both the light and the dark background. */

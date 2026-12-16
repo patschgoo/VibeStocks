@@ -16,14 +16,14 @@ object DataCheck {
     /** Why a history looks wrong; [month] is the epoch day of the bad month, if there is one. */
     data class Issue(val code: String, val month: Long? = null) {
         /** Compact form for the ranked file, e.g. "jump:12000". */
-        fun encode(): String = if (month != null) "$code:$month" else code
+        fun encode(): String = if (month != null) "${code}:${month}" else code
 
         /** One plain sentence for the detail page. */
         fun explain(): String = when (code) {
-            JUMP -> "Yahoo's prices for this jump ${month?.let { "in ${monthName(it)} " } ?: ""}by more than real prices move in one month."
-            SPIKE -> "Yahoo's prices for this shoot up or down ${month?.let { "in ${monthName(it)} " } ?: ""}and back again the next month."
-            DIVIDENDS -> "Yahoo's growth with dividends is far higher than the price growth plus the dividends paid could explain."
-            else -> "Yahoo's price history for this looks wrong."
+            JUMP -> txf("Yahoo's prices for this jump {0}by more than real prices move in one month.", month?.let { txf("in {0} ", monthName(it)) } ?: "")
+            SPIKE -> txf("Yahoo's prices for this shoot up or down {0}and back again the next month.", month?.let { txf("in {0} ", monthName(it)) } ?: "")
+            DIVIDENDS -> tx("Yahoo's growth with dividends is far higher than the price growth plus the dividends paid could explain.")
+            else -> tx("Yahoo's price history for this looks wrong.")
         }
 
         companion object {
@@ -77,6 +77,6 @@ object DataCheck {
 
     private fun monthName(epochDay: Long): String {
         val d = LocalDate.ofEpochDay(epochDay)
-        return d.month.getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " " + d.year
+        return d.month.getDisplayName(java.time.format.TextStyle.FULL, com.vibestocks.core.Lang.locale) + " " + d.year
     }
 }

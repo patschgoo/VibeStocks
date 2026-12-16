@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,7 +85,7 @@ fun HypeTag(percent: Int, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.Whatshot, null, Modifier.size(12.dp), tint = col)
-        FitText("Hype $percent %", Modifier.padding(start = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = col)
+        FitText(txf("Hype {0} %", percent), Modifier.padding(start = 3.dp), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = col)
     }
 }
 
@@ -123,7 +125,7 @@ fun ScoreHypeOutlook(score: Double, rank: Int?, hype: Int?, outlook: Int?, onHyp
     if (hype == null && outlook == null) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             ScoreRing(score, big = true)
-            if (rank != null) FitText("Rank $rank", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+            if (rank != null) FitText(txf("Rank {0}", rank), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
         }
         return
     }
@@ -140,8 +142,8 @@ fun ScoreHypeOutlook(score: Double, rank: Int?, hype: Int?, outlook: Int?, onHyp
         Row(Modifier.width(160.dp)) {
             // Labels shrink rather than break ("Outloo / k") or drop the rank number.
             FitText(if (hype != null) "Hype" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = hype?.let { hypeColor(it) } ?: c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            FitText(rank?.let { "Rank $it" } ?: "Score", Modifier.weight(1f), fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            FitText(if (outlook != null) "Outlook" else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OutlookBlue, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            FitText(rank?.let { txf("Rank {0}", it) } ?: tx("Score"), Modifier.weight(1f), fontSize = 12.sp, color = c.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            FitText(if (outlook != null) tx("Outlook") else "", Modifier.width(52.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = OutlookBlue, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
@@ -196,10 +198,10 @@ fun HypeCard(r: Hype.Result, stillLoading: Boolean) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${r.percent} %", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = col)
-            Text("of the hype signs are lit", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Text(tx("of the hype signs are lit"), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             Pill(r.word, col)
         }
-        Meter(r.percent, Positive, HypeWarm, HypeHot, 0.3f, 0.6f, col, listOf("Calm", "Some", "High"))
+        Meter(r.percent, Positive, HypeWarm, HypeHot, 0.3f, 0.6f, col, listOf(tx("Calm"), tx("Some"), tx("High")))
         Column(Modifier.padding(top = 8.dp)) {
             r.readings.forEach { x ->
                 val lit = when {
@@ -211,8 +213,8 @@ fun HypeCard(r: Hype.Result, stillLoading: Boolean) {
             }
         }
         Text(
-            (if (stillLoading) "Sales, analysts and headlines are still loading. " else "") +
-                "Not a forecast: hyped prices can keep rising for a while, or fall fast.",
+            (if (stillLoading) tx("Sales, analysts and headlines are still loading. ") else "") +
+                tx("Not a forecast: hyped prices can keep rising for a while, or fall fast."),
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
         )
     }
@@ -226,10 +228,10 @@ fun OutlookCard(r: Outlook.Result) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("${r.score}", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = col)
-            Text("out of 100 · forecasts and news", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            Text(tx("out of 100 · forecasts and news"), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             Pill(r.word, col)
         }
-        Meter(r.score, HypeHot, HypeWarm, Positive, 0.4f, 0.6f, col, listOf("Weak", "Mixed", "Good"))
+        Meter(r.score, HypeHot, HypeWarm, Positive, 0.4f, 0.6f, col, listOf(tx("Weak"), tx("Mixed"), tx("Good")))
         Column(Modifier.padding(top = 8.dp)) {
             r.readings.forEach { x ->
                 val dot = when {
@@ -241,7 +243,7 @@ fun OutlookCard(r: Outlook.Result) {
             }
         }
         Text(
-            "Not a chance or a prediction: a summary of what analysts, past results and recent headlines say. Forecasts are often wrong.",
+            tx("Not a chance or a prediction: a summary of what analysts, past results and recent headlines say. Forecasts are often wrong."),
             style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
         )
     }
@@ -263,7 +265,7 @@ fun ComingUpCard(events: List<Upcoming>, deals: List<Headline>) {
                 val d = LocalDate.ofEpochDay(e.epochDay)
                 Column(Modifier.width(46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(d.dayOfMonth.toString(), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Text(d.format(DateTimeFormatter.ofPattern("MMM", Locale.US)), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(d.format(DateTimeFormatter.ofPattern("MMM", com.vibestocks.core.Lang.locale)), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                 }
                 Column(Modifier.padding(start = 10.dp)) {
                     Text(e.title, style = MaterialTheme.typography.titleSmall)
@@ -274,7 +276,7 @@ fun ComingUpCard(events: List<Upcoming>, deals: List<Headline>) {
         if (deals.isNotEmpty()) {
             Row(Modifier.padding(top = if (events.isEmpty()) 0.dp else 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Business, null, Modifier.size(16.dp), tint = c.onSurface)
-                Text("Deals and big news, last 30 days", Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleSmall)
+                Text(tx("Deals and big news, last 30 days"), Modifier.padding(start = 6.dp), style = MaterialTheme.typography.titleSmall)
             }
             deals.forEach { h ->
                 HorizontalDivider()
@@ -304,7 +306,7 @@ fun TaggedHeadline(h: Headline, ago: String? = null, onOpen: () -> Unit) {
             if (mood != 0) {
                 val mc = if (mood > 0) Positive else HypeHot
                 Box(Modifier.padding(start = if (tag != null) 8.dp else 0.dp).size(8.dp).background(mc, CircleShape))
-                Text(if (mood > 0) "Good" else "Bad", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                Text(if (mood > 0) tx("Good") else "Bad", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
         }
         Text(h.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)

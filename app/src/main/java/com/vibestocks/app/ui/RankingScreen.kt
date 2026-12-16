@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.background
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalDensity
@@ -168,15 +170,15 @@ fun RankingScreen(
 
     val title = @Composable {
         ScreenTitle(
-            title = "VibeStocks",
+            title = tx("VibeStocks"),
             subtitle = rankingSubtitle(state),
             actions = {
                 IconButton(onClick = onToggleTheme) {
-                    Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) "Switch to light mode" else "Switch to dark mode")
+                    Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) tx("Switch to light mode") else tx("Switch to dark mode"))
                 }
-                IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, "Refresh prices") }
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Settings") }
-                FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }
+                IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, tx("Refresh prices")) }
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, tx("Settings")) }
+                FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, tx("Add a stock or ETF")) }
                 Spacer(Modifier.width(8.dp))
             },
             // It sits inside the scrolling list; the Scaffold already keeps it below the status bar.
@@ -223,7 +225,7 @@ fun RankingScreen(
                 itemsIndexed(visible, key = { _, r -> r.asset.symbol }) { i, r ->
                     if (i == firstNonPayer) {
                         Text(
-                            if (state.sort == SortKey.DIV_YIELD) "Don't pay out, or yield unknown · $nonPayers" else "Don't pay out · $nonPayers",
+                            if (state.sort == SortKey.DIV_YIELD) txf("Don't pay out, or yield unknown · {0}", nonPayers) else txf("Don't pay out · {0}", nonPayers),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = if (classic) 16.dp else 20.dp, top = 12.dp, bottom = 4.dp),
@@ -244,7 +246,7 @@ fun RankingScreen(
                 }
                 item {
                     Text(
-                        "Display only, not financial advice. Past performance does not predict future returns.",
+                        tx("Display only, not financial advice. Past performance does not predict future returns."),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -276,7 +278,7 @@ fun RankingScreen(
                 onClick = { quick = false; scope.launch { listState.animateScrollToItem(0) } },
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ) { Icon(Icons.Default.ArrowUpward, "Back to the top") }
+            ) { Icon(Icons.Default.ArrowUpward, tx("Back to the top")) }
         }
         // While a broker filter is on, its fees stay in view; tap for every broker.
         if (pickedBroker != null) FeeBar(
@@ -312,7 +314,7 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
             VibeChip(
                 selected = state.watchOnly,
                 onClick = { vm.setWatchOnly(!state.watchOnly) },
-                label = "Watchlist",
+                label = tx("Watchlist"),
                 leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(16.dp)) },
             )
         }
@@ -322,7 +324,7 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // The same index from many fund companies (and one company listed twice) fills the top; one is enough.
-            VibeChip(selected = state.onePerIndex, onClick = { vm.setOnePerIndex(!state.onePerIndex) }, label = "One per index")
+            VibeChip(selected = state.onePerIndex, onClick = { vm.setOnePerIndex(!state.onePerIndex) }, label = tx("One per index"))
             Preset.entries.forEach { p ->
                 VibeChip(
                     selected = state.collection == p,
@@ -335,14 +337,14 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
         FilterRow(state, vm, onPrice)
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${state.visible.size} of ${state.rows.size} shown",
+                txf("{0} of {1} shown", state.visible.size, state.rows.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             if (state.filtered) {
                 TextButton(onClick = vm::resetFilters, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                    Text("Reset", fontWeight = FontWeight.Bold)
+                    Text(tx("Reset"), fontWeight = FontWeight.Bold)
                 }
             } else {
                 Spacer(Modifier.height(40.dp))
@@ -351,7 +353,7 @@ private fun Filters(state: UiState, vm: RankingViewModel, onPrice: () -> Unit) {
         if (state.collection == Preset.NEVER_LOST_QUARTER) CashLikeNote(state, vm)
         if (state.sort == SortKey.DIV_YIELD && state.doubtfulYields > 0) {
             Text(
-                "Yields over 25 % look like data errors and are left out of this sort and High dividends.",
+                tx("Yields over 25 % look like data errors and are left out of this sort and High dividends."),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
@@ -369,16 +371,16 @@ private fun CashLikeNote(state: UiState, vm: RankingViewModel) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
                 when {
-                    state.showCashLike -> "No losing quarter in the last 3 years. Cash-like funds (money-market and short bonds that hardly move) are included."
-                    left > 0 -> "No losing quarter in the last 3 years. $left cash-like funds left out (money-market and short bonds that hardly move)."
-                    else -> "No losing quarter in the last 3 years (12 calendar quarters, dividends included)."
+                    state.showCashLike -> tx("No losing quarter in the last 3 years. Cash-like funds (money-market and short bonds that hardly move) are included.")
+                    left > 0 -> txf("No losing quarter in the last 3 years. {0} cash-like funds left out (money-market and short bonds that hardly move).", left)
+                    else -> tx("No losing quarter in the last 3 years (12 calendar quarters, dividends included).")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
             )
             if (state.showCashLike || left > 0) {
                 Text(
-                    if (state.showCashLike) "Hide them" else "Show them",
+                    if (state.showCashLike) tx("Hide them") else tx("Show them"),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Bold,
                     color = c.primary,
@@ -396,7 +398,7 @@ private fun SearchField(state: UiState, vm: RankingViewModel) {
         value = state.query,
         onValueChange = vm::setQuery,
         leadingIcon = { Icon(Icons.Default.Search, null) },
-        placeholder = { Text("Search name, symbol or ISIN") },
+        placeholder = { Text(tx("Search name, symbol or ISIN")) },
         singleLine = true,
         shape = CircleShape,
         colors = OutlinedTextFieldDefaults.colors(
@@ -427,13 +429,13 @@ private fun FilterRow(state: UiState, vm: RankingViewModel, onPrice: () -> Unit)
         Dropdown(
             label = "≥ ${state.minYears} y",
             set = state.minYears != UiState.DEFAULT_MIN_YEARS,
-            options = listOf(0, 5, 10, 15, 20).map { it to "At least $it years of history" },
+            options = listOf(0, 5, 10, 15, 20).map { it to txf("At least {0} years of history", it) },
             onPick = vm::setMinYears,
         )
         Dropdown(
-            label = state.brokers.firstOrNull { it.id == state.broker }?.name ?: "Any broker",
+            label = state.brokers.firstOrNull { it.id == state.broker }?.name ?: tx("Any broker"),
             set = state.broker != null,
-            options = listOf<Pair<String?, String>>(null to "Any broker") + state.brokers.map { it.id to it.name },
+            options = listOf<Pair<String?, String>>(null to tx("Any broker")) + state.brokers.map { it.id to it.name },
             onPick = vm::setBroker,
             current = state.broker,
             // Each broker's fee right in the menu, so brokers can be compared while choosing.
@@ -497,29 +499,29 @@ private fun <T> Dropdown(
 fun dividendLabel(row: Row): String? {
     val d = row.dividends ?: return null
     return when {
-        d.pays -> pct(d.yield) + " div"
-        row.asset.type == AssetType.ETF -> "Reinvests"
-        else -> "No dividend"
+        d.pays -> pct(d.yield) + tx(" div")
+        row.asset.type == AssetType.ETF -> tx("Reinvests")
+        else -> tx("No dividend")
     }
 }
 
 /** The number shown under the mini chart: whatever the list is sorted by. */
 private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) {
-    SortKey.DIV_YIELD -> if (row.pays) pct(row.dividends!!.yield) + " yield" else dividendLabel(row) ?: "–"
+    SortKey.DIV_YIELD -> if (row.pays) pct(row.dividends!!.yield) + tx(" yield") else dividendLabel(row) ?: "–"
     SortKey.DIV_GROWTH -> when {
         !row.pays -> dividendLabel(row) ?: "–"
         row.dividends!!.growth != null -> pct(row.dividends.growth, 0, signed = true) + "/yr div"
-        else -> "new payer"
+        else -> tx("new payer")
     }
     SortKey.SCORE, SortKey.CAGR -> pct(m.cagr, signed = true) + "/yr"
-    SortKey.POS_YEARS -> pct(m.positiveYears, 0) + " yrs up"
-    SortKey.POS_5Y -> pct(m.positive5y, 0) + " 5y up"
-    SortKey.POS_MONTHS -> pct(m.positiveMonths, 0) + " mo up"
-    SortKey.STEADY -> "steady " + String.format(Locale.US, "%.2f", m.trendR2)
-    SortKey.DRAWDOWN -> pct(m.maxDrawdown, 0) + " fall"
+    SortKey.POS_YEARS -> pct(m.positiveYears, 0) + tx(" yrs up")
+    SortKey.POS_5Y -> pct(m.positive5y, 0) + tx(" 5y up")
+    SortKey.POS_MONTHS -> pct(m.positiveMonths, 0) + tx(" mo up")
+    SortKey.STEADY -> tx("steady ") + String.format(com.vibestocks.core.Lang.locale, "%.2f", m.trendR2)
+    SortKey.DRAWDOWN -> pct(m.maxDrawdown, 0) + tx(" fall")
     SortKey.RECOVERY -> months(m.longestRecoveryMonths)
     SortKey.HISTORY -> years(m.years)
-    SortKey.QUARTER_STREAK -> "${m.upQuarterStreak} in a row"
+    SortKey.QUARTER_STREAK -> txf("{0} in a row", m.upQuarterStreak)
 }
 
 @Composable
@@ -544,16 +546,16 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                 val (name, tag) = nameAndTag(row.asset)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                    if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
+                    if (watched) Icon(Icons.Default.Star, tx("In watchlist"), Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
                     if (young != null) YoungTag(young, Modifier.padding(start = 6.dp))
                 }
                 val type = Kinds.label(row.asset.type)
                 val sub = when {
-                    row.issue != null -> "${row.asset.symbol} · $type · prices look wrong, not ranked"
-                    m != null -> "${row.asset.symbol} · $type · ${years(m.years)}"
-                    row.loading -> "${row.asset.symbol} · $type · loading…"
-                    row.tooShort -> "${row.asset.symbol} · $type · not scored yet (under 2 y)"
-                    else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
+                    row.issue != null -> txf("{0} · {1} · prices look wrong, not ranked", row.asset.symbol, type)
+                    m != null -> "${row.asset.symbol} · ${type} · ${years(m.years)}"
+                    row.loading -> txf("{0} · {1} · loading…", row.asset.symbol, type)
+                    row.tooShort -> txf("{0} · {1} · not scored yet (under 2 y)", row.asset.symbol, type)
+                    else -> "${row.asset.symbol} · ${row.error ?: tx("no data")}"
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
@@ -561,7 +563,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                 }
                 TagLine(earningsDay, row.hype, 3.dp)
                 // The price of one share, so "can I buy a whole one?" is answered at a glance.
-                if (price != null) FitText("$price per ${Kinds.unit(row.asset.type)}", Modifier.padding(top = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, minScale = 0.8f)
+                if (price != null) FitText(txf("{0} per {1}", price, Kinds.unit(row.asset.type)), Modifier.padding(top = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, minScale = 0.8f)
             }
             if (m != null) {
                 Spacer(Modifier.width(10.dp))
@@ -611,7 +613,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             val (name, tag) = nameAndTag(row.asset)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (watched) Icon(Icons.Default.Star, "In watchlist", Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
+                if (watched) Icon(Icons.Default.Star, tx("In watchlist"), Modifier.padding(start = 4.dp).size(14.dp), tint = c.primary)
                 if (tag != null) NameTag(tag, row, Modifier.padding(start = 6.dp))
                 if (young != null) YoungTag(young, Modifier.padding(start = 6.dp))
                 Spacer(Modifier.width(6.dp))
@@ -624,11 +626,11 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             }
             val m = row.metrics
             val sub = when {
-                row.issue != null -> "${row.asset.symbol} · prices look wrong, not ranked"
-                m != null -> "${row.asset.symbol}${price?.let { " · $it" } ?: ""} · ${pct(m.cagr, signed = true)}/yr${dividendLabel(row)?.let { " · $it" } ?: ""} · ${pct(m.positiveYears, 0)} years up · deepest fall ${pct(m.maxDrawdown, 0)} · ${years(m.years)}"
-                row.loading -> "${row.asset.symbol} · loading…"
-                row.tooShort -> "${row.asset.symbol} · not scored yet (under 2 y)"
-                else -> "${row.asset.symbol} · ${row.error ?: "no data"}"
+                row.issue != null -> txf("{0} · prices look wrong, not ranked", row.asset.symbol)
+                m != null -> txf("{0}{1} · {2}/yr{3} · {4} years up · deepest fall {5} · {6}", row.asset.symbol, price?.let { " · ${it}" } ?: "", pct(m.cagr, signed = true), dividendLabel(row)?.let { " · ${it}" } ?: "", pct(m.positiveYears, 0), pct(m.maxDrawdown, 0), years(m.years))
+                row.loading -> txf("{0} · loading…", row.asset.symbol)
+                row.tooShort -> txf("{0} · not scored yet (under 2 y)", row.asset.symbol)
+                else -> "${row.asset.symbol} · ${row.error ?: tx("no data")}"
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TagLine(earningsDay, row.hype, 2.dp)
@@ -718,30 +720,30 @@ fun SettingsDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-        dismissButton = { TextButton(onClick = onShowInfo) { Text("Help") } },
-        title = { Text("Settings") },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tx("Done")) } },
+        dismissButton = { TextButton(onClick = onShowInfo) { Text(tx("Help")) } },
+        title = { Text(tx("Settings")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 AppVersionSetting(state, onUpdate = onUpdate, onCheck = onCheck, onBrowser = onBrowser)
                 HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
-                Text("List style", style = MaterialTheme.typography.titleSmall)
+                Text(tx("List style"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Cards show a mini chart and a score ring. Classic shows every key figure in one line and fits more rows.",
+                    tx("Cards show a mini chart and a score ring. Classic shows every key figure in one line and fits more rows."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
                 )
-                Segmented(listOf(false, true), classic, label = { if (it) "Classic" else "Cards" }, onPick = onSetClassic)
+                Segmented(listOf(false, true), classic, label = { if (it) tx("Classic") else tx("Cards") }, onPick = onSetClassic)
                 HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
-                Text("Broker fees", style = MaterialTheme.typography.titleSmall)
+                Text(tx("Broker fees"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "What an order, a savings plan and custody cost at each broker, cheapest first.",
+                    tx("What an order, a savings plan and custody cost at each broker, cheapest first."),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                 )
-                androidx.compose.material3.OutlinedButton(onClick = onOpenFees) { Text("Compare broker fees") }
+                androidx.compose.material3.OutlinedButton(onClick = onOpenFees) { Text(tx("Compare broker fees")) }
                 HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
                 WidgetBackgroundSetting()
             }
@@ -756,15 +758,15 @@ private fun AppVersionSetting(state: UiState, onUpdate: () -> Unit, onCheck: () 
     val release = state.newVersion
     val small = MaterialTheme.typography.bodySmall
     val gap = Modifier.padding(top = 2.dp, bottom = 8.dp)
-    Text("App version ${state.appVersion}", style = MaterialTheme.typography.titleSmall)
+    Text(txf("App version {0}", state.appVersion), style = MaterialTheme.typography.titleSmall)
     when {
         state.updateChecking -> Row(gap, verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
-            Text("Checking GitHub…", style = small, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+            Text(tx("Checking GitHub…"), style = small, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
         }
         release != null -> {
             Text(
-                (if (state.updating) "Installing version ${release.name}…" else "Version ${release.name} is ready") + sizeText(release.size),
+                (if (state.updating) txf("Installing version {0}…", release.name) else txf("Version {0} is ready", release.name)) + sizeText(release.size),
                 style = small, color = c.onSurfaceVariant, modifier = gap,
             )
             if (release.notes.isNotEmpty() && state.updateError == null) WhatsNew(release.notes)
@@ -773,24 +775,24 @@ private fun AppVersionSetting(state: UiState, onUpdate: () -> Unit, onCheck: () 
         state.updateChecked -> Row(gap, verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Check, null, tint = c.primary, modifier = Modifier.size(16.dp))
             Text(
-                "You have the latest version" + (state.updateCheckedAt?.let { " · checked ${checkedTime(it)}" } ?: ""),
+                tx("You have the latest version") + (state.updateCheckedAt?.let { txf(" · checked {0}", checkedTime(it)) } ?: ""),
                 style = small, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp),
             )
         }
-        else -> Text("Not checked yet.", style = small, color = c.onSurfaceVariant, modifier = gap)
+        else -> Text(tx("Not checked yet."), style = small, color = c.onSurfaceVariant, modifier = gap)
     }
     state.updateError?.let { Text(it, style = small, color = c.error, modifier = gap) }
     when {
-        state.updateChecking -> androidx.compose.material3.OutlinedButton(onClick = {}, enabled = false) { Text("Check for updates") }
+        state.updateChecking -> androidx.compose.material3.OutlinedButton(onClick = {}, enabled = false) { Text(tx("Check for updates")) }
         release != null && state.updating -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
         release != null && state.updateError != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.material3.Button(onClick = onBrowser) {
-                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Download in browser")
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(tx("Download in browser"))
             }
-            androidx.compose.material3.OutlinedButton(onClick = onUpdate) { Text("Try again") }
+            androidx.compose.material3.OutlinedButton(onClick = onUpdate) { Text(tx("Try again")) }
         }
-        release != null -> androidx.compose.material3.Button(onClick = onUpdate) { Text("Update now") }
-        else -> androidx.compose.material3.OutlinedButton(onClick = onCheck) { Text("Check for updates") }
+        release != null -> androidx.compose.material3.Button(onClick = onUpdate) { Text(tx("Update now")) }
+        else -> androidx.compose.material3.OutlinedButton(onClick = onCheck) { Text(tx("Check for updates")) }
     }
 }
 
@@ -800,20 +802,20 @@ fun WhatsNew(notes: List<String>, modifier: Modifier = Modifier) {
     val c = MaterialTheme.colorScheme
     Surface(modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(12.dp), color = c.primaryContainer.copy(alpha = 0.5f)) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text("What's new", style = MaterialTheme.typography.labelMedium, color = c.primary, fontWeight = FontWeight.Bold)
-            notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp)) }
+            Text(tx("What's new"), style = MaterialTheme.typography.labelMedium, color = c.primary, fontWeight = FontWeight.Bold)
+            notes.forEach { Text("• ${it}", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp)) }
         }
     }
 }
 
 /** " · 14 MB", or nothing when GitHub didn't say. */
-fun sizeText(bytes: Long): String = if (bytes > 0) " · ${(bytes + 500_000) / 1_000_000} MB" else ""
+fun sizeText(bytes: Long): String = if (bytes > 0) txf(" · {0} MB", (bytes + 500_000) / 1_000_000) else ""
 
 /** "09:14" today, else "14 Dec, 09:14". */
 private fun checkedTime(millis: Long): String {
     val t = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
     val today = t.toLocalDate() == java.time.LocalDate.now()
-    return t.format(java.time.format.DateTimeFormatter.ofPattern(if (today) "HH:mm" else "d MMM, HH:mm", Locale.ENGLISH))
+    return t.format(java.time.format.DateTimeFormatter.ofPattern(if (today) "HH:mm" else "d MMM, HH:mm", com.vibestocks.core.Lang.locale))
 }
 
 @Composable
@@ -828,22 +830,22 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
         delay(400)
         searching = true
         vm.search(query.trim())
-            .onSuccess { hits = it; error = if (it.isEmpty()) "Nothing found" else null }
-            .onFailure { error = "Search failed: ${it.message}" }
+            .onSuccess { hits = it; error = if (it.isEmpty()) tx("Nothing found") else null }
+            .onFailure { error = txf("Search failed: {0}", it.message) }
         searching = false
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Add a stock, ETF or coin") },
+        title = { Text(tx("Add a stock, ETF or coin")) },
         confirmButton = {
-            TextButton(enabled = query.isNotBlank(), onClick = { onAdd(query, AssetType.STOCK, null) }) { Text("Add as symbol") }
+            TextButton(enabled = query.isNotBlank(), onClick = { onAdd(query, AssetType.STOCK, null) }) { Text(tx("Add as symbol")) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(tx("Cancel")) } },
         text = {
             Column {
                 OutlinedTextField(
                     query, { query = it },
-                    label = { Text("Name, symbol or ISIN") },
+                    label = { Text(tx("Name, symbol or ISIN")) },
                     singleLine = true,
                     trailingIcon = { if (searching) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) },
                 )
@@ -882,7 +884,7 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
                     }
                 }
                 Text(
-                    "Tip: pick the listing on the exchange you trade on (e.g. XETRA or GER for EUR prices).",
+                    tx("Tip: pick the listing on the exchange you trade on (e.g. XETRA or GER for EUR prices)."),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
@@ -894,22 +896,22 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
 
 /** "3,512 ranked · updated today 05:20" once the big list is in, else the app's tagline. */
 private fun rankingSubtitle(state: UiState): String {
-    val built = state.rankingBuilt ?: return "Steady growers, ranked"
+    val built = state.rankingBuilt ?: return tx("Steady growers, ranked")
     val ranked = state.rows.count { it.score != null }
     // The day of the closing prices, so an old list never passes for today's.
     state.pricesDay?.let { d ->
-        val day = java.time.LocalDate.ofEpochDay(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
-        return String.format(Locale.US, "%,d ranked · %s", ranked, day)
+        val day = java.time.LocalDate.ofEpochDay(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale))
+        return String.format(com.vibestocks.core.Lang.locale, tx("%,d ranked · %s"), ranked, day)
     }
     val zone = java.time.ZoneId.systemDefault()
     val t = java.time.Instant.ofEpochMilli(built).atZone(zone)
     val today = java.time.LocalDate.now(zone)
     val whenText = when (t.toLocalDate()) {
-        today -> "today " + t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
+        today -> tx("today ") + t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
         today.minusDays(1) -> "yesterday"
-        else -> t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
+        else -> t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale))
     }
-    return String.format(Locale.US, "%,d ranked · %s", ranked, whenText)
+    return String.format(com.vibestocks.core.Lang.locale, tx("%,d ranked · %s"), ranked, whenText)
 }
 
 /** Solid or see-through background for the home screen widgets; placed widgets redraw at once. */
@@ -918,14 +920,14 @@ private fun WidgetBackgroundSetting() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     var clear by remember { mutableStateOf(com.vibestocks.app.widget.WidgetStore.transparent(context)) }
-    Text("Home screen widgets", style = MaterialTheme.typography.titleSmall)
+    Text(tx("Home screen widgets"), style = MaterialTheme.typography.titleSmall)
     Text(
-        "Watchlist, One asset and Pick of the day: long-press your home screen, then Widgets, VibeStocks. Their background:",
+        tx("Watchlist, One asset and Pick of the day: long-press your home screen, then Widgets, VibeStocks. Their background:"),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
     )
-    Segmented(listOf(false, true), clear, label = { if (it) "See-through" else "Solid" }, onPick = { on ->
+    Segmented(listOf(false, true), clear, label = { if (it) tx("See-through") else tx("Solid") }, onPick = { on ->
         clear = on
         com.vibestocks.app.widget.WidgetStore.setTransparent(context, on)
         scope.launch { com.vibestocks.app.widget.WidgetStore.redraw(context) }

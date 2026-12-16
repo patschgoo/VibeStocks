@@ -86,8 +86,8 @@ object CrashTest {
             in 201105..201207 -> "Euro crisis"
             in 201810..201901 -> "Late 2018 sell-off"
             in 202002..202006 -> "Covid crash"
-            in 202201..202306 -> "Rate shock"
-            else -> "Drop of ${t.year}"
+            in 202201..202306 -> tx("Rate shock")
+            else -> txf("Drop of {0}", t.year)
         }
     }
 }

@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,11 +46,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val Mint = Color(0xFF3DDC97)
-private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
+private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", com.vibestocks.core.Lang.locale)
 
 /** What a monthly savings plan in one asset would have become, on its real price history. */
 @Composable
-fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTitle("Savings plan", "What a monthly plan would have become", sidePadding = 16.dp) }) {
+fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTitle(tx("Savings plan"), tx("What a monthly plan would have become"), sidePadding = 16.dp) }) {
     val c = MaterialTheme.colorScheme
     val candidates = state.rows.filter { it.metrics != null && it.history != null }
     var symbol by rememberSaveable { mutableStateOf<String?>(null) }
@@ -69,11 +71,11 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
             // The title scrolls away with the page, like on every tab.
             header()
             if (row == null) {
-                Text(if (state.refreshing) "Loading prices…" else "No price data yet.", color = c.onSurfaceVariant)
+                Text(if (state.refreshing) tx("Loading prices…") else tx("No price data yet."), color = c.onSurfaceVariant)
                 return@Column
             }
             val cur = row.history?.currency ?: ""
-            fun money(v: Double) = String.format(Locale.US, "%,.0f %s", v, cur).trim()
+            fun money(v: Double) = String.format(com.vibestocks.core.Lang.locale, "%,.0f %s", v, cur).trim()
 
             Surface(onClick = { picking = true }, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -81,14 +83,14 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
                         Text(row.asset.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(row.asset.symbol, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     }
-                    Icon(Icons.Default.ArrowDropDown, "Choose another stock or ETF")
+                    Icon(Icons.Default.ArrowDropDown, tx("Choose another stock or ETF"))
                 }
             }
 
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = c.surfaceContainer) {
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.Bottom) {
-                        Text("Every month", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                        Text(tx("Every month"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
                         Text(money(amount.toDouble()), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     }
                     Slider(
@@ -97,13 +99,13 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
                         valueRange = 25f..500f,
                         steps = 18,
                     )
-                    Segmented(listOf(5, 10, 15, 20), years, label = { "$it years" }, onPick = { years = it })
+                    Segmented(listOf(5, 10, 15, 20), years, label = { txf("{0} years", it) }, onPick = { years = it })
                 }
             }
 
             val plan = remember(row.history, years, amount) { SavingsPlan.simulate(row.history!!.monthly, years * 12, amount.toDouble()) }
             if (plan == null) {
-                Text("Not enough price history for a plan.", color = c.onSurfaceVariant)
+                Text(tx("Not enough price history for a plan."), color = c.onSurfaceVariant)
                 return@Column
             }
             // The result card is dark in both themes so the outcome stands out.
@@ -113,7 +115,7 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
             val cardMute = cardInk.copy(alpha = 0.72f)
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = cardBg) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Worth today", style = MaterialTheme.typography.bodySmall, color = cardMute)
+                    Text(tx("Worth today"), style = MaterialTheme.typography.bodySmall, color = cardMute)
                     Text(money(plan.value), fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 36.sp, color = cardInk)
                     Spacer(Modifier.height(8.dp))
                     Canvas(Modifier.fillMaxWidth().height(130.dp)) {
@@ -140,7 +142,7 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
                     Spacer(Modifier.height(10.dp))
                     Row {
                         Column(Modifier.weight(1f)) {
-                            Text("Paid in (dashed)", style = MaterialTheme.typography.bodySmall, color = cardMute)
+                            Text(tx("Paid in (dashed)"), style = MaterialTheme.typography.bodySmall, color = cardMute)
                             Text(money(plan.paid), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = cardInk)
                         }
                         Column(Modifier.weight(1f)) {
@@ -158,15 +160,15 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PlanTile(
-                    "Hardest moment",
-                    plan.worstEpochDay?.let { pct(plan.worstVsPaid, 0) + " in " + LocalDate.ofEpochDay(it).format(monthYear) } ?: "Never below paid-in",
+                    tx("Hardest moment"),
+                    plan.worstEpochDay?.let { pct(plan.worstVsPaid, 0) + tx(" in ") + LocalDate.ofEpochDay(it).format(monthYear) } ?: tx("Never below paid-in"),
                     Modifier.weight(1f),
                 )
-                PlanTile("Months below paid-in", "${plan.monthsBelowPaid} of ${plan.months}", Modifier.weight(1f))
+                PlanTile(tx("Months below paid-in"), txf("{0} of {1}", plan.monthsBelowPaid, plan.months), Modifier.weight(1f))
             }
-            val covered = if (plan.months < years * 12) "This history only goes back ${plan.months / 12} years, so the plan covers that. " else ""
+            val covered = if (plan.months < years * 12) txf("This history only goes back {0} years, so the plan covers that. ", plan.months / 12) else ""
             Text(
-                covered + "Uses real past monthly prices with dividends reinvested, without fees or taxes. The past does not predict the future.",
+                covered + tx("Uses real past monthly prices with dividends reinvested, without fees or taxes. The past does not predict the future."),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
             )
@@ -174,7 +176,7 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
     }
     if (picking) {
         AssetPicker(
-            title = "Savings plan for",
+            title = tx("Savings plan for"),
             rows = candidates,
             onPick = { symbol = it; picking = false },
             onDismiss = { picking = false },

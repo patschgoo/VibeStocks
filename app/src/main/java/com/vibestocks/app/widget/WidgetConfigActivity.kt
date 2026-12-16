@@ -1,5 +1,7 @@
 package com.vibestocks.app.widget
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
@@ -76,15 +78,15 @@ class WidgetConfigActivity : ComponentActivity() {
                 }
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                        Text("Which asset should the widget show?", style = MaterialTheme.typography.headlineSmall)
+                        Text(tx("Which asset should the widget show?"), style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            if (q.isEmpty()) "Your watchlist. Type to search all assets." else "${shown.size} found",
+                            if (q.isEmpty()) tx("Your watchlist. Type to search all assets.") else txf("{0} found", shown.size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
                         )
-                        OutlinedTextField(query, { query = it }, label = { Text("Name or symbol") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        if (all.isEmpty()) Text("Loading…", modifier = Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedTextField(query, { query = it }, label = { Text(tx("Name or symbol")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        if (all.isEmpty()) Text(tx("Loading…"), modifier = Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         LazyColumn(Modifier.padding(top = 8.dp)) {
                             items(shown, key = { it.symbol }) { c ->
                                 Row(
@@ -94,7 +96,7 @@ class WidgetConfigActivity : ComponentActivity() {
                                     Column(Modifier.weight(1f)) {
                                         Text(c.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(
-                                            c.symbol + if (c.watched) " · on your watchlist" else "",
+                                            c.symbol + if (c.watched) tx(" · on your watchlist") else "",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )

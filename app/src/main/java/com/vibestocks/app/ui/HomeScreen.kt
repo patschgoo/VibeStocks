@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.tx
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +52,9 @@ fun HomeScreen(
     val c = MaterialTheme.colorScheme
     // The title scrolls away with the page, like on every tab.
     val title = @Composable {
-        ScrollingTitle("Home", "Watchlist and collections", actions = {
-            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
-            IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Help") }
+        ScrollingTitle(tx("Home"), tx("Watchlist and collections"), actions = {
+            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, tx("Settings")) }
+            IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, tx("Help")) }
             Spacer(Modifier.width(4.dp))
         })
     }
@@ -66,12 +67,12 @@ fun HomeScreen(
             title()
             UpdateCard(state, onUpdate = onUpdate, onBrowser = onBrowser, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             StatusCard(state, onRetry = onRetry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
-            Text("Watchlist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
+            Text(tx("Watchlist"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
             val watched = state.rows.filter { it.asset.symbol in state.watchlist }
             if (watched.isEmpty()) {
                 Surface(Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = MaterialTheme.shapes.medium, color = c.surfaceContainer) {
                     Text(
-                        "Nothing here yet. Open a stock or ETF in the ranking and tap the star to keep an eye on it.",
+                        tx("Nothing here yet. Open a stock or ETF in the ranking and tap the star to keep an eye on it."),
                         style = MaterialTheme.typography.bodyMedium,
                         color = c.onSurfaceVariant,
                         modifier = Modifier.padding(16.dp),
@@ -82,7 +83,7 @@ fun HomeScreen(
                     items(watched, key = { it.asset.symbol }) { r -> WatchCard(r, state.earnings[r.asset.symbol]) { onOpen(r.asset.symbol) } }
                 }
             }
-            Text("Collections", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
+            Text(tx("Collections"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp))
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Preset.entries.forEach { col ->
                     // The number is what the ranking shows when tapped; younger members are mentioned, not counted.
@@ -97,7 +98,7 @@ fun HomeScreen(
                             Column(Modifier.weight(1f)) {
                                 Text(col.label, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    if (younger > 0) String.format(java.util.Locale.US, "%,d shown · %,d more under %d years", shown, younger, state.minYears) else col.sub,
+                                    if (younger > 0) String.format(com.vibestocks.core.Lang.locale, tx("%,d shown · %,d more under %d years"), shown, younger, state.minYears) else col.sub,
                                     style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }
@@ -107,7 +108,7 @@ fun HomeScreen(
                 }
             }
             Text(
-                "Display only, not financial advice. Past performance does not predict future returns.",
+                tx("Display only, not financial advice. Past performance does not predict future returns."),
                 style = MaterialTheme.typography.bodySmall,
                 color = c.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
@@ -135,14 +136,14 @@ private fun WatchCard(row: Row, earningsDay: Long?, onClick: () -> Unit) {
             if (year == null && perYear != null) {
                 // A big-list asset carries no calendar years until its full history loads.
                 Row {
-                    Text("Per year ", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(tx("Per year "), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     Text(pct(perYear, signed = true), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = if (perYear >= 0) Positive else Negative)
                 }
             } else if (year == null) {
-                Text(if (row.loading) "Loading…" else "No data", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                Text(if (row.loading) tx("Loading…") else tx("No data"), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             } else {
                 Row {
-                    Text(if (year.partial) "This year " else "${year.year} ", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                    Text(if (year.partial) tx("This year ") else "${year.year} ", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
                     Text(
                         pct(year.returnPct, signed = true),
                         style = MaterialTheme.typography.bodySmall,

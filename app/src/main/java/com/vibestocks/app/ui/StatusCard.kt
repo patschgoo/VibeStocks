@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,7 +44,7 @@ fun StatusCard(state: UiState, onRetry: () -> Unit, modifier: Modifier = Modifie
         state.refreshing && total > 0 -> Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = c.surfaceContainer) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 val done = total - state.loadingCount
-                Text("Loading prices · $done of $total", style = MaterialTheme.typography.titleSmall)
+                Text(txf("Loading prices · {0} of {1}", done, total), style = MaterialTheme.typography.titleSmall)
                 LinearProgressIndicator(
                     progress = { done.toFloat() / total },
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -51,21 +53,21 @@ fun StatusCard(state: UiState, onRetry: () -> Unit, modifier: Modifier = Modifie
         }
         state.failedCount > 0 -> Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = c.surfaceContainer) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-                Text("${state.failedCount} of $total couldn't load", style = MaterialTheme.typography.titleSmall)
+                Text(txf("{0} of {1} couldn't load", state.failedCount, total), style = MaterialTheme.typography.titleSmall)
                 val names = state.failedNames
                 if (names.size <= 3) {
                     Text(names.joinToString(", "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp))
                 }
                 val since = state.savedSince?.let {
-                    " Showing saved prices from " + DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH).format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) + "."
+                    tx(" Showing saved prices from ") + DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale).format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())) + "."
                 }.orEmpty()
                 Text(
-                    "Yahoo Finance is busy or you're offline.$since",
+                    txf("Yahoo Finance is busy or you're offline.{0}", since),
                     style = MaterialTheme.typography.bodySmall,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-                Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).height(36.dp)) { Text("Retry") }
+                Button(onClick = onRetry, modifier = Modifier.padding(top = 8.dp).height(36.dp)) { Text(tx("Retry")) }
             }
         }
     }
@@ -81,15 +83,15 @@ fun NoConnection(onRetry: () -> Unit, modifier: Modifier = Modifier) {
                 Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
             }
             Spacer(Modifier.height(10.dp))
-            Text("No connection", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(tx("No connection"), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(
-                "VibeStocks needs the internet once to load prices. After that it works offline with the saved prices.",
+                tx("VibeStocks needs the internet once to load prices. After that it works offline with the saved prices."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(6.dp))
-            Button(onClick = onRetry) { Text("Try again") }
+            Button(onClick = onRetry) { Text(tx("Try again")) }
         }
     }
 }
@@ -108,21 +110,21 @@ fun UpdateCard(state: UiState, onUpdate: () -> Unit, onBrowser: () -> Unit, modi
             androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        (if (state.updating) "Installing version ${release.name}…" else "Version ${release.name} is ready") + sizeText(release.size),
+                        (if (state.updating) txf("Installing version {0}…", release.name) else txf("Version {0} is ready", release.name)) + sizeText(release.size),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        state.updateError ?: "Installs in a few seconds; the app restarts.",
+                        state.updateError ?: tx("Installs in a few seconds; the app restarts."),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (state.updateError != null) c.error else c.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                if (!state.updating && !failed) Button(onClick = onUpdate, modifier = Modifier.padding(start = 12.dp).height(36.dp)) { Text("Update") }
+                if (!state.updating && !failed) Button(onClick = onUpdate, modifier = Modifier.padding(start = 12.dp).height(36.dp)) { Text(tx("Update")) }
             }
             if (failed) androidx.compose.foundation.layout.Row(Modifier.padding(top = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onBrowser, modifier = Modifier.height(36.dp)) { Text("Download in browser") }
-                androidx.compose.material3.OutlinedButton(onClick = onUpdate, modifier = Modifier.height(36.dp)) { Text("Try again") }
+                Button(onClick = onBrowser, modifier = Modifier.height(36.dp)) { Text(tx("Download in browser")) }
+                androidx.compose.material3.OutlinedButton(onClick = onUpdate, modifier = Modifier.height(36.dp)) { Text(tx("Try again")) }
             }
             if (state.updating) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         }

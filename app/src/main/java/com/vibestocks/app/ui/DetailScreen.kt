@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -151,21 +153,21 @@ fun DetailScreen(
                     // The symbol and the type are underlined: a tap says what they mean.
                     val st = MaterialTheme.typography.titleSmall
                     val col = MaterialTheme.colorScheme.onSurfaceVariant
-                    val symFacts = listOfNotNull(Listing.exchange(a.symbol)?.let { "Trades on" to it.replaceFirstChar { c -> c.uppercase() } }, a.isin?.let { "Search at your broker" to it })
+                    val symFacts = listOfNotNull(Listing.exchange(a.symbol)?.let { tx("Trades on") to it.replaceFirstChar { c -> c.uppercase() } }, a.isin?.let { tx("Search at your broker") to it })
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Term(a.symbol, WordAsk(Word.SYMBOL, symFacts), style = st, color = col)
                         Text(" · ", style = st, color = col)
                         Term(Kinds.label(a.type), WordAsk(Word.forType(a.type)), style = st, color = col)
-                        if (a.custom) Text(" · added", style = st, color = col)
+                        if (a.custom) Text(tx(" · added"), style = st, color = col)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tx("Back")) } },
                 actions = {
                     IconButton(onClick = onToggleWatch) {
-                        Icon(if (watched) Icons.Default.Star else Icons.Default.StarBorder, if (watched) "Remove from watchlist" else "Add to watchlist")
+                        Icon(if (watched) Icons.Default.Star else Icons.Default.StarBorder, if (watched) tx("Remove from watchlist") else tx("Add to watchlist"))
                     }
-                    if (a.custom) IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, "Remove") }
+                    if (a.custom) IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, tx("Remove")) }
                 },
             )
         },
@@ -185,17 +187,17 @@ fun DetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val col = MaterialTheme.colorScheme.onSurfaceVariant
                         if (a.isin != null) {
-                            Term(a.isin!!, WordAsk(Word.ISIN, listOfNotNull(Listing.country(a.isin)?.let { "Registered in" to it.removePrefix("the ").replaceFirstChar { c -> c.uppercase() } })), color = col)
-                            if (rest.isNotEmpty()) Text(" · $rest", color = col, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Term(a.isin!!, WordAsk(Word.ISIN, listOfNotNull(Listing.country(a.isin)?.let { tx("Registered in") to it.removePrefix("the ").replaceFirstChar { c -> c.uppercase() } })), color = col)
+                            if (rest.isNotEmpty()) Text(" · ${rest}", color = col, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         } else if (rest.isNotEmpty()) Text(rest, color = col)
                     }
                     // Where it trades and in what money, in words.
                     Listing.plainLine(a, row.currency)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 2.dp)) }
                     val at = BrokerRules.brokersFor(a, brokers)
                     Text(
-                        if (at.isEmpty() && a.brokers == listOf("-")) "Usually not sold by German brokers"
-                        else if (at.isEmpty()) "Broker availability unknown"
-                        else "Likely at ${at.size} brokers: " + at.take(4).joinToString { it.name } + if (at.size > 4) " and more (see below)" else "",
+                        if (at.isEmpty() && a.brokers == listOf("-")) tx("Usually not sold by German brokers")
+                        else if (at.isEmpty()) tx("Broker availability unknown")
+                        else txf("Likely at {0} brokers: ", at.size) + at.take(4).joinToString { it.name } + if (at.size > 4) tx(" and more (see below)") else "",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -220,33 +222,33 @@ fun DetailScreen(
             if (m == null) {
                 val h = row.history
                 when {
-                    row.loading -> Text("Loading…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    row.loading -> Text(tx("Loading…"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     row.tooShort && h != null -> {
                         // Not an error: a young listing is shown, just not scored yet.
                         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                             Text(
-                                "Not scored yet: needs 2 years of history.",
+                                tx("Not scored yet: needs 2 years of history."),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(14.dp),
                             )
                         }
-                        if (h.monthly.size >= 2) Section("Price") { InteractivePriceChart(h, paysOut) }
-                        if (h.monthly.isNotEmpty()) Section("Every month") { MonthlyTable(h.monthly, emptyMap()) }
+                        if (h.monthly.size >= 2) Section(tx("Price")) { InteractivePriceChart(h, paysOut) }
+                        if (h.monthly.isNotEmpty()) Section(tx("Every month")) { MonthlyTable(h.monthly, emptyMap()) }
                     }
-                    else -> Text(row.error ?: "No data", color = MaterialTheme.colorScheme.error)
+                    else -> Text(row.error ?: tx("No data"), color = MaterialTheme.colorScheme.error)
                 }
                 return@Column
             }
 
             val full = row.history
-            if (full != null) Section("Price") { InteractivePriceChart(full, paysOut) }
+            if (full != null) Section(tx("Price")) { InteractivePriceChart(full, paysOut) }
             else Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                 // A big-list asset: the ranking's numbers are here already, the chart needs the full history.
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (row.fullError == null) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Text(
-                        row.fullError ?: "Loading the full price history…",
+                        row.fullError ?: tx("Loading the full price history…"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (row.fullError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = if (row.fullError == null) 12.dp else 0.dp),
@@ -257,22 +259,22 @@ fun DetailScreen(
                 // Numbers from prices that look wrong would mislead at a glance: "?" until Yahoo fixes them.
                 val bad = row.issue != null
                 val muted = MaterialTheme.colorScheme.onSurfaceVariant
-                StatTile("Growth / yr", if (bad) "?" else pct(m.cagr, signed = true), Modifier.weight(1f), if (bad) muted else if (m.cagr >= 0) Positive else Negative) { explain = Explain.GROWTH }
-                StatTile("Years up", if (bad) "?" else pct(m.positiveYears, 0), Modifier.weight(1f), if (bad) muted else MaterialTheme.colorScheme.onSurface) { explain = Explain.YEARS_UP }
-                StatTile("Deepest fall", if (bad) "?" else pct(m.maxDrawdown, 0), Modifier.weight(1f), if (bad) muted else Negative) { explain = Explain.MAX_DROP }
+                StatTile(tx("Growth / yr"), if (bad) "?" else pct(m.cagr, signed = true), Modifier.weight(1f), if (bad) muted else if (m.cagr >= 0) Positive else Negative) { explain = Explain.GROWTH }
+                StatTile(tx("Years up"), if (bad) "?" else pct(m.positiveYears, 0), Modifier.weight(1f), if (bad) muted else MaterialTheme.colorScheme.onSurface) { explain = Explain.YEARS_UP }
+                StatTile(tx("Deepest fall"), if (bad) "?" else pct(m.maxDrawdown, 0), Modifier.weight(1f), if (bad) muted else Negative) { explain = Explain.MAX_DROP }
             }
-            Text("Tap a number to see what it means", Modifier.padding(start = 4.dp).offset(y = (-6).dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tx("Tap a number to see what it means"), Modifier.padding(start = 4.dp).offset(y = (-6).dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             GoodToKnow(row)
             if (a.type == AssetType.CRYPTO) CryptoRiskCard()
             hype?.let { h ->
-                Box(Modifier.at("hype")) { Section("Hype check", onInfo = { explain = Explain.HYPE }) { HypeCard(h, hypeLoading) } }
+                Box(Modifier.at("hype")) { Section(tx("Hype check"), onInfo = { explain = Explain.HYPE }) { HypeCard(h, hypeLoading) } }
             }
             outlook?.let { o ->
-                Box(Modifier.at("outlook")) { Section("Outlook", onInfo = { explain = Explain.OUTLOOK }) { OutlookCard(o) } }
+                Box(Modifier.at("outlook")) { Section(tx("Outlook"), onInfo = { explain = Explain.OUTLOOK }) { OutlookCard(o) } }
             }
             // Coins, currencies and commodities never pay out, so the card would only say "no dividend".
             val canPay = a.type == AssetType.STOCK || a.type == AssetType.ETF
-            if (full != null && canPay) row.dividends?.let { d -> Section("Dividends", onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
+            if (full != null && canPay) row.dividends?.let { d -> Section(tx("Dividends"), onInfo = { explain = Explain.DIVIDENDS }) { DividendCard(row, d) } }
             // Coming up: dated events ahead, and deal or legal headlines of the last 30 days.
             val today = LocalDate.now().toEpochDay()
             val earn = extras.insights?.data?.earnings
@@ -280,16 +282,16 @@ fun DetailScreen(
                 buildList {
                     earn?.next?.let { sec ->
                         val eps = earn.coming.firstOrNull()?.expected
-                        add(Upcoming(sec / 86_400, "Results", eps?.let { "Expected profit ${String.format(java.util.Locale.US, "%.2f", it)} ${earn.currency ?: row.currency.orEmpty()} a share".replace("  ", " ") } ?: if (earn.nextEstimated) "Date estimated from past ones" else null))
+                        add(Upcoming(sec / 86_400, tx("Results"), eps?.let { txf("Expected profit {0} {1} a share", String.format(com.vibestocks.core.Lang.locale, "%.2f", it), earn.currency ?: row.currency.orEmpty()).replace("  ", " ") } ?: if (earn.nextEstimated) tx("Date estimated from past ones") else null))
                     }
                     val lastDiv = full?.dividends?.lastOrNull()?.amount
                     earn?.exDividend?.let { sec ->
-                        add(Upcoming(sec / 86_400, "Dividend cut-off day", lastDiv?.let { "Own it the day before to get about ${String.format(java.util.Locale.US, "%.2f", it)} ${row.currency.orEmpty()} a share" }))
+                        add(Upcoming(sec / 86_400, tx("Dividend cut-off day"), lastDiv?.let { txf("Own it the day before to get about {0} {1} a share", String.format(com.vibestocks.core.Lang.locale, "%.2f", it), row.currency.orEmpty()) }))
                     }
-                    earn?.dividendDate?.let { sec -> add(Upcoming(sec / 86_400, "Dividend paid", null)) }
+                    earn?.dividendDate?.let { sec -> add(Upcoming(sec / 86_400, tx("Dividend paid"), null)) }
                 }.filter { it.epochDay >= today }.distinctBy { it.title }.sortedBy { it.epochDay }
             }
-            val resultsComing = upcoming.any { it.title == "Results" }
+            val resultsComing = upcoming.any { it.title == tx("Results") }
             val deals = remember(newsItems) { newsItems?.let { bigNews(it) }.orEmpty() }
             // What's happening: Analysts, Earnings and News for a stock; Inside and News for a fund; News for the rest.
             val ins = extras.insights
@@ -298,34 +300,34 @@ fun DetailScreen(
             if (stockLike || a.type == AssetType.ETF) {
                 val failed = ins != null && !ins.loading && ins.error != null && data == null
                 if (ins != null && ins.needsConsent && data == null) {
-                    Section(if (stockLike) "Analysts and earnings" else "Inside") { ConsentCard(extras.consentDeclined, extras.onConsent) }
+                    Section(if (stockLike) tx("Analysts and earnings") else tx("Inside")) { ConsentCard(extras.consentDeclined, extras.onConsent) }
                 } else if (ins == null || (ins.loading && data == null) || failed) {
-                    Section(if (stockLike) "Analysts and earnings" else "Inside") {
-                        LoadNote(ins == null || ins.loading, ins?.error, if (stockLike) "Analyst views and earnings" else "Holdings", extras.onRetryInsights)
+                    Section(if (stockLike) tx("Analysts and earnings") else tx("Inside")) {
+                        LoadNote(ins == null || ins.loading, ins?.error, if (stockLike) tx("Analyst views and earnings") else tx("Holdings"), extras.onRetryInsights)
                     }
                 }
-                data?.analysts?.let { an -> Box(Modifier.at("analysts")) { Section("Analysts") { AnalystsCard(an) } } }
-                data?.earnings?.let { e -> Box(Modifier.at("earnings")) { Section("Earnings") { EarningsCard(e, splitNameTag(a.name).first, showNext = !resultsComing) } } }
-                data?.holdings?.let { h -> Section("Inside") { InsideCard(h) { showInside = true } } }
+                data?.analysts?.let { an -> Box(Modifier.at("analysts")) { Section(tx("Analysts")) { AnalystsCard(an) } } }
+                data?.earnings?.let { e -> Box(Modifier.at("earnings")) { Section(tx("Earnings")) { EarningsCard(e, splitNameTag(a.name).first, showNext = !resultsComing) } } }
+                data?.holdings?.let { h -> Section(tx("Inside")) { InsideCard(h) { showInside = true } } }
             }
-            if (upcoming.isNotEmpty() || deals.isNotEmpty()) Box(Modifier.at("coming")) { Section("Coming up") { ComingUpCard(upcoming, deals) } }
+            if (upcoming.isNotEmpty() || deals.isNotEmpty()) Box(Modifier.at("coming")) { Section(tx("Coming up")) { ComingUpCard(upcoming, deals) } }
             Box(Modifier.at("news")) { Section("News") { NewsCard(extras.news, extras.german, extras.onGerman, extras.onRetryNews, exclude = deals.map { it.link }.toSet()) } }
-            if (full != null && full.daily.size >= 200) Box(Modifier.at("trend")) { Section("Trend") { TrendCard(full.daily, benchmark?.history?.daily?.takeIf { it.size > 250 } ?: benchmark?.history?.monthly) } }
-            if (full != null) Section("Crash test", onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
-            Section("Key numbers", onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
-            row.score?.let { Section("Score breakdown", onInfo = { explain = Explain.SCORE }) { Breakdown(it) } }
+            if (full != null && full.daily.size >= 200) Box(Modifier.at("trend")) { Section(tx("Trend")) { TrendCard(full.daily, benchmark?.history?.daily?.takeIf { it.size > 250 } ?: benchmark?.history?.monthly) } }
+            if (full != null) Section(tx("Crash test"), onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
+            Section(tx("Key numbers"), onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
+            row.score?.let { Section(tx("Score breakdown"), onInfo = { explain = Explain.SCORE }) { Breakdown(it) } }
             if (full != null) {
-                Section("Calendar years", onInfo = { explain = Explain.YEARS }) { YearBars(m.yearReturns) }
-                Section("Every month", onInfo = { explain = Explain.MONTHS }) {
+                Section(tx("Calendar years"), onInfo = { explain = Explain.YEARS }) { YearBars(m.yearReturns) }
+                Section(tx("Every month"), onInfo = { explain = Explain.MONTHS }) {
                     MonthlyTable(full.monthly, m.yearReturns.associate { it.year to it.returnPct })
                 }
             }
             val at = BrokerRules.brokersFor(a, brokers)
-            if (at.isNotEmpty()) Section("Where to buy (approximate)") {
+            if (at.isNotEmpty()) Section(tx("Where to buy (approximate)")) {
                 val c = MaterialTheme.colorScheme
                 Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    Text("Cheapest first", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
-                    Text("Fee for a 1,000 € order", style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
+                    Text(tx("Cheapest first"), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(tx("Fee for a 1,000 € order"), style = MaterialTheme.typography.labelSmall, color = c.onSurfaceVariant)
                 }
                 BrokerRules.byCost(at, TYPICAL_ORDER).forEachIndexed { i, b ->
                     if (i > 0) HorizontalDivider(color = c.outlineVariant)
@@ -333,8 +335,8 @@ fun DetailScreen(
                         Column(Modifier.weight(1f)) {
                             Text(b.name, style = MaterialTheme.typography.bodyMedium, color = if (b.closed) c.onSurfaceVariant else c.onSurface)
                             val extra = listOfNotNull(
-                                if (b.closed) "closed, no new accounts" else null,
-                                if (b.partial) "selection only" else null,
+                                if (b.closed) tx("closed, no new accounts") else null,
+                                if (b.partial) tx("selection only") else null,
                                 b.note,
                             ).joinToString(" · ")
                             if (extra.isNotEmpty()) Text(extra, style = MaterialTheme.typography.labelSmall, color = if (b.closed) c.error else c.onSurfaceVariant)
@@ -348,20 +350,20 @@ fun DetailScreen(
                     }
                 }
                 Text(
-                    "Which broker carries it is estimated from what each broker generally offers" +
-                        (checkedDate(feesChecked)?.let { "; fees checked $it" } ?: "") + ". Check the broker's app before buying.",
+                    tx("Which broker carries it is estimated from what each broker generally offers") +
+                        (checkedDate(feesChecked)?.let { txf("; fees checked {0}", it) } ?: "") + tx(". Check the broker's app before buying."),
                     style = MaterialTheme.typography.labelSmall,
                     color = c.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 TextButton(onClick = onOpenFees, contentPadding = PaddingValues(0.dp)) {
-                    Text("All broker fees", fontWeight = FontWeight.Bold)
+                    Text(tx("All broker fees"), fontWeight = FontWeight.Bold)
                 }
             }
 
-            val updated = lastUpdated?.let { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", java.util.Locale.US).format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())) }
+            val updated = lastUpdated?.let { java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", com.vibestocks.core.Lang.locale).format(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault())) }
             Text(
-                "Source: Yahoo Finance${updated?.let { ", fetched $it" } ?: ""}. Daily stats use the last 5 years. Display only, not financial advice.",
+                txf("Source: Yahoo Finance{0}. Daily stats use the last 5 years. Display only, not financial advice.", updated?.let { txf(", fetched {0}", it) } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -380,7 +382,7 @@ internal fun Section(title: String, onInfo: (() -> Unit)? = null, content: @Comp
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
-                if (onInfo != null) InfoButton("What is $title?", onInfo)
+                if (onInfo != null) InfoButton(txf("What is {0}?", title), onInfo)
             }
             Spacer(Modifier.height(10.dp))
             content()
@@ -403,7 +405,7 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
 /** The numbers on the detail page that have an ⓘ. */
 private enum class Explain { GROWTH, YEARS_UP, MAX_DROP, DIVIDENDS, CRASH, KEY_NUMBERS, SCORE, YEARS, MONTHS, HYPE, OUTLOOK }
 
-private fun pts(v: Double, max: Double) = String.format(java.util.Locale.US, "%.1f of %.0f", v, max)
+private fun pts(v: Double, max: Double) = String.format(com.vibestocks.core.Lang.locale, tx("%.1f of %.0f"), v, max)
 
 /** What a number means, with this asset's own figures and its points in the score. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -417,62 +419,62 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
     val body: String
     when (what) {
         Explain.GROWTH -> {
-            title = "Growth per year"; value = pct(m.cagr, signed = true); valueColor = if (m.cagr >= 0) Positive else Negative
-            body = "How much $name grew per year on average over ${years(m.years)}, with dividends reinvested (CAGR). " +
-                "In total that is ${pct(m.totalReturn, 0, signed = true)}."
-            s?.let { facts += "Points in the score" to pts(it.growth, Scoring.W_GROWTH) }
-            facts += "Full points at" to "15 %/yr or more"
-            facts += "No points at" to "0 %/yr or less"
+            title = tx("Growth per year"); value = pct(m.cagr, signed = true); valueColor = if (m.cagr >= 0) Positive else Negative
+            body = txf("How much {0} grew per year on average over {1}, with dividends reinvested (CAGR). ", name, years(m.years)) +
+                txf("In total that is {0}.", pct(m.totalReturn, 0, signed = true))
+            s?.let { facts += tx("Points in the score") to pts(it.growth, Scoring.W_GROWTH) }
+            facts += tx("Full points at") to tx("15 %/yr or more")
+            facts += tx("No points at") to tx("0 %/yr or less")
         }
         Explain.YEARS_UP -> {
-            title = "Years up"; value = pct(m.positiveYears, 0)
+            title = tx("Years up"); value = pct(m.positiveYears, 0)
             val up = Math.round(m.positiveYears * m.fullYears)
-            body = "The share of full calendar years that ended higher: $up of ${m.fullYears}. The year so far doesn't count yet."
-            s?.let { facts += "Points in the score" to pts(it.positiveYears, Scoring.W_POS_YEARS) }
-            facts += "Positive 5-year periods" to pct(m.positive5y, 0)
-            s?.let { facts += "Their points" to pts(it.positive5y, Scoring.W_POS_5Y) }
-            facts += "Positive months" to pct(m.positiveMonths, 0)
+            body = txf("The share of full calendar years that ended higher: {0} of {1}. The year so far doesn't count yet.", up, m.fullYears)
+            s?.let { facts += tx("Points in the score") to pts(it.positiveYears, Scoring.W_POS_YEARS) }
+            facts += tx("Positive 5-year periods") to pct(m.positive5y, 0)
+            s?.let { facts += tx("Their points") to pts(it.positive5y, Scoring.W_POS_5Y) }
+            facts += tx("Positive months") to pct(m.positiveMonths, 0)
         }
         Explain.MAX_DROP -> {
-            title = "Deepest fall"; value = pct(m.maxDrawdown, 0); valueColor = Negative
-            body = "The deepest fall from a high, on month-end prices. The longest time $name stayed below an old high was " +
-                months(m.longestRecoveryMonths) + (if (m.stillRecovering) ", and it is still below it." else ".")
-            s?.let { facts += "Points in the score" to pts(it.drawdown, Scoring.W_DRAWDOWN) }
-            facts += "Full points at" to "no drop"
-            facts += "No points from" to "a 60 % drop"
-            facts += "Now below its high by" to pct(m.currentDrawdown, 0)
+            title = tx("Deepest fall"); value = pct(m.maxDrawdown, 0); valueColor = Negative
+            body = txf("The deepest fall from a high, on month-end prices. The longest time {0} stayed below an old high was ", name) +
+                months(m.longestRecoveryMonths) + (if (m.stillRecovering) tx(", and it is still below it.") else ".")
+            s?.let { facts += tx("Points in the score") to pts(it.drawdown, Scoring.W_DRAWDOWN) }
+            facts += tx("Full points at") to tx("no drop")
+            facts += tx("No points from") to tx("a 60 % drop")
+            facts += tx("Now below its high by") to pct(m.currentDrawdown, 0)
         }
-        Explain.DIVIDENDS -> { title = "Dividends"; body = HelpTopic.DIVIDENDS.body.joinToString("\n\n") }
-        Explain.CRASH -> { title = "Crash test"; body = HelpTopic.CRASH.body.dropLast(1).joinToString("\n\n") }
-        Explain.HYPE -> { title = "Hype check"; body = HelpTopic.HYPE.body.joinToString("\n\n") }
-        Explain.OUTLOOK -> { title = "Outlook"; body = HelpTopic.OUTLOOK.body.joinToString("\n\n") }
+        Explain.DIVIDENDS -> { title = tx("Dividends"); body = HelpTopic.DIVIDENDS.body.joinToString("\n\n") }
+        Explain.CRASH -> { title = tx("Crash test"); body = HelpTopic.CRASH.body.dropLast(1).joinToString("\n\n") }
+        Explain.HYPE -> { title = tx("Hype check"); body = HelpTopic.HYPE.body.joinToString("\n\n") }
+        Explain.OUTLOOK -> { title = tx("Outlook"); body = HelpTopic.OUTLOOK.body.joinToString("\n\n") }
         Explain.KEY_NUMBERS -> {
-            title = "Key numbers"
-            body = "Tap an underlined word for what it means.\n\n" +
-                "• How steady (R²): how closely the price follows a straight upward line on a log chart. 1 is perfectly steady.\n" +
-                "• Typical yearly swing (volatility): how much the price moves in a typical year. Lower is calmer.\n" +
-                "• Worst 5-year span: the weakest growth per year over any 5 years in a row.\n" +
-                "• Longest way back to a high: the longest wait to get back to an old high.\n" +
-                "• Days up: the share of trading days that ended higher, over the last 5 years."
+            title = tx("Key numbers")
+            body = tx("Tap an underlined word for what it means.\n\n") +
+                tx("• How steady (R²): how closely the price follows a straight upward line on a log chart. 1 is perfectly steady.\n") +
+                tx("• Typical yearly swing (volatility): how much the price moves in a typical year. Lower is calmer.\n") +
+                tx("• Worst 5-year span: the weakest growth per year over any 5 years in a row.\n") +
+                tx("• Longest way back to a high: the longest wait to get back to an old high.\n") +
+                tx("• Days up: the share of trading days that ended higher, over the last 5 years.")
         }
         Explain.SCORE -> {
-            title = "Score breakdown"; value = s?.let { String.format(java.util.Locale.US, "%.0f", it.total) }
-            body = "The score rewards growing fast AND steadily. Each bar shows how many of its points $name earned." +
-                if (m.years < 10) " Its history is under 10 years, so the total is scaled down a little (×0.85 at 2 years, up to ×1.0 at 10 years)." else ""
-            facts += "Growth" to "up to 30"
-            facts += "Steadiness" to "up to 20"
-            facts += "Positive years" to "up to 15"
-            facts += "Positive 5-year periods" to "up to 15"
-            facts += "Positive months" to "up to 10"
-            facts += "Deepest fall" to "up to 10"
+            title = tx("Score breakdown"); value = s?.let { String.format(com.vibestocks.core.Lang.locale, "%.0f", it.total) }
+            body = txf("The score rewards growing fast AND steadily. Each bar shows how many of its points {0} earned.", name) +
+                if (m.years < 10) tx(" Its history is under 10 years, so the total is scaled down a little (×0.85 at 2 years, up to ×1.0 at 10 years).") else ""
+            facts += tx("Growth") to tx("up to 30")
+            facts += tx("Steadiness") to tx("up to 20")
+            facts += tx("Positive years") to tx("up to 15")
+            facts += tx("Positive 5-year periods") to tx("up to 15")
+            facts += tx("Positive months") to tx("up to 10")
+            facts += tx("Deepest fall") to tx("up to 10")
         }
         Explain.YEARS -> {
-            title = "Calendar years"
-            body = "One bar per calendar year: how much it gained (green, right) or lost (red, left), with dividends reinvested. A year marked * is the year so far."
+            title = tx("Calendar years")
+            body = tx("One bar per calendar year: how much it gained (green, right) or lost (red, left), with dividends reinvested. A year marked * is the year so far.")
         }
         Explain.MONTHS -> {
-            title = "Every month"
-            body = "Every month of every year, green when it ended higher and red when it ended lower. Handy to spot bad stretches and how often they came."
+            title = tx("Every month")
+            body = tx("Every month of every year, green when it ended higher and red when it ended lower. Handy to spot bad stretches and how often they came.")
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = c.surfaceContainerHigh) {
@@ -482,7 +484,7 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp)
-                value?.let { Text("  $it", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = valueColor) }
+                value?.let { Text("  ${it}", fontFamily = Display, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = valueColor) }
             }
             Text(body, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             if (facts.isNotEmpty()) Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -494,7 +496,7 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
                 }
             }
             if (what == Explain.MAX_DROP || what == Explain.CRASH) {
-                OutlinedButton(onClick = onCrash, modifier = Modifier.padding(top = 4.dp)) { Text("Open crash test") }
+                OutlinedButton(onClick = onCrash, modifier = Modifier.padding(top = 4.dp)) { Text(tx("Open crash test")) }
             }
         }
     }
@@ -504,19 +506,19 @@ private fun ExplainSheet(what: Explain, name: String, m: Metrics, s: ScoreBreakd
 private fun MetricsGrid(m: Metrics) {
     // Plain labels; the underlined ones open the word's sheet, which also names the expert term.
     val items = listOf(
-        Triple("Growth per year", Word.GROWTH, pct(m.cagr, signed = true)),
-        Triple("Total gain", Word.TOTAL_GAIN, pct(m.totalReturn, 0, signed = true)),
-        Triple("History", null, years(m.years) + " since " + LocalDate.now().minusDays((m.years * 365.25).toLong()).year),
-        Triple("Years up", Word.YEARS_UP, "${pct(m.positiveYears, 0)} of ${m.fullYears}"),
-        Triple("5-year spans up", Word.FIVE_YEARS, pct(m.positive5y, 0)),
-        Triple("Worst 5-year span", null, m.worst5yCagr?.let { pct(it, signed = true) + "/yr" } ?: "–"),
-        Triple("Months up", null, pct(m.positiveMonths, 0)),
-        Triple("Days up (last 5 y)", null, pct(m.positiveDays, 0)),
-        Triple("How steady (0 to 1)", Word.STEADY, String.format(java.util.Locale.US, "%.2f", m.trendR2)),
-        Triple("Typical yearly swing", Word.SWING, pct(m.volatility, 0)),
-        Triple("Deepest fall", Word.DEEPEST_FALL, pct(m.maxDrawdown, 0)),
-        Triple("Longest way back to a high", Word.WAY_BACK, months(m.longestRecoveryMonths) + if (m.stillRecovering) " (ongoing)" else ""),
-        Triple("Now below its high by", null, pct(m.currentDrawdown, 0)),
+        Triple(tx("Growth per year"), Word.GROWTH, pct(m.cagr, signed = true)),
+        Triple(tx("Total gain"), Word.TOTAL_GAIN, pct(m.totalReturn, 0, signed = true)),
+        Triple(tx("History"), null, years(m.years) + tx(" since ") + LocalDate.now().minusDays((m.years * 365.25).toLong()).year),
+        Triple(tx("Years up"), Word.YEARS_UP, txf("{0} of {1}", pct(m.positiveYears, 0), m.fullYears)),
+        Triple(tx("5-year spans up"), Word.FIVE_YEARS, pct(m.positive5y, 0)),
+        Triple(tx("Worst 5-year span"), null, m.worst5yCagr?.let { pct(it, signed = true) + "/yr" } ?: "–"),
+        Triple(tx("Months up"), null, pct(m.positiveMonths, 0)),
+        Triple(tx("Days up (last 5 y)"), null, pct(m.positiveDays, 0)),
+        Triple(tx("How steady (0 to 1)"), Word.STEADY, String.format(com.vibestocks.core.Lang.locale, "%.2f", m.trendR2)),
+        Triple(tx("Typical yearly swing"), Word.SWING, pct(m.volatility, 0)),
+        Triple(tx("Deepest fall"), Word.DEEPEST_FALL, pct(m.maxDrawdown, 0)),
+        Triple(tx("Longest way back to a high"), Word.WAY_BACK, months(m.longestRecoveryMonths) + if (m.stillRecovering) tx(" (ongoing)") else ""),
+        Triple(tx("Now below its high by"), null, pct(m.currentDrawdown, 0)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items.forEach { (k, w, v) ->
@@ -537,12 +539,12 @@ private fun CryptoRiskCard() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.AutoMirrored.Filled.TrendingDown, null, Modifier.size(20.dp))
-                Text("Big swings, no company behind it", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+                Text(tx("Big swings, no company behind it"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
             }
             Text(
-                "Bitcoin has fallen by 75 % or more several times, and smaller coins worse. There are no profits or dividends: " +
-                    "the price is only what the next buyer pays. The high growth comes from tiny early prices and is unlikely to repeat. " +
-                    "Only put in money you could lose completely.",
+                tx("Bitcoin has fallen by 75 % or more several times, and smaller coins worse. There are no profits or dividends: ") +
+                    tx("the price is only what the next buyer pays. The high growth comes from tiny early prices and is unlikely to repeat. ") +
+                    tx("Only put in money you could lose completely."),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -559,7 +561,7 @@ private fun GoodToKnow(row: Row) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.Lightbulb, null, Modifier.size(20.dp))
-                Text("Good to know", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
+                Text(tx("Good to know"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 8.dp))
             }
             tips.take(3).forEach { t ->
                 Column {
@@ -574,12 +576,12 @@ private fun GoodToKnow(row: Row) {
 @Composable
 private fun Breakdown(s: ScoreBreakdown) {
     val parts = listOf(
-        Triple("Growth", s.growth, Scoring.W_GROWTH),
-        Triple("Steadiness", s.steadiness, Scoring.W_STEADY),
-        Triple("Years up", s.positiveYears, Scoring.W_POS_YEARS),
-        Triple("5-year spans up", s.positive5y, Scoring.W_POS_5Y),
-        Triple("Months up", s.positiveMonths, Scoring.W_POS_MONTHS),
-        Triple("Deepest fall", s.drawdown, Scoring.W_DRAWDOWN),
+        Triple(tx("Growth"), s.growth, Scoring.W_GROWTH),
+        Triple(tx("Steadiness"), s.steadiness, Scoring.W_STEADY),
+        Triple(tx("Years up"), s.positiveYears, Scoring.W_POS_YEARS),
+        Triple(tx("5-year spans up"), s.positive5y, Scoring.W_POS_5Y),
+        Triple(tx("Months up"), s.positiveMonths, Scoring.W_POS_MONTHS),
+        Triple(tx("Deepest fall"), s.drawdown, Scoring.W_DRAWDOWN),
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         parts.forEach { (label, v, max) ->
@@ -588,7 +590,7 @@ private fun Breakdown(s: ScoreBreakdown) {
                 Box(Modifier.weight(1f).height(10.dp).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(5.dp))) {
                     Box(Modifier.fillMaxWidth((v / max).toFloat().coerceIn(0f, 1f)).fillMaxHeight().background(MaterialTheme.colorScheme.primary, RoundedCornerShape(5.dp)))
                 }
-                Text(String.format(java.util.Locale.US, "%4.1f / %.0f", v, max), Modifier.width(72.dp).padding(start = 8.dp), fontSize = 12.sp)
+                Text(String.format(com.vibestocks.core.Lang.locale, "%4.1f / %.0f", v, max), Modifier.width(72.dp).padding(start = 8.dp), fontSize = 12.sp)
             }
         }
     }
@@ -596,7 +598,7 @@ private fun Breakdown(s: ScoreBreakdown) {
 
 @Composable
 private fun YearBars(years: List<YearReturn>) {
-    if (years.isEmpty()) { Text("Not enough data"); return }
+    if (years.isEmpty()) { Text(tx("Not enough data")); return }
     val maxAbs = years.maxOf { abs(it.returnPct) }.coerceAtLeast(0.01)
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         years.reversed().forEach { y ->
@@ -614,7 +616,7 @@ private fun YearBars(years: List<YearReturn>) {
                 Text(pct(y.returnPct, 0, signed = true), Modifier.width(56.dp).padding(start = 6.dp), fontSize = 12.sp)
             }
         }
-        if (years.any { it.partial }) Text("* year to date", style = MaterialTheme.typography.labelSmall)
+        if (years.any { it.partial }) Text(tx("* year to date"), style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -626,7 +628,7 @@ private fun NotRanked(modifier: Modifier = Modifier) {
         Box(Modifier.size(76.dp).border(7.dp, c.surfaceContainerHighest, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
             Text("–", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = c.onSurfaceVariant)
         }
-        Text("Not ranked", style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
+        Text(tx("Not ranked"), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
     }
 }
 
@@ -636,9 +638,9 @@ private fun WrongDataCard(issue: com.vibestocks.core.DataCheck.Issue) {
     val c = MaterialTheme.colorScheme
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = c.errorContainer) {
         Column(Modifier.padding(14.dp)) {
-            Text("Price history looks wrong", style = MaterialTheme.typography.titleSmall, color = c.onErrorContainer)
+            Text(tx("Price history looks wrong"), style = MaterialTheme.typography.titleSmall, color = c.onErrorContainer)
             Text(
-                issue.explain() + " So it isn't scored or ranked, and the numbers below may be wrong.",
+                issue.explain() + tx(" So it isn't scored or ranked, and the numbers below may be wrong."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = c.onErrorContainer,
                 modifier = Modifier.padding(top = 4.dp),

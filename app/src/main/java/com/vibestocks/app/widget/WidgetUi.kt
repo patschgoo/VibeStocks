@@ -1,5 +1,6 @@
 package com.vibestocks.app.widget
 
+import com.vibestocks.core.tx
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -159,7 +160,7 @@ internal fun Change(pal: Pal, item: WidgetItem, size: Float = 12.5f) {
 @Composable
 internal fun ChangeLine(pal: Pal, item: WidgetItem) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (item.thisYear != null) "This year " else "Per year ", style = style(pal.mute, 11f), maxLines = 1)
+        Text(if (item.thisYear != null) tx("This year ") else tx("Per year "), style = style(pal.mute, 11f), maxLines = 1)
         val v = item.thisYear ?: item.perYear
         if (v != null) Text(pct(v), style = style(pal.change(v), 11f, FontWeight.Bold), maxLines = 1)
         else Text("–", style = style(pal.mute, 11f))
@@ -183,9 +184,9 @@ internal fun resultsText(epochDay: Long?): String? {
     val today = LocalDate.now().toEpochDay()
     if (epochDay < today || epochDay > today + Widgets.RESULTS_AHEAD_DAYS) return null
     return when (epochDay - today) {
-        0L -> "Results today"
-        1L -> "Results tomorrow"
-        else -> "Results " + LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
+        0L -> tx("Results today")
+        1L -> tx("Results tomorrow")
+        else -> tx("Results ") + LocalDate.ofEpochDay(epochDay).format(DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale))
     }
 }
 
@@ -274,33 +275,33 @@ internal fun ringBitmap(context: Context, score: Int?, size: Dp, stroke: Dp, tra
 }
 
 internal fun pct(v: Double): String {
-    val s = String.format(Locale.US, "%.1f %%", abs(v) * 100)
+    val s = String.format(com.vibestocks.core.Lang.locale, "%.1f %%", abs(v) * 100)
     return (if (v >= 0) "+" else "−") + s
 }
 
 /** "419.01 USD", "124.33 €", "1,197 €". */
 internal fun price(item: WidgetItem): String? {
     val p = item.price ?: return null
-    val n = if (p >= 1000) String.format(Locale.US, "%,.0f", p) else String.format(Locale.US, "%,.2f", p)
+    val n = if (p >= 1000) String.format(com.vibestocks.core.Lang.locale, "%,.0f", p) else String.format(com.vibestocks.core.Lang.locale, "%,.2f", p)
     return when (item.currency) {
         null -> n
-        "EUR" -> "$n €"
-        else -> "$n ${item.currency}"
+        "EUR" -> "${n} €"
+        else -> "${n} ${item.currency}"
     }
 }
 
 internal fun typeLabel(t: AssetType) = when (t) {
-    AssetType.STOCK -> "Stock"
+    AssetType.STOCK -> tx("Stock")
     AssetType.ETF -> "ETF"
-    AssetType.COMMODITY -> "Commodity"
-    AssetType.CRYPTO -> "Crypto"
-    AssetType.CURRENCY -> "Currency"
+    AssetType.COMMODITY -> tx("Commodity")
+    AssetType.CRYPTO -> tx("Crypto")
+    AssetType.CURRENCY -> tx("Currency")
 }
 
 /** "15 Dec": the day of the closing prices shown. */
 internal fun pricesLabel(pricesDay: Long?, built: Long): String {
     val day = pricesDay?.let(LocalDate::ofEpochDay) ?: java.time.Instant.ofEpochMilli(built).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-    return day.format(DateTimeFormatter.ofPattern("d MMM", Locale.US))
+    return day.format(DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale))
 }
 
 /** Short form of a long fund name for tight spots: "iShares Core MSCI World" stays, share-class tags go. */

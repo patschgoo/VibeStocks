@@ -1,5 +1,7 @@
 package com.vibestocks.app.ui
 
+import com.vibestocks.core.txf
+import com.vibestocks.core.tx
 import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
@@ -106,18 +108,18 @@ sealed interface Undo {
 }
 
 enum class SortKey(val label: String) {
-    SCORE("Score"),
-    CAGR("Growth / yr"),
-    POS_YEARS("% years up"),
-    POS_5Y("% 5-year spans up"),
-    POS_MONTHS("% months up"),
-    STEADY("How steady"),
-    DRAWDOWN("Shallowest fall"),
-    RECOVERY("Fastest recovery"),
-    HISTORY("Longest history"),
-    DIV_YIELD("Dividend yield"),
-    DIV_GROWTH("Dividend growth"),
-    QUARTER_STREAK("Quarters up in a row"),
+    SCORE(tx("Score")),
+    CAGR(tx("Growth / yr")),
+    POS_YEARS(tx("% years up")),
+    POS_5Y(tx("% 5-year spans up")),
+    POS_MONTHS(tx("% months up")),
+    STEADY(tx("How steady")),
+    DRAWDOWN(tx("Shallowest fall")),
+    RECOVERY(tx("Fastest recovery")),
+    HISTORY(tx("Longest history")),
+    DIV_YIELD(tx("Dividend yield")),
+    DIV_GROWTH(tx("Dividend growth")),
+    QUARTER_STREAK(tx("Quarters up in a row")),
     ;
 
     val dividend: Boolean get() = this == DIV_YIELD || this == DIV_GROWTH
@@ -125,18 +127,18 @@ enum class SortKey(val label: String) {
 
 /** Ready-made lists: one tap answers "what is steady?" without setting filters. */
 enum class Preset(val label: String, val sub: String) {
-    NEVER_LOST_QUARTER("Never lost a quarter", "Up in each of the last 12 quarters"),
-    NEVER_LOST_5Y("Never lost over 5 years", "Every 5-year period ended higher"),
-    SMOOTHEST("Smoothest ride", "Closest to a straight line upward"),
-    BOUNCE_BACK("Quick to bounce back", "Recovered from every drop within 2 years"),
-    SHALLOW("Shallow dips", "Never fell more than 25 %"),
-    STEADY_DIVIDEND("Steady dividend payers", "Paid more each year for 10+ years in a row"),
-    HIGH_DIVIDEND("High dividends", "Pay out 3 % or more of the price each year"),
-    LONGEST_STREAK("Longest winning streaks", "Most quarters up in a row, longest first"),
+    NEVER_LOST_QUARTER(tx("Never lost a quarter"), tx("Up in each of the last 12 quarters")),
+    NEVER_LOST_5Y(tx("Never lost over 5 years"), tx("Every 5-year period ended higher")),
+    SMOOTHEST(tx("Smoothest ride"), tx("Closest to a straight line upward")),
+    BOUNCE_BACK(tx("Quick to bounce back"), tx("Recovered from every drop within 2 years")),
+    SHALLOW(tx("Shallow dips"), tx("Never fell more than 25 %")),
+    STEADY_DIVIDEND(tx("Steady dividend payers"), tx("Paid more each year for 10+ years in a row")),
+    HIGH_DIVIDEND(tx("High dividends"), tx("Pay out 3 % or more of the price each year")),
+    LONGEST_STREAK(tx("Longest winning streaks"), tx("Most quarters up in a row, longest first")),
 }
 
 /** Type chips; names match [com.vibestocks.core.AssetType]. "All" holds every type, mixed by score. */
-enum class TypeFilter(val label: String) { ALL("All"), STOCK("Stocks"), ETF("ETFs"), COMMODITY("Commodities"), CRYPTO("Crypto"), CURRENCY("Currencies") }
+enum class TypeFilter(val label: String) { ALL("All"), STOCK(tx("Stocks")), ETF("ETFs"), COMMODITY(tx("Commodities")), CRYPTO(tx("Crypto")), CURRENCY(tx("Currencies")) }
 
 data class UiState(
     val brokers: List<Broker> = emptyList(),
@@ -368,7 +370,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         load(force = false)
         checkForUpdate()
         viewModelScope.launch {
-            AppUpdate.failure.collect { msg -> if (msg != null) _state.update { it.copy(updating = false, updateError = AppUpdate.plainError(msg, it.newVersion?.name ?: "the new version")) } }
+            AppUpdate.failure.collect { msg -> if (msg != null) _state.update { it.copy(updating = false, updateError = AppUpdate.plainError(msg, it.newVersion?.name ?: tx("the new version"))) } }
         }
     }
 
@@ -385,7 +387,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                     rememberEarnings(symbol, i)
                 }
                 .onFailure { e ->
-                    Log.w(YahooClient.TAG, "$symbol: insights failed", e)
+                    Log.w(YahooClient.TAG, "${symbol}: insights failed", e)
                     val consent = e is YahooClient.ConsentNeeded || e.cause is YahooClient.ConsentNeeded
                     _insights.update { it + (symbol to InsightsState(false, cur?.data, reason(e), needsConsent = consent)) }
                 }
@@ -460,7 +462,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 .onFailure { _ ->
-                    _state.update { it.copy(updateChecked = true, updateChecking = false, checkError = "Couldn't reach GitHub. Check your connection and try again.") }
+                    _state.update { it.copy(updateChecked = true, updateChecking = false, checkError = tx("Couldn't reach GitHub. Check your connection and try again.")) }
                 }
         }
     }
@@ -474,7 +476,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(updating = true, updateError = null) }
         viewModelScope.launch {
             val fail = { raw: String -> _state.update { it.copy(updating = false, updateError = AppUpdate.plainError(raw, release.name)) } }
-            val apk = runCatching { updater.download(release) }.getOrElse { e -> fail("download: ${e.message ?: e.javaClass.simpleName}"); return@launch }
+            val apk = runCatching { updater.download(release) }.getOrElse { e -> fail(txf("download: {0}", e.message ?: e.javaClass.simpleName)); return@launch }
             runCatching { updater.install(apk) }.onFailure { e -> fail(e.message ?: e.javaClass.simpleName) }
         }
     }
@@ -574,14 +576,14 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
                 } catch (e: Exception) {
                     // Prices arrived but scoring tripped over them: keep the prices, say what went wrong.
                     Log.w(TAG, "${asset.symbol}: scoring failed", e)
-                    Row(asset, history = h, error = "Couldn't score: ${reason(e)}", loading = false, staleSince = stale)
+                    Row(asset, history = h, error = txf("Couldn't score: {0}", reason(e)), loading = false, staleSince = stale)
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "${asset.symbol}: download failed", e)
                 val sum = summaryOf(asset.symbol)
                 // A big-list asset keeps its ranked numbers; only the full history is missing.
-                if (sum != null) Row.of(sum).copy(asset = asset, fullError = "Couldn't load the full history: ${reason(e)}")
-                else Row(asset, error = "Couldn't load: ${reason(e)}", loading = false)
+                if (sum != null) Row.of(sum).copy(asset = asset, fullError = txf("Couldn't load the full history: {0}", reason(e)))
+                else Row(asset, error = txf("Couldn't load: {0}", reason(e)), loading = false)
             }
         }
         _state.update { s ->
@@ -652,7 +654,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         _state.update {
             it.copy(
                 rows = it.rows.filter { r -> r.asset.symbol != sym } + Row(asset),
-                notice = Notice(System.nanoTime(), "Added ${name ?: sym}", Undo.Added(sym)),
+                notice = Notice(System.nanoTime(), txf("Added {0}", name ?: sym), Undo.Added(sym)),
             )
         }
         viewModelScope.launch {
@@ -673,7 +675,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { s ->
             s.copy(
                 rows = s.rows.filter { r -> r.asset.symbol != symbol },
-                notice = removed?.let { Notice(System.nanoTime(), "Removed ${it.asset.name}", Undo.Removed(it)) },
+                notice = removed?.let { Notice(System.nanoTime(), txf("Removed {0}", it.asset.name), Undo.Removed(it)) },
             )
         }
     }
