@@ -76,8 +76,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -169,13 +167,9 @@ fun RankingScreen(
     }
 
     val title = @Composable {
-        TopAppBar(
-            title = {
-                Column {
-                    FitTitle("VibeStocks")
-                    Text(rankingSubtitle(state), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
+        ScreenTitle(
+            title = "VibeStocks",
+            subtitle = rankingSubtitle(state),
             actions = {
                 IconButton(onClick = onToggleTheme) {
                     Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) "Switch to light mode" else "Switch to dark mode")
@@ -185,7 +179,6 @@ fun RankingScreen(
                 FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }
                 Spacer(Modifier.width(8.dp))
             },
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             // It sits inside the scrolling list; the Scaffold already keeps it below the status bar.
             windowInsets = WindowInsets(0, 0, 0, 0),
         )

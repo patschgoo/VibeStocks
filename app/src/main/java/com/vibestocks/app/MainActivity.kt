@@ -231,7 +231,7 @@ class MainActivity : ComponentActivity() {
                                         onClick = { if (t == Tab.RANKING && tab == Tab.RANKING) rankingTop++; tab = t },
                                         icon = { Icon(t.icon, null) },
                                         // Never break a name mid-word ("Compar / e") at a large font: shrink it instead.
-                                        label = { com.vibestocks.app.ui.FitText(t.label, minScale = 0.7f) },
+                                        label = { com.vibestocks.app.ui.FitText(t.label, minScale = 0.55f) },
                                         colors = NavigationBarItemDefaults.colors(
                                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
