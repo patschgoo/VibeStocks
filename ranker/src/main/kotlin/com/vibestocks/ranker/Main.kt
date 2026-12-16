@@ -34,6 +34,8 @@ fun main(args: Array<String>) {
     val minutes = opt["minutes"]?.toLong() ?: 150
     val extendedBatch = opt["extended"]?.toInt() ?: 2500
     val rate = opt["rate"]?.toDouble() ?: 3.0
+    // The short-term Bets list is a separate run: --bets bets.json.gz --ranking ranking.json.gz
+    opt["bets"]?.let { BetsRun(File(opt["ranking"] ?: "ranking.json.gz"), File(it), opt["minutes"]?.toLong() ?: 70, rate).run(); return }
     Ranker(curated, out, previous, minutes, extendedBatch, rate).run()
 }
 

@@ -1,0 +1,58 @@
+name: Bets list
+
+# Every weeknight after the US close: look for short-term signals (results, squeezes, insider buys,
+# options, run-ups, ...) and publish them as bets.json.gz on the "data" pre-release, where the app's
+# Bets tab downloads them. Separate from the ranked list, so a failure here never touches the ranking.
+on:
+  schedule:
+    - cron: "45 21 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bets
+  cancel-in-progress: false
+
+jobs:
+  bets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test
+        run: env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew :core:test :ranker:test --console=plain
+      - name: Fetch the ranked list (the universe)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download data --repo "$GITHUB_REPOSITORY" -p ranking.json.gz -D prev
+      - name: Find bets
+        run: |
+          env -u ANDROID_HOME -u ANDROID_SDK_ROOT ./gradlew :ranker:run --console=plain --args="\
+            --bets $PWD/bets.json.gz \
+            --ranking $PWD/prev/ranking.json.gz \
+            --minutes 70"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bets
+          path: bets.json.gz
+
+  publish:
+    needs: bets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bets
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload data bets.json.gz --repo "$GITHUB_REPOSITORY" --clobber
