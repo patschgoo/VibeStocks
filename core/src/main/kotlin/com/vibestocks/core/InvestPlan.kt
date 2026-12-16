@@ -93,7 +93,7 @@ object InvestPlan {
             Way(2, "Steady: whole world", WORLD, Kind.SHARES, "Not truly safe: world ETFs fell about 50 % in 2008–09, before this fund's data starts. Safer only if you can wait it out.")
         },
         Way(3, "Growth: tech-heavy ETF", TECH, Kind.SHARES, "Few sectors, bigger dips: the Nasdaq 100 fell about 80 % in 2000–02."),
-        share?.let { Way(4, "Risky: single shares", it, Kind.SHARES, "One company can go to zero. If you do this, spread over many.") },
+        share?.let { Way(4, "Risky: one company", it, Kind.SHARES, "One company can go to zero. If you do this, spread over many.") },
     )
 
     /**
