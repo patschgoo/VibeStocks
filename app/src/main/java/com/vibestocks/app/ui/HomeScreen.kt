@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Icon
@@ -37,11 +38,21 @@ import androidx.compose.ui.unit.sp
 
 /** Start screen: the watchlist as cards and the ready-made lists. */
 @Composable
-fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) -> Unit, onRetry: () -> Unit, onUpdate: () -> Unit, onHelp: () -> Unit = {}) {
+fun HomeScreen(
+    state: UiState,
+    onOpen: (String) -> Unit,
+    onCollection: (Preset) -> Unit,
+    onRetry: () -> Unit,
+    onUpdate: () -> Unit,
+    onHelp: () -> Unit = {},
+    onSettings: () -> Unit = {},
+    onBrowser: () -> Unit = {},
+) {
     val c = MaterialTheme.colorScheme
     // The title scrolls away with the page, like on every tab.
     val title = @Composable {
         ScrollingTitle("Home", "Your watchlist and ready-made lists", actions = {
+            IconButton(onClick = onSettings) { Icon(Icons.Outlined.Settings, "Settings") }
             IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "Help") }
             Spacer(Modifier.width(4.dp))
         })
@@ -53,7 +64,7 @@ fun HomeScreen(state: UiState, onOpen: (String) -> Unit, onCollection: (Preset) 
         }
         Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             title()
-            UpdateCard(state, onUpdate = onUpdate, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            UpdateCard(state, onUpdate = onUpdate, onBrowser = onBrowser, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             StatusCard(state, onRetry = onRetry, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             Text("Watchlist", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 8.dp))
             val watched = state.rows.filter { it.asset.symbol in state.watchlist }

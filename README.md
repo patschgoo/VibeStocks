@@ -329,11 +329,13 @@ Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget s
 <p align="center">
   <img src="docs/screenshots/ranking.png" width="200" alt="Light mode">
   <img src="docs/screenshots/detail-light.png" width="200" alt="Light detail page">
+  <img src="docs/screenshots/settings.png" width="200" alt="Settings: app version and Check for updates">
 </p>
 
 - **Dark mode** (pure black) or light, with the sun/moon button at the top
 - List style Cards or Classic in Settings
 - Watchlist, offline cache, in-app updates
+- **Settings** from the gear on Home or Ranking, with the app version and **Check for updates** on top
 
 </details>
 
@@ -518,6 +520,12 @@ VibeStocks is only available here on GitHub, not on Google Play. The app updates
 From now on the app **updates itself**: when a new version is out, a card on Home (and the Settings
 dialog) offers it, and one tap downloads and installs it. On Android 12+ that happens without the
 installer screen after the first time. The app restarts and says "Updated to …".
+
+To update **by hand**, tap the gear on Home (or Ranking): "App version" at the top of Settings shows
+when the app last checked, and **Check for updates** asks GitHub again. A waiting version shows its size
+and **what's new** (every release lists the changes since the one before). If the in-app install fails,
+the app says why in plain words and offers **Download in browser**, so Android's own installer can take
+over.
 
 Before a version is offered, the build installs it **over the previous release** on an emulator (the way
 your phone updates) and checks it starts without crashing; only then is the release published. Signing

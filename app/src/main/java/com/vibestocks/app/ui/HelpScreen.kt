@@ -205,7 +205,9 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
     UPDATES(
         "Updates", "New versions from inside the app", Icons.Default.SystemUpdate,
         listOf(
-            "The app checks for a new version when it opens. A card on Home (and Settings) says when one is ready: one tap downloads and installs it, and the app says “Updated to …” after the restart.",
+            "The app checks for a new version when it opens. A card on Home (and Settings) says when one is ready, with its size and what's new: one tap downloads and installs it, and the app says “Updated to …” after the restart.",
+            "To check by hand, tap the gear on Home or Ranking: “App version” at the top of Settings shows when it last checked, and “Check for updates” asks GitHub again.",
+            "If the install fails, the app says why in plain words and offers “Download in browser”: Android's own installer then takes the file from your Downloads.",
             "Your watchlist, added assets and settings stay. Every version is also on the project's GitHub Releases page.",
         ),
     ),
@@ -232,6 +234,8 @@ private val FAQ = listOf(
         "The whole ranking page scrolls. Scroll up a little and the search and filters come back; tap ↑ or the Ranking tab again to jump to the top.",
     "How do I add a widget?" to
         "Long-press your home screen, tap Widgets, then VibeStocks. Resize it to switch its layout.",
+    "How do I update the app?" to
+        "Tap the gear on Home, then “Check for updates” at the top of Settings. When a new version is ready, “Update now” installs it in a few seconds.",
     "Is this investment advice?" to
         "No. The app shows how things did in the past, which doesn't predict the future.",
 )

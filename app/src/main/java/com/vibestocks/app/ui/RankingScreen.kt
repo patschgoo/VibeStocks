@@ -53,7 +53,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -113,12 +115,13 @@ fun RankingScreen(
     onOpenFees: () -> Unit = {},
     /** Opens the Help screen. */
     onOpenHelp: () -> Unit = {},
+    /** Opens the Settings dialog (shared with Home). */
+    onOpenSettings: () -> Unit = {},
     /** Open on the price filter sheet (--es pricesheet 1 for CI). */
     startWithPriceSheet: Boolean = false,
     /** Goes up by one each time the Ranking tab is tapped while it is already open: jump to the top. */
     scrollToTop: Int = 0,
 ) {
-    var showSettings by remember { mutableStateOf(false) }
     var showPrice by rememberSaveable { mutableStateOf(startWithPriceSheet) }
     var showAdd by remember { mutableStateOf(false) }
     val visible = state.visible
@@ -178,7 +181,7 @@ fun RankingScreen(
                     Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, if (dark) "Switch to light mode" else "Switch to dark mode")
                 }
                 IconButton(onClick = { vm.load(force = true) }) { Icon(Icons.Default.Refresh, "Refresh prices") }
-                IconButton(onClick = { showSettings = true }) { Icon(Icons.Default.Settings, "Settings") }
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, "Settings") }
                 FilledIconButton(onClick = { showAdd = true }) { Icon(Icons.Default.Add, "Add a stock or ETF") }
                 Spacer(Modifier.width(8.dp))
             },
@@ -291,16 +294,6 @@ fun RankingScreen(
         }
     }
     if (showPrice) PriceSheet(state, onApply = { p, h -> vm.setMaxPrice(p); vm.setHideHyped(h); showPrice = false }, onDismiss = { showPrice = false })
-    if (showSettings) SettingsDialog(
-        state = state,
-        onUpdate = vm::installUpdate,
-        onCheck = vm::checkForUpdate,
-        classic = classic,
-        onSetClassic = onSetClassic,
-        onShowInfo = { showSettings = false; onOpenHelp() },
-        onOpenFees = { showSettings = false; onOpenFees() },
-        onDismiss = { showSettings = false },
-    )
     if (showAdd) AddDialog(vm, onDismiss = { showAdd = false }, onAdd = { s, t, name ->
         // Region drives the broker estimate: plain symbols are US listings, suffixed ones (.DE, .AS…) European.
         vm.addAsset(s, t, emptyList(), name = name, region = if (s.contains('.')) "EU" else "US")
@@ -718,11 +711,13 @@ fun NameTag(tag: String, row: Row, modifier: Modifier = Modifier) {
     )
 }
 
+/** Settings, opened from the gear on Home and on Ranking. The app version comes first, so updates are easy to find. */
 @Composable
-private fun SettingsDialog(
+fun SettingsDialog(
     state: UiState,
     onUpdate: () -> Unit,
     onCheck: () -> Unit,
+    onBrowser: () -> Unit,
     classic: Boolean,
     onSetClassic: (Boolean) -> Unit,
     onShowInfo: () -> Unit,
@@ -736,6 +731,8 @@ private fun SettingsDialog(
         title = { Text("Settings") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                AppVersionSetting(state, onUpdate = onUpdate, onCheck = onCheck, onBrowser = onBrowser)
+                HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
                 Text("List style", style = MaterialTheme.typography.titleSmall)
                 Text(
                     "Cards show a mini chart and a score ring. Classic shows every key figure in one line and fits more rows.",
@@ -755,29 +752,76 @@ private fun SettingsDialog(
                 androidx.compose.material3.OutlinedButton(onClick = onOpenFees) { Text("Compare broker fees") }
                 HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
                 WidgetBackgroundSetting()
-                HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 12.dp))
-                Text("App version ${state.appVersion}", style = MaterialTheme.typography.titleSmall)
-                val release = state.newVersion
-                Text(
-                    when {
-                        state.updateError != null -> state.updateError
-                        state.updating && release != null -> "Installing version ${release.name}…"
-                        release != null -> "Version ${release.name} is ready."
-                        state.updateChecked -> "You have the latest version."
-                        else -> "Checking for updates…"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (state.updateError != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
-                )
-                if (release != null && !state.updating) {
-                    androidx.compose.material3.Button(onClick = onUpdate) { Text("Update now") }
-                } else if (release == null) {
-                    androidx.compose.material3.OutlinedButton(onClick = onCheck) { Text("Check for updates") }
-                }
             }
         },
     )
+}
+
+/** "App version 0.1.62" with the result of the last check and the buttons that fit it. */
+@Composable
+private fun AppVersionSetting(state: UiState, onUpdate: () -> Unit, onCheck: () -> Unit, onBrowser: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    val release = state.newVersion
+    val small = MaterialTheme.typography.bodySmall
+    val gap = Modifier.padding(top = 2.dp, bottom = 8.dp)
+    Text("App version ${state.appVersion}", style = MaterialTheme.typography.titleSmall)
+    when {
+        state.updateChecking -> Row(gap, verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+            Text("Checking GitHub…", style = small, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+        }
+        release != null -> {
+            Text(
+                (if (state.updating) "Installing version ${release.name}…" else "Version ${release.name} is ready") + sizeText(release.size),
+                style = small, color = c.onSurfaceVariant, modifier = gap,
+            )
+            if (release.notes.isNotEmpty() && state.updateError == null) WhatsNew(release.notes)
+        }
+        state.checkError != null -> Text(state.checkError, style = small, color = c.error, modifier = gap)
+        state.updateChecked -> Row(gap, verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Default.Check, null, tint = c.primary, modifier = Modifier.size(16.dp))
+            Text(
+                "You have the latest version" + (state.updateCheckedAt?.let { " · checked ${checkedTime(it)}" } ?: ""),
+                style = small, color = c.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        else -> Text("Not checked yet.", style = small, color = c.onSurfaceVariant, modifier = gap)
+    }
+    state.updateError?.let { Text(it, style = small, color = c.error, modifier = gap) }
+    when {
+        state.updateChecking -> androidx.compose.material3.OutlinedButton(onClick = {}, enabled = false) { Text("Check for updates") }
+        release != null && state.updating -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+        release != null && state.updateError != null -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.Button(onClick = onBrowser) {
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Download in browser")
+            }
+            androidx.compose.material3.OutlinedButton(onClick = onUpdate) { Text("Try again") }
+        }
+        release != null -> androidx.compose.material3.Button(onClick = onUpdate) { Text("Update now") }
+        else -> androidx.compose.material3.OutlinedButton(onClick = onCheck) { Text("Check for updates") }
+    }
+}
+
+/** The "What's new" lines of a waiting update, from its release notes. */
+@Composable
+fun WhatsNew(notes: List<String>, modifier: Modifier = Modifier) {
+    val c = MaterialTheme.colorScheme
+    Surface(modifier.fillMaxWidth().padding(bottom = 10.dp), shape = RoundedCornerShape(12.dp), color = c.primaryContainer.copy(alpha = 0.5f)) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text("What's new", style = MaterialTheme.typography.labelMedium, color = c.primary, fontWeight = FontWeight.Bold)
+            notes.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp)) }
+        }
+    }
+}
+
+/** " · 14 MB", or nothing when GitHub didn't say. */
+fun sizeText(bytes: Long): String = if (bytes > 0) " · ${(bytes + 500_000) / 1_000_000} MB" else ""
+
+/** "09:14" today, else "14 Dec, 09:14". */
+private fun checkedTime(millis: Long): String {
+    val t = java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault())
+    val today = t.toLocalDate() == java.time.LocalDate.now()
+    return t.format(java.time.format.DateTimeFormatter.ofPattern(if (today) "HH:mm" else "d MMM, HH:mm", Locale.ENGLISH))
 }
 
 @Composable

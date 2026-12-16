@@ -151,7 +151,16 @@ jobs:
           MAKE_LATEST=true
           if [ -n "$LATEST" ] && [ "$LATEST" -gt "$N" ] 2>/dev/null; then MAKE_LATEST=false; fi
           SHA=$(sha256sum apk/*.apk | cut -d' ' -f1)
-          printf 'Download **VibeStocks-0.1.%s.apk** below and open it on your Android phone (allow installs from unknown sources).\n\nChecked before publishing: installed over the previous version on an emulator and started without crashing.\n\nSHA-256 of the APK: `%s`\n\nDisplay only, not financial advice.\n' "$N" "$SHA" > notes.md
+          # "What's new" for the app's update screen: the titles of the commits since the last release,
+          # without CI's own screenshot commits. The app reads the "- " lines under this heading.
+          : > notes.md
+          if [ -n "$LATEST" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/compare/v0.1.$LATEST...$GITHUB_SHA" \
+              --jq '.commits[].commit.message | split("\n")[0]' 2>/dev/null \
+              | grep -v '\[skip ci\]' | grep -v '^Merge ' | tac | head -n 8 | sed 's/^/- /' > whatsnew.txt || true
+            if [ -s whatsnew.txt ]; then printf "## What's new\n\n" >> notes.md; cat whatsnew.txt >> notes.md; printf '\n' >> notes.md; fi
+          fi
+          printf 'Download **VibeStocks-0.1.%s.apk** below and open it on your Android phone (allow installs from unknown sources).\n\nChecked before publishing: installed over the previous version on an emulator and started without crashing.\n\nSHA-256 of the APK: `%s`\n\nDisplay only, not financial advice.\n' "$N" "$SHA" >> notes.md
           gh release create "v0.1.$N" apk/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "VibeStocks 0.1.$N" --notes-file notes.md --generate-notes --latest="$MAKE_LATEST"
       - uses: actions/download-artifact@v4

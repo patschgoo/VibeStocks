@@ -104,6 +104,10 @@ done
 adb shell am start -S -W -n $PKG --es theme dark
 sleep 15
 shot home
+# Settings (also behind the gear on Home): app version and "Check for updates" first.
+adb shell am start -S -W -n $PKG --es settings 1 --es theme dark
+sleep 15
+shot settings
 adb shell am start -S -W -n $PKG --es tab COMPARE --es compare EUNL.DE,MSFT,V --es theme dark
 sleep 15
 shot compare

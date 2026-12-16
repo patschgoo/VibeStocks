@@ -166,7 +166,14 @@ data class UiState(
     /** This app's version, e.g. "0.1.19". */
     val appVersion: String = "",
     val updateChecked: Boolean = false,
+    /** A check for a new version is running (spinner in Settings). */
+    val updateChecking: Boolean = false,
+    /** When the last check finished, in epoch milliseconds, or null before the first one. */
+    val updateCheckedAt: Long? = null,
+    /** Why the last check failed, or null. */
+    val checkError: String? = null,
     val updating: Boolean = false,
+    /** Why the last install failed, in plain words, or null; offers the browser download. */
     val updateError: String? = null,
     /** Highest price per share in euros, or null for any price. */
     val maxPrice: Double? = null,
@@ -361,7 +368,7 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         load(force = false)
         checkForUpdate()
         viewModelScope.launch {
-            AppUpdate.failure.collect { msg -> if (msg != null) _state.update { it.copy(updating = false, updateError = msg) } }
+            AppUpdate.failure.collect { msg -> if (msg != null) _state.update { it.copy(updating = false, updateError = AppUpdate.plainError(msg, it.newVersion?.name ?: "the new version")) } }
         }
     }
 
@@ -435,12 +442,27 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Looks for a newer release on GitHub; quietly does nothing when offline. */
-    fun checkForUpdate() = viewModelScope.launch {
-        _state.update { it.copy(updateError = null) }
-        runCatching { updater.latest() }
-            .onSuccess { r -> _state.update { it.copy(newVersion = r?.takeIf { rel -> rel.code > updater.currentCode }, updateChecked = true) } }
-            .onFailure { e -> _state.update { it.copy(updateChecked = true, updateError = "Couldn't check for updates: ${e.message ?: "offline?"}") } }
+    /** Looks for a newer release on GitHub, at start and from "Check for updates". */
+    fun checkForUpdate() {
+        if (_state.value.updateChecking) return
+        _state.update { it.copy(updateChecking = true, checkError = null) }
+        viewModelScope.launch {
+            runCatching { updater.latest() }
+                .onSuccess { r ->
+                    _state.update {
+                        val newer = r?.takeIf { rel -> rel.code > updater.currentCode }
+                        it.copy(
+                            newVersion = newer, updateChecked = true, updateChecking = false,
+                            updateCheckedAt = System.currentTimeMillis(),
+                            // A failed install of an older offer no longer applies to a different version.
+                            updateError = it.updateError.takeIf { _ -> newer != null && newer.code == it.newVersion?.code },
+                        )
+                    }
+                }
+                .onFailure { _ ->
+                    _state.update { it.copy(updateChecked = true, updateChecking = false, checkError = "Couldn't reach GitHub. Check your connection and try again.") }
+                }
+        }
     }
 
     /** Downloads and installs [UiState.newVersion]; Android restarts the app when it is done. */
@@ -451,9 +473,16 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
         AppUpdate.failure.value = null
         _state.update { it.copy(updating = true, updateError = null) }
         viewModelScope.launch {
-            runCatching { updater.install(updater.download(release)) }
-                .onFailure { e -> _state.update { it.copy(updating = false, updateError = "Update failed: ${e.message ?: e.javaClass.simpleName}") } }
+            val fail = { raw: String -> _state.update { it.copy(updating = false, updateError = AppUpdate.plainError(raw, release.name)) } }
+            val apk = runCatching { updater.download(release) }.getOrElse { e -> fail("download: ${e.message ?: e.javaClass.simpleName}"); return@launch }
+            runCatching { updater.install(apk) }.onFailure { e -> fail(e.message ?: e.javaClass.simpleName) }
         }
+    }
+
+    /** Opens the new version's APK in the browser, the way out when the in-app install fails. */
+    fun downloadUpdateInBrowser() {
+        val release = _state.value.newVersion ?: return
+        runCatching { updater.openInBrowser(release) }
     }
 
     fun load(force: Boolean) {

@@ -62,6 +62,7 @@ import com.vibestocks.app.ui.DetailScreen
 import com.vibestocks.app.ui.DetailExtras
 import com.vibestocks.core.AssetType
 import com.vibestocks.app.ui.RankingScreen
+import com.vibestocks.app.ui.SettingsDialog
 import com.vibestocks.app.ui.RankingViewModel
 import com.vibestocks.app.ui.Preset
 import com.vibestocks.app.ui.SortKey
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
                 // Help (--es help 1 for CI), and the welcome pages on the very first start (--es welcome 1 for CI).
                 // People updating from an older version already know the app: they have a saved "version".
                 var showHelp by rememberSaveable { mutableStateOf(intent.getStringExtra("help") != null) }
+                var showSettings by rememberSaveable { mutableStateOf(intent.getStringExtra("settings") != null) }
                 // The word list (--es words 1 for CI) and one word's sheet (--es word DIST for CI).
                 var showWords by rememberSaveable { mutableStateOf(intent.getStringExtra("words") != null) }
                 // The home screen widgets drawn in the app, for the README (--es widgets 1 or 2, --es widgetbg clear).
@@ -243,6 +245,8 @@ class MainActivity : ComponentActivity() {
                                     onRetry = vm::retry,
                                     onUpdate = vm::installUpdate,
                                     onHelp = { showHelp = true },
+                                    onSettings = { showSettings = true },
+                                    onBrowser = vm::downloadUpdateInBrowser,
                                 )
                                 Tab.RANKING -> RankingScreen(
                                     state = state,
@@ -255,6 +259,7 @@ class MainActivity : ComponentActivity() {
                                     onOpenFees = { showFees = true },
                                     startWithPriceSheet = intent.getStringExtra("pricesheet") != null,
                                     onOpenHelp = { showHelp = true },
+                                    onOpenSettings = { showSettings = true },
                                     scrollToTop = rankingTop,
                                 )
                                 Tab.COMPARE -> CompareScreen(state = state, vm = vm, onOpen = { selected = it })
@@ -264,6 +269,17 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (showSettings) SettingsDialog(
+                    state = state,
+                    onUpdate = vm::installUpdate,
+                    onCheck = vm::checkForUpdate,
+                    onBrowser = vm::downloadUpdateInBrowser,
+                    classic = classic,
+                    onSetClassic = { classic = it; prefs.edit().putString("list", if (it) "classic" else "cards").apply() },
+                    onShowInfo = { showSettings = false; showHelp = true },
+                    onOpenFees = { showSettings = false; showFees = true },
+                    onDismiss = { showSettings = false },
+                )
                 if (showFees) {
                     BackHandler { showFees = false }
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -314,7 +330,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection", "widgets")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection", "widgets", "settings")
 
 /** The four bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {

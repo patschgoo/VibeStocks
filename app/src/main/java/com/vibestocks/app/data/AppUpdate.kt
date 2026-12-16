@@ -23,8 +23,11 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-/** A published version on the GitHub Releases page. */
-data class AppRelease(val name: String, val code: Long, val apkUrl: String)
+/**
+ * A published version on the GitHub Releases page.
+ * [notes] are the "What's new" lines of every release between this app and [name], newest first.
+ */
+data class AppRelease(val name: String, val code: Long, val apkUrl: String, val size: Long = 0, val notes: List<String> = emptyList())
 
 /**
  * Finds new versions on the GitHub Releases page and installs them from inside the app.
@@ -44,20 +47,38 @@ class AppUpdate(private val context: Context) {
     val currentCode: Long = PackageInfoCompat.getLongVersionCode(context.packageManager.getPackageInfo(context.packageName, 0))
     val currentName: String = context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "?"
 
-    /** The latest release, or null if it has no APK. */
+    /**
+     * The newest release with an APK, or null if there is none. Its notes gather the "What's new" lines of
+     * every release newer than this build, so skipping a few versions still shows everything that changed.
+     */
     suspend fun latest(): AppRelease? = withContext(Dispatchers.IO) {
-        val req = Request.Builder().url(LATEST_URL).header("Accept", "application/vnd.github+json").build()
+        val req = Request.Builder().url(LIST_URL).header("Accept", "application/vnd.github+json").build()
         val body = http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) throw IOException("HTTP ${r.code} from GitHub")
             r.body?.string() ?: throw IOException("Empty answer from GitHub")
         }
-        val root = Json.parseToJsonElement(body).jsonObject
-        val tag = root["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@withContext null
-        val code = tag.substringAfterLast('.').toLongOrNull() ?: return@withContext null
-        val apk = root["assets"]?.jsonArray?.map { it.jsonObject }?.firstOrNull {
-            it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(".apk") == true
-        }?.get("browser_download_url")?.jsonPrimitive?.contentOrNull ?: return@withContext null
-        AppRelease(tag.removePrefix("v"), code, apk)
+        data class Found(val release: AppRelease, val notes: List<String>)
+        val found = Json.parseToJsonElement(body).jsonArray.mapNotNull { el ->
+            val o = el.jsonObject
+            if (o["draft"]?.jsonPrimitive?.contentOrNull == "true" || o["prerelease"]?.jsonPrimitive?.contentOrNull == "true") return@mapNotNull null
+            val tag = o["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val code = tag.substringAfterLast('.').toLongOrNull() ?: return@mapNotNull null
+            val apk = o["assets"]?.jsonArray?.map { it.jsonObject }?.firstOrNull {
+                it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(".apk") == true
+            } ?: return@mapNotNull null
+            val url = apk["browser_download_url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val size = apk["size"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: 0
+            Found(AppRelease(tag.removePrefix("v"), code, url, size), whatsNew(o["body"]?.jsonPrimitive?.contentOrNull.orEmpty()))
+        }
+        val newest = found.maxByOrNull { it.release.code } ?: return@withContext null
+        val notes = found.filter { it.release.code > currentCode }.sortedByDescending { it.release.code }
+            .flatMap { it.notes }.distinct().take(MAX_NOTES)
+        newest.release.copy(notes = notes)
+    }
+
+    /** Opens the APK download of [release] in the browser, for when the in-app install doesn't work. */
+    fun openInBrowser(release: AppRelease) {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.apkUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     /** Android asks once whether this app may install apps; false means the settings page was opened. */
@@ -110,7 +131,38 @@ class AppUpdate(private val context: Context) {
     }
 
     companion object {
-        private const val LATEST_URL = "https://api.github.com/repos/patschgoo/VibeStocks/releases/latest"
+        private const val LIST_URL = "https://api.github.com/repos/patschgoo/VibeStocks/releases?per_page=20"
+        private const val MAX_NOTES = 6
+
+        /** The "- " lines under "## What's new" in a release's notes (CI writes them from the commit titles). */
+        fun whatsNew(body: String): List<String> {
+            val lines = body.lines().map { it.trim() }
+            val start = lines.indexOfFirst { it.equals("## What's new", ignoreCase = true) }
+            if (start < 0) return emptyList()
+            return lines.drop(start + 1).takeWhile { !it.startsWith("#") && !it.startsWith("**") }
+                .filter { it.startsWith("- ") }.map { it.removePrefix("- ").trim() }.filter { it.isNotEmpty() }
+        }
+
+        /**
+         * Turns what Android or the download said into a sentence a person can act on. [version] is the one
+         * that failed. Every answer points to the browser download, which works when the in-app way doesn't.
+         */
+        fun plainError(raw: String?, version: String): String {
+            val r = raw.orEmpty().uppercase()
+            return when {
+                "INCOMPATIBLE" in r || "SIGNATURE" in r ->
+                    "Android won't install $version over this copy: it was signed with a different key. Download it in the browser, uninstall this copy, then install the download (your watchlist starts empty)."
+                "STORAGE" in r || "INSUFFICIENT" in r || "NO SPACE" in r || "ENOSPC" in r ->
+                    "Not enough free space on the phone for $version. Free up some space and try again, or download it in the browser."
+                "ABORTED" in r || "CANCEL" in r ->
+                    "The install of $version was cancelled. Try again, or download it in the browser."
+                "BLOCKED" in r ->
+                    "Android blocked the install of $version. Download it in the browser and install it from there."
+                "HTTP" in r || "TIMEOUT" in r || "UNABLE TO RESOLVE" in r || "DOWNLOAD" in r || "CONNECT" in r ->
+                    "The download of $version stopped (no connection?). Try again, or download it in the browser."
+                else -> "Android couldn't install $version${raw?.let { " ($it)" }.orEmpty()}. Try again, or download it in the browser."
+            }
+        }
 
         /** Why the last install failed, for the update card; null when there is nothing to say. */
         val failure = MutableStateFlow<String?>(null)
@@ -132,7 +184,7 @@ class UpdateReceiver : BroadcastReceiver() {
                 try {
                     context.startActivity(confirm)
                 } catch (e: Exception) {
-                    AppUpdate.failure.value = "Android didn't show the install screen. Open the app and try again."
+                    AppUpdate.failure.value = "INSTALL_FAILED_ABORTED: Android didn't show the install screen"
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> Unit // Android restarts the app; it says "Updated to …" when it opens.
