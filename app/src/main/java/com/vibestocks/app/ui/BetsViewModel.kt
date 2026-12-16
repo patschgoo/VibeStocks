@@ -34,10 +34,18 @@ data class BetsUi(
     /** Kinds that have bets on the current side, for the chips. */
     val kinds: List<BetKind> get() = BetKind.entries.filter { k -> k.side == side && shown.any { it.betKind == k } }
 
-    /** The list on show: starred first, then the nearest date, then the strongest. */
+    /**
+     * The list on show: starred first, then the strongest, taking turns between kinds so one busy kind
+     * doesn't fill the whole screen, then the nearest date.
+     */
     val visible: List<Bet>
-        get() = shown.filter { it.side == side && (kind == null || it.betKind == kind) }
-            .sortedWith(compareByDescending<Bet> { it.id in starred }.thenByDescending { it.strength }.thenBy { it.date ?: Long.MAX_VALUE })
+        get() {
+            val list = shown.filter { it.side == side && (kind == null || it.betKind == kind) }
+            val turn = list.groupBy { it.kind }.values.flatMap { l ->
+                l.sortedWith(compareByDescending<Bet> { it.strength }.thenBy { it.date ?: Long.MAX_VALUE }).mapIndexed { i, b -> b.id to i }
+            }.toMap()
+            return list.sortedWith(compareByDescending<Bet> { it.id in starred }.thenBy { turn[it.id] ?: 0 }.thenByDescending { it.strength }.thenBy { it.date ?: Long.MAX_VALUE })
+        }
 }
 
 class BetsViewModel(app: Application) : AndroidViewModel(app) {
