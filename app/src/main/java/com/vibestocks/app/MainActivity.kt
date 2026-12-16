@@ -48,7 +48,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.vibestocks.app.ui.WelcomeScreen
 import com.vibestocks.app.ui.CompareScreen
 import com.vibestocks.app.ui.HomeScreen
-import com.vibestocks.app.ui.SavingsScreen
+import com.vibestocks.app.ui.PlanScreen
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
