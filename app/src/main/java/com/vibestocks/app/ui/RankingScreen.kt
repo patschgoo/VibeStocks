@@ -467,7 +467,7 @@ private fun <T> Dropdown(
     Box {
         AssistChip(
             onClick = { open = true },
-            label = { Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1) },
+            label = { Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             trailingIcon = { Icon(Icons.Default.ArrowDropDown, null) },
             border = null,
             shape = CircleShape,
@@ -568,7 +568,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                 }
                 TagLine(earningsDay, row.hype, 3.dp)
                 // The price of one share, so "can I buy a whole one?" is answered at a glance.
-                if (price != null) Text("$price per ${Kinds.unit(row.asset.type)}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                if (price != null) FitText("$price per ${Kinds.unit(row.asset.type)}", Modifier.padding(top = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, minScale = 0.8f)
             }
             if (m != null) {
                 Spacer(Modifier.width(10.dp))
@@ -577,11 +577,10 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                     if (sort == SortKey.QUARTER_STREAK) QuarterBars(row.quarters, Modifier.size(width = 72.dp, height = 22.dp))
                     else Sparkline(row.spark, Modifier.size(width = 60.dp, height = 22.dp))
                     val growth = sort == SortKey.SCORE || sort == SortKey.CAGR
-                    Text(
+                    FitText(
                         sortStat(sort, row, m),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
                         color = when {
                             sort.dividend -> if (row.pays) Positive else c.onSurfaceVariant
                             sort == SortKey.QUARTER_STREAK -> Positive
@@ -593,7 +592,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                     // The payout in every row; left out when the number above already is the yield.
                     val div = dividendLabel(row)
                     if (div != null && sort != SortKey.DIV_YIELD && !(sort == SortKey.DIV_GROWTH && !row.pays)) {
-                        Text(div, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, color = c.onSurfaceVariant)
+                        FitText(div, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = c.onSurfaceVariant)
                     }
                 }
             }
@@ -907,7 +906,7 @@ private fun rankingSubtitle(state: UiState): String {
     // The day of the closing prices, so an old list never passes for today's.
     state.pricesDay?.let { d ->
         val day = java.time.LocalDate.ofEpochDay(d).format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.US))
-        return String.format(Locale.US, "%,d ranked · prices %s", ranked, day)
+        return String.format(Locale.US, "%,d ranked · %s", ranked, day)
     }
     val zone = java.time.ZoneId.systemDefault()
     val t = java.time.Instant.ofEpochMilli(built).atZone(zone)

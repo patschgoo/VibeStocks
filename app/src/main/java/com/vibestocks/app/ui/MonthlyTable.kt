@@ -38,12 +38,12 @@ fun MonthlyTable(points: List<PricePoint>, yearTotals: Map<Int, Double>) {
     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(1.dp)) {
             Text("", Modifier.width(YEAR_LABEL))
-            MONTHS.forEach { Text(it, Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1) }
-            Text("Year", Modifier.width(YEAR_TOTAL), fontSize = 11.sp, textAlign = TextAlign.Center, maxLines = 1)
+            MONTHS.forEach { FitText(it, Modifier.weight(1f), fontSize = 11.sp, textAlign = TextAlign.Center) }
+            FitText("Year", Modifier.width(YEAR_TOTAL), fontSize = 11.sp, textAlign = TextAlign.Center)
         }
         table.keys.reversed().forEach { year ->
             Row(horizontalArrangement = Arrangement.spacedBy(1.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("\u2019" + (year % 100).toString().padStart(2, '0'), Modifier.width(YEAR_LABEL), fontSize = 11.sp, maxLines = 1)
+                FitText("\u2019" + (year % 100).toString().padStart(2, '0'), Modifier.width(YEAR_LABEL), fontSize = 11.sp)
                 table.getValue(year).forEach { r -> Cell(r, Modifier.weight(1f), fontSize = 10.sp) }
                 Cell(yearTotals[year], Modifier.width(YEAR_TOTAL), bold = true, plus = true, fontSize = 10.sp)
             }

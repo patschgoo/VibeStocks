@@ -385,7 +385,7 @@ private fun EpsChart(e: Earnings) {
         }
     }
     Row(Modifier.fillMaxWidth()) {
-        qs.forEach { q -> Text(InsightsParser.quarterLabel(q.end), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1) }
+        qs.forEach { q -> Text(InsightsParser.quarterLabel(q.end), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
@@ -618,7 +618,7 @@ fun ResultsTag(epochDay: Long, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Default.CalendarMonth, null, Modifier.size(12.dp), tint = c.onSecondaryContainer)
-        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = c.onSecondaryContainer, modifier = Modifier.padding(start = 4.dp), maxLines = 1)
+        Text(text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = c.onSecondaryContainer, modifier = Modifier.padding(start = 4.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

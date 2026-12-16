@@ -1,5 +1,6 @@
 package com.vibestocks.app.ui
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -82,7 +83,7 @@ fun FiltersChip(state: UiState, onClick: () -> Unit) {
         onClick = onClick,
         label = {
             val text = listOfNotNull(state.maxPrice?.let { "Up to ${euros(it)}" }, "No hype".takeIf { state.hideHyped }).joinToString(" · ").ifEmpty { "Filters" }
-            Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(text, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         },
         leadingIcon = { Icon(Icons.Default.Tune, null, Modifier.size(18.dp)) },
         border = null,

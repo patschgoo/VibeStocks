@@ -153,7 +153,7 @@ fun BetsScreen(
     val c = MaterialTheme.colorScheme
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            ScrollingTitle("Bets", "Short-term chances · high risk", actions = {
+            ScrollingTitle("Bets", "Short-term · high risk", actions = {
                 IconButton(onClick = { vm.refresh() }) { Icon(Icons.Default.Refresh, "Refresh") }
                 IconButton(onClick = { sheet = true }) { Icon(Icons.Default.Tune, "Signal types and notifications") }
                 IconButton(onClick = onHelp) { Icon(Icons.AutoMirrored.Filled.HelpOutline, "Help") }
@@ -171,10 +171,15 @@ fun BetsScreen(
                             .clickable { vm.setSide(side); if (side == BetSide.MORE && !state.gateAccepted) gate = true }.padding(vertical = 8.dp, horizontal = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(if (side == BetSide.STAKE) "Lose at most your stake" else "Can lose more", fontWeight = FontWeight.SemiBold, fontSize = 13.sp,
-                            color = if (on) fg else c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text((if (side == BetSide.STAKE) "Shares, calls, warrants" else "Short, sell options, margin") + " · ${state.count(side)}",
-                            fontSize = 11.sp, color = if (on) fg else c.onSurfaceVariant, maxLines = 1)
+                        val col = if (on) fg else c.onSurfaceVariant
+                        // Short title with the count in a small bubble; the line under it may wrap, so nothing is cut.
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FitText(if (side == BetSide.STAKE) "Stake only" else "Can lose more", Modifier.weight(1f, fill = false), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = col)
+                            Text("${state.count(side)}", Modifier.padding(start = 5.dp).border(1.dp, col, RoundedCornerShape(50)).padding(horizontal = 5.dp),
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold, color = col, maxLines = 1)
+                        }
+                        Text(if (side == BetSide.STAKE) "Shares, calls, warrants" else "Short, sell options, margin",
+                            fontSize = 11.sp, lineHeight = 14.sp, color = col, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -274,16 +279,15 @@ private fun BetCard(b: Bet, starred: Boolean, today: Long, onClick: () -> Unit, 
     Row(Modifier.padding(12.dp, 0.dp, 12.dp, 9.dp).fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(20.dp)).background(c.surfaceContainer).clickable(onClick = onClick)) {
         Box(Modifier.width(4.dp).fillMaxHeight().background(edge))
         Column(Modifier.padding(12.dp, 12.dp, 14.dp, 12.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                Column(Modifier.weight(1f)) {
-                    Text(b.name, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(subLine(b), fontSize = 11.5.sp, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+            // Only the name shares its row with the star and the tag; the price line below gets the full width.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(b.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, if (starred) "Unstar" else "Star",
                     tint = if (starred) bc.amber else c.onSurfaceVariant, modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onStar).padding(4.dp))
-                Text(b.betKind?.label ?: b.kind, Modifier.padding(start = 4.dp, top = 3.dp).clip(RoundedCornerShape(8.dp)).background(if (red) bc.redBg else bc.amberBg).padding(8.dp, 3.dp),
-                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = edge)
+                Text(b.betKind?.label ?: b.kind, Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp)).background(if (red) bc.redBg else bc.amberBg).padding(8.dp, 3.dp),
+                    fontSize = 11.sp, fontWeight = FontWeight.Bold, color = edge, maxLines = 1)
             }
+            Text(subLine(b), fontSize = 11.5.sp, color = c.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
             DateChip(b, today)
             OddsBar(b.odds, b.noOdds)
             Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = c.onSurface)) { append(b.whyBold) }; if (b.why.isNotBlank()) append(" " + b.why) },

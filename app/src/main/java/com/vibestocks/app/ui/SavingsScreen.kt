@@ -44,7 +44,7 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 private val Mint = Color(0xFF3DDC97)
-private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.getDefault())
+private val monthYear = DateTimeFormatter.ofPattern("MMM yyyy", Locale.US)
 
 /** What a monthly savings plan in one asset would have become, on its real price history. */
 @Composable
@@ -187,8 +187,8 @@ private fun PlanTile(label: String, value: String, modifier: Modifier = Modifier
     val c = MaterialTheme.colorScheme
     Surface(modifier, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1)
-            Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            FitText(label, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, minScale = 0.75f)
+            FitText(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, minScale = 0.7f)
         }
     }
 }
