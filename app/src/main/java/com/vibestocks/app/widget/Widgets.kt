@@ -336,7 +336,7 @@ internal fun PickContent(context: Context, pal: Pal, item: WidgetItem?) {
             ) {
                 Column(GlanceModifier.defaultWeight()) {
                     Text(shortName(item.name), style = style(pal.ink, 16f, FontWeight.Bold), maxLines = 2)
-                    val facts = listOfNotNull(typeLabel(item.type), price(item), item.years?.let { "${it.toInt()} y" }).joinToString(" · ")
+                    val facts = listOfNotNull(typeLabel(item.type), price(item), item.years?.let { txf("{0} y", it.toInt()) }).joinToString(" · ")
                     Text(facts, style = style(pal.mute, 11.5f), maxLines = 1)
                     Spacer(GlanceModifier.height(5.dp))
                     ChangeLine(pal, item)

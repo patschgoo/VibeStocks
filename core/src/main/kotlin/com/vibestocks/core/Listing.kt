@@ -75,7 +75,7 @@ object Listing {
         val cur = currencyName(currency)
         if (ex != null) parts += txf("Traded on {0}", ex) + (cur?.let { txf(" in {0}", it) } ?: "")
         else if (cur != null) parts += txf("Priced in {0}", cur)
-        country(asset.isin)?.let { parts += (if (asset.type == AssetType.ETF) "fund" else "company") + txf(" based in {0}", it) }
+        country(asset.isin)?.let { parts += (if (asset.type == AssetType.ETF) tx("fund") else tx("company")) + txf(" based in {0}", it) }
         return parts.takeIf { it.isNotEmpty() }?.joinToString(", ")?.replaceFirstChar { it.uppercase() }
     }
 

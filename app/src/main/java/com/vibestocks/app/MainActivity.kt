@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
                 val notice = state.notice
                 LaunchedEffect(notice?.id) {
                     if (notice == null) return@LaunchedEffect
-                    val result = snackbar.showSnackbar(notice.text, actionLabel = "Undo", duration = SnackbarDuration.Long)
+                    val result = snackbar.showSnackbar(notice.text, actionLabel = tx("Undo"), duration = SnackbarDuration.Long)
                     if (result == SnackbarResult.ActionPerformed) {
                         if (notice.undo is Undo.Added && selected == (notice.undo as Undo.Added).symbol) selected = null
                         vm.undo(notice)

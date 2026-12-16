@@ -377,7 +377,8 @@ Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget s
 </p>
 
 - **Dark mode** (pure black) or light, with the sun/moon button at the top
-- **Big text friendly**: with a large system font or display size nothing is cut mid-word: tab names, switches and numbers shrink to fit and keep their units, longer lines wrap or end with “…”. Dates and numbers are always written the English way (16 Dec 2026, 1,234.56)
+- **Big text friendly**: with a large system font or display size nothing is cut mid-word: tab names, switches and numbers shrink to fit and keep their units, longer lines wrap or end with “…”. In English, dates and numbers are always written the English way (16 Dec 2026, 1,234.56)
+- **English or German**: the app follows your phone's language (on Android 13+ you can also pick it per app under Settings → Apps → VibeStocks → Language). In German, numbers and dates are written the German way (1.234,56 €, 16 Dez. 2026). The nightly bet descriptions, news headlines and release notes stay in English
 - List style Cards or Classic in Settings
 - Watchlist, offline cache, in-app updates
 - **Settings** from the gear on Home or Ranking, with the app version and **Check for updates** on top

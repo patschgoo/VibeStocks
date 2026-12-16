@@ -152,7 +152,7 @@ internal fun ScoreChip(pal: Pal, score: Int?) {
 
 @Composable
 internal fun Change(pal: Pal, item: WidgetItem, size: Float = 12.5f) {
-    val (v, suffix) = item.thisYear?.let { it to "" } ?: item.perYear?.let { it to "/yr" } ?: return
+    val (v, suffix) = item.thisYear?.let { it to "" } ?: item.perYear?.let { it to tx("/yr") } ?: return
     Text(pct(v) + suffix, style = style(pal.change(v), size, FontWeight.Bold), maxLines = 1)
 }
 

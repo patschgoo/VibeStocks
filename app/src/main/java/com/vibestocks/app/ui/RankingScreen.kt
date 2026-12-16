@@ -427,7 +427,7 @@ private fun FilterRow(state: UiState, vm: RankingViewModel, onPrice: () -> Unit)
             onPick = vm::setSort,
         )
         Dropdown(
-            label = "≥ ${state.minYears} y",
+            label = txf("≥ {0} y", state.minYears),
             set = state.minYears != UiState.DEFAULT_MIN_YEARS,
             options = listOf(0, 5, 10, 15, 20).map { it to txf("At least {0} years of history", it) },
             onPick = vm::setMinYears,
@@ -510,10 +510,10 @@ private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) 
     SortKey.DIV_YIELD -> if (row.pays) pct(row.dividends!!.yield) + tx(" yield") else dividendLabel(row) ?: "–"
     SortKey.DIV_GROWTH -> when {
         !row.pays -> dividendLabel(row) ?: "–"
-        row.dividends!!.growth != null -> pct(row.dividends.growth, 0, signed = true) + "/yr div"
+        row.dividends!!.growth != null -> pct(row.dividends.growth, 0, signed = true) + tx("/yr div")
         else -> tx("new payer")
     }
-    SortKey.SCORE, SortKey.CAGR -> pct(m.cagr, signed = true) + "/yr"
+    SortKey.SCORE, SortKey.CAGR -> pct(m.cagr, signed = true) + tx("/yr")
     SortKey.POS_YEARS -> pct(m.positiveYears, 0) + tx(" yrs up")
     SortKey.POS_5Y -> pct(m.positive5y, 0) + tx(" 5y up")
     SortKey.POS_MONTHS -> pct(m.positiveMonths, 0) + tx(" mo up")
@@ -908,7 +908,7 @@ private fun rankingSubtitle(state: UiState): String {
     val today = java.time.LocalDate.now(zone)
     val whenText = when (t.toLocalDate()) {
         today -> tx("today ") + t.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
-        today.minusDays(1) -> "yesterday"
+        today.minusDays(1) -> tx("yesterday")
         else -> t.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", com.vibestocks.core.Lang.locale))
     }
     return String.format(com.vibestocks.core.Lang.locale, tx("%,d ranked · %s"), ranked, whenText)

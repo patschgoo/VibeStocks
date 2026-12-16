@@ -152,7 +152,7 @@ fun PriceSheet(state: UiState, onApply: (Double?, Boolean) -> Unit, onDismiss: (
                 PRESETS.forEach { p ->
                     VibeChip(selected = draft == p, onClick = { pos = STOPS.indexOf(p).toFloat() }, label = euros(p))
                 }
-                VibeChip(selected = draft == null, onClick = { pos = STOPS.size.toFloat() }, label = "Any")
+                VibeChip(selected = draft == null, onClick = { pos = STOPS.size.toFloat() }, label = tx("Any"))
             }
             Text(
                 tx("Only for buying whole shares. Savings plans at Trade Republic and Scalable buy parts of a share, so any price works there."),

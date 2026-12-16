@@ -17,9 +17,9 @@ object Kinds {
 
     /** What one unit is called in "12.40 € per share". */
     fun unit(t: AssetType): String = when (t) {
-        AssetType.CRYPTO -> "coin"
-        AssetType.CURRENCY -> "unit"
-        else -> "share"
+        AssetType.CRYPTO -> tx("coin")
+        AssetType.CURRENCY -> tx("unit")
+        else -> tx("share")
     }
 
     // ---------- leveraged, short and knock-out products ----------

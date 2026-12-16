@@ -311,7 +311,7 @@ fun DetailScreen(
                 data?.holdings?.let { h -> Section(tx("Inside")) { InsideCard(h) { showInside = true } } }
             }
             if (upcoming.isNotEmpty() || deals.isNotEmpty()) Box(Modifier.at("coming")) { Section(tx("Coming up")) { ComingUpCard(upcoming, deals) } }
-            Box(Modifier.at("news")) { Section("News") { NewsCard(extras.news, extras.german, extras.onGerman, extras.onRetryNews, exclude = deals.map { it.link }.toSet()) } }
+            Box(Modifier.at("news")) { Section(tx("News")) { NewsCard(extras.news, extras.german, extras.onGerman, extras.onRetryNews, exclude = deals.map { it.link }.toSet()) } }
             if (full != null && full.daily.size >= 200) Box(Modifier.at("trend")) { Section(tx("Trend")) { TrendCard(full.daily, benchmark?.history?.daily?.takeIf { it.size > 250 } ?: benchmark?.history?.monthly) } }
             if (full != null) Section(tx("Crash test"), onInfo = { explain = Explain.CRASH }) { CrashCard(full.monthly, onOpen = { showCrash = true }) }
             Section(tx("Key numbers"), onInfo = { explain = Explain.KEY_NUMBERS }) { MetricsGrid(m) }
@@ -511,7 +511,7 @@ private fun MetricsGrid(m: Metrics) {
         Triple(tx("History"), null, years(m.years) + tx(" since ") + LocalDate.now().minusDays((m.years * 365.25).toLong()).year),
         Triple(tx("Years up"), Word.YEARS_UP, txf("{0} of {1}", pct(m.positiveYears, 0), m.fullYears)),
         Triple(tx("5-year spans up"), Word.FIVE_YEARS, pct(m.positive5y, 0)),
-        Triple(tx("Worst 5-year span"), null, m.worst5yCagr?.let { pct(it, signed = true) + "/yr" } ?: "–"),
+        Triple(tx("Worst 5-year span"), null, m.worst5yCagr?.let { pct(it, signed = true) + tx("/yr") } ?: "–"),
         Triple(tx("Months up"), null, pct(m.positiveMonths, 0)),
         Triple(tx("Days up (last 5 y)"), null, pct(m.positiveDays, 0)),
         Triple(tx("How steady (0 to 1)"), Word.STEADY, String.format(com.vibestocks.core.Lang.locale, "%.2f", m.trendR2)),

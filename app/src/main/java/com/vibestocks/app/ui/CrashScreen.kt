@@ -202,12 +202,12 @@ fun CrashScreen(row: Row, benchmark: Row?, onBack: () -> Unit) {
                                 Row(verticalAlignment = Alignment.Bottom) {
                                     Text(CrashTest.name(e), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                                     Text(
-                                        day(e.peakDay) + tx(" to ") + (e.recoveryDay?.let(::day) ?: "today"),
+                                        day(e.peakDay) + tx(" to ") + (e.recoveryDay?.let(::day) ?: tx("today")),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = c.onSurfaceVariant,
                                     )
                                 }
-                                BarLine("Drop", (-e.depth).toFloat(), Negative, pct(e.depth, 0))
+                                BarLine(tx("Drop"), (-e.depth).toFloat(), Negative, pct(e.depth, 0))
                                 benchFalls[i]?.let { BarLine(tx("MSCI World"), (-it).toFloat(), benchColor, pct(it, 0)) }
                                 BarLine(
                                     if (e.recovered) tx("Back in") else tx("Below for"),

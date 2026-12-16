@@ -340,7 +340,7 @@ fun WordsScreen(onBack: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                 )
                 LazyRow(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item { GroupChip("All", group == null) { group = null } }
+                    item { GroupChip(tx("All"), group == null) { group = null } }
                     items(WordGroup.entries) { g -> GroupChip(g.label, group == g) { group = if (group == g) null else g } }
                 }
             }

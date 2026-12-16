@@ -306,7 +306,7 @@ fun TaggedHeadline(h: Headline, ago: String? = null, onOpen: () -> Unit) {
             if (mood != 0) {
                 val mc = if (mood > 0) Positive else HypeHot
                 Box(Modifier.padding(start = if (tag != null) 8.dp else 0.dp).size(8.dp).background(mc, CircleShape))
-                Text(if (mood > 0) tx("Good") else "Bad", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+                Text(if (mood > 0) tx("Good") else tx("Bad"), Modifier.padding(start = 4.dp), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
         }
         Text(h.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)

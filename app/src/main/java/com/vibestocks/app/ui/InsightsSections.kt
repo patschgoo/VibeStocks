@@ -313,7 +313,7 @@ internal fun EarningsCard(e: Earnings, companyName: String, showNext: Boolean = 
             EpsChart(e)
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 2.dp)) {
                 Legend(Grey, tx("Expected"))
-                Legend(Positive, "Beat")
+                Legend(Positive, tx("Beat"))
                 Legend(Negative, tx("Missed"))
             }
             // The exact numbers under the chart, newest first.
@@ -452,7 +452,7 @@ internal fun TrendCard(daily: List<PricePoint>, benchmark: List<PricePoint>?) {
                     color = if (up) c.onPrimaryContainer else c.onErrorContainer,
                     modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(if (up) c.primaryContainer else c.errorContainer).padding(horizontal = 8.dp, vertical = 2.dp),
                 )
-                Text(txf("  {0} {1} its 200-day average", pct(abs(lt.vsAverage), 0), if (up) "above" else "below"), style = MaterialTheme.typography.bodyMedium)
+                Text(txf("  {0} {1} its 200-day average", pct(abs(lt.vsAverage), 0), if (up) tx("above") else tx("below")), style = MaterialTheme.typography.bodyMedium)
             }
             val line = Positive
             Canvas(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(90.dp)) {

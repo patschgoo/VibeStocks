@@ -138,7 +138,7 @@ enum class Preset(val label: String, val sub: String) {
 }
 
 /** Type chips; names match [com.vibestocks.core.AssetType]. "All" holds every type, mixed by score. */
-enum class TypeFilter(val label: String) { ALL("All"), STOCK(tx("Stocks")), ETF("ETFs"), COMMODITY(tx("Commodities")), CRYPTO(tx("Crypto")), CURRENCY(tx("Currencies")) }
+enum class TypeFilter(val label: String) { ALL(tx("All")), STOCK(tx("Stocks")), ETF("ETFs"), COMMODITY(tx("Commodities")), CRYPTO(tx("Crypto")), CURRENCY(tx("Currencies")) }
 
 data class UiState(
     val brokers: List<Broker> = emptyList(),

@@ -146,7 +146,7 @@ fun SavingsScreen(state: UiState, header: @Composable () -> Unit = { ScrollingTi
                             Text(money(plan.paid), fontWeight = FontWeight.SemiBold, fontSize = 17.sp, color = cardInk)
                         }
                         Column(Modifier.weight(1f)) {
-                            Text(if (plan.gain >= 0) "Gain" else "Loss", style = MaterialTheme.typography.bodySmall, color = cardMute)
+                            Text(if (plan.gain >= 0) tx("Gain") else tx("Loss"), style = MaterialTheme.typography.bodySmall, color = cardMute)
                             Text(
                                 (if (plan.gain >= 0) "+" else "") + money(plan.gain),
                                 fontWeight = FontWeight.SemiBold,

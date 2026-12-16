@@ -29,7 +29,7 @@ object InvestPlan {
     }
 
     enum class Goal(val label: String, val short: String, val about: String) {
-        GROW(tx("Grow my money"), "Grow", tx("Let it grow and leave it alone.")),
+        GROW(tx("Grow my money"), tx("Grow"), tx("Let it grow and leave it alone.")),
         SAVE(tx("Save for something"), tx("Save up"), tx("For something you'll buy later. Money you need soon should stay calm.")),
         INCOME(tx("Extra income"), tx("Income"), tx("Uses a world fund that pays out dividends instead of the plain world ETF.")),
         INFLATION(tx("Beat inflation"), tx("Inflation"), tx("Puts more of the calm part into inflation-linked bonds.")),

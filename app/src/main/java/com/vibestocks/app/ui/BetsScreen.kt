@@ -200,7 +200,7 @@ fun BetsScreen(
         }
         item {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                VibeChip(state.kind == null, { vm.setKind(null) }, "All")
+                VibeChip(state.kind == null, { vm.setKind(null) }, tx("All"))
                 state.kinds.forEach { k -> VibeChip(state.kind == k, { vm.setKind(if (state.kind == k) null else k) }, k.label) }
             }
         }
@@ -267,7 +267,7 @@ private fun DateChip(b: Bet, today: Long) {
     Row(Modifier.padding(top = 8.dp).clip(RoundedCornerShape(8.dp)).background(if (soon) bc.blueBg else MaterialTheme.colorScheme.surfaceContainerHigh).padding(8.dp, 4.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(Icons.Default.CalendarToday, null, Modifier.size(12.dp), tint = if (soon) bc.blue else MaterialTheme.colorScheme.onSurface)
-        Text("${b.dateLabel ?: "Date"} ${if (b.dateRough) tx("about ") else ""}${dayText(d, today)}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
+        Text("${b.dateLabel ?: tx("Date")} ${if (b.dateRough) tx("about ") else ""}${dayText(d, today)}", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold,
             color = if (soon) bc.blue else MaterialTheme.colorScheme.onSurface)
     }
 }
@@ -284,7 +284,7 @@ private fun BetCard(b: Bet, starred: Boolean, today: Long, onClick: () -> Unit, 
             // Only the name shares its row with the star and the tag; the price line below gets the full width.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(b.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, if (starred) tx("Unstar") else "Star",
+                Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, if (starred) tx("Unstar") else tx("Star"),
                     tint = if (starred) bc.amber else c.onSurfaceVariant, modifier = Modifier.size(30.dp).clip(CircleShape).clickable(onClick = onStar).padding(4.dp))
                 Text(b.betKind?.label ?: b.kind, Modifier.padding(start = 4.dp).clip(RoundedCornerShape(8.dp)).background(if (red) bc.redBg else bc.amberBg).padding(8.dp, 3.dp),
                     fontSize = 11.sp, fontWeight = FontWeight.Bold, color = edge, maxLines = 1)
@@ -319,9 +319,9 @@ private fun BetDetail(b: Bet, starred: Boolean, onStar: () -> Unit, onBack: () -
     val c = MaterialTheme.colorScheme
     val kind = b.betKind
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        ScreenTitle("${b.name}", txf("{0} bet · {1}", kind?.label ?: b.kind, if (b.side == BetSide.STAKE) "max loss = stake" else tx("can lose more")),
+        ScreenTitle("${b.name}", txf("{0} bet · {1}", kind?.label ?: b.kind, if (b.side == BetSide.STAKE) tx("max loss = stake") else tx("can lose more")),
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tx("Back")) } },
-            actions = { IconButton(onClick = onStar) { Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, "Star", tint = if (starred) bc.amber else c.onSurfaceVariant) } })
+            actions = { IconButton(onClick = onStar) { Icon(if (starred) Icons.Default.Star else Icons.Default.StarBorder, tx("Star"), tint = if (starred) bc.amber else c.onSurfaceVariant) } })
         Column(Modifier.padding(horizontal = 16.dp)) {
             Text(price(b), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,7 +341,7 @@ private fun BetDetail(b: Bet, starred: Boolean, onStar: () -> Unit, onBack: () -
             }
             kind?.let { Text(txf("Data: {0} ({1})", it.source, it.quality.label), Modifier.padding(top = 8.dp), fontSize = 11.sp, color = c.onSurfaceVariant) }
 
-            Section("Odds")
+            Section(tx("Odds"))
             OddsBar(b.odds, b.noOdds)
 
             if (b.pastMoves.isNotEmpty()) {

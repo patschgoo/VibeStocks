@@ -148,9 +148,9 @@ fun ProfileContent(state: UiState, startWithAdvice: Boolean = false, skipAdvice:
                         modifier = Modifier.width(150.dp),
                     )
                 }
-                Segmented(listOf(false, true), monthly, label = { if (it) tx("Every month") else "Once" }, onPick = { monthly = it }, height = 36.dp)
+                Segmented(listOf(false, true), monthly, label = { if (it) tx("Every month") else tx("Once") }, onPick = { monthly = it }, height = 36.dp)
                 Label(tx("For how long"))
-                Segmented(YEARS, years, label = { if (it == 1) tx("1 year") else if (it == 20) "20+ y" else txf("{0} years", it) }, onPick = { years = it }, height = 36.dp)
+                Segmented(YEARS, years, label = { if (it == 1) tx("1 year") else if (it == 20) tx("20+ y") else txf("{0} years", it) }, onPick = { years = it }, height = 36.dp)
                 Label(tx("How much up and down can you take?"))
                 Segmented(Style.entries, style, label = { it.short }, onPick = { style = it }, height = 36.dp)
                 Text(style.about, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
@@ -277,7 +277,7 @@ private fun OutcomeBar(o: Outcome, color: Color) {
         Box(Modifier.align(Alignment.CenterStart).offset(x = w * f(o.typical) - 1.5.dp).width(3.dp).height(20.dp).clip(RoundedCornerShape(2.dp)).background(c.onSurface))
     }
     Row(Modifier.fillMaxWidth()) {
-        BarLabel("Bad", o.bad, Modifier.weight(1f), TextAlign.Start)
+        BarLabel(tx("Bad"), o.bad, Modifier.weight(1f), TextAlign.Start)
         BarLabel(tx("Typical"), o.typical, Modifier.weight(1f), TextAlign.Center)
         BarLabel(tx("Good"), o.good, Modifier.weight(1f), TextAlign.End)
     }
@@ -334,7 +334,7 @@ private fun MixCard(r: PlanResult, funds: Map<String, Fund>) {
             r.mix?.let {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    txf("What {0} could become in {1} {2}", euro(it.paid), r.profile.years, if (r.profile.years == 1) "year" else "years"),
+                    txf("What {0} could become in {1} {2}", euro(it.paid), r.profile.years, if (r.profile.years == 1) tx("year") else tx("years")),
                     fontWeight = FontWeight.SemiBold,
                 )
                 OutcomeBar(it, Color(0xFF3DDC97))

@@ -206,7 +206,7 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
                 drawLine(marker, Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 2.dp.toPx())
                 ringDot(i, marker)
             }
-            if (hover == null) pinned.forEachIndexed { n, i -> tag(i, if (n == 0) "From" else "To") }
+            if (hover == null) pinned.forEachIndexed { n, i -> tag(i, if (n == 0) tx("From") else tx("To")) }
             hover?.let { i ->
                 drawLine(bright.copy(alpha = 0.9f), Offset(x(i), 0f), Offset(x(i), size.height), strokeWidth = 1.6.dp.toPx())
                 ringDot(i, line)
@@ -226,6 +226,6 @@ fun InteractivePriceChart(history: PriceHistory, paysOut: Boolean = true) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
         )
-        if (logScale) Text("Log scale: equal heights = equal % moves.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (logScale) Text(tx("Log scale: equal heights = equal % moves."), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

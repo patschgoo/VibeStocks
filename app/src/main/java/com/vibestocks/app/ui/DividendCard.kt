@@ -61,7 +61,7 @@ fun DividendCard(row: Row, d: DividendStats) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tx("Per share, each year"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                d.growth?.let { Text(pct(it, signed = true) + "/yr", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (it >= 0) Positive else Negative) }
+                d.growth?.let { Text(pct(it, signed = true) + tx("/yr"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = if (it >= 0) Positive else Negative) }
             }
             Spacer(Modifier.height(6.dp))
             val max = d.yearly.maxOf { it.second }
