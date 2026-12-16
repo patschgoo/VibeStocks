@@ -276,6 +276,7 @@ class MainActivity : ComponentActivity() {
                                     startWithAdvice = intent.getStringExtra("advice") != null,
                                     skipAdvice = CI_EXTRAS.any(intent::hasExtra),
                                     startStyle = intent.getStringExtra("style"),
+                                    onBets = { tab = Tab.BETS },
                                 )
                                 Tab.BETS -> com.vibestocks.app.ui.BetsScreen(
                                     vm = betsVm,
