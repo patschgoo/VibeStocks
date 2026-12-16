@@ -78,6 +78,8 @@ class MainActivity : ComponentActivity() {
         intent.getStringExtra("widgetbg")?.let { com.vibestocks.app.widget.WidgetStore.setTransparent(this, it == "clear") }
         // Placed widgets refresh once a day; make sure that is scheduled (does nothing without widgets).
         com.vibestocks.app.widget.WidgetWork.ensureDaily(this)
+        // Bets reminders and the morning note run once a day while one of their switches is on.
+        com.vibestocks.app.data.BetsWork.ensureDaily(this)
         setContent {
             // "dark" or "light" once the user has chosen; until then the phone's setting decides.
             // CI can force it for screenshots with --es theme dark.
@@ -100,6 +102,11 @@ class MainActivity : ComponentActivity() {
             var classic by remember { mutableStateOf(prefs.getString("list", null) == "classic") }
             VibeTheme(dark) {
                 val vm: RankingViewModel = viewModel()
+                val betsVm: com.vibestocks.app.ui.BetsViewModel = viewModel()
+                // Bets notifications need Android 13's permission; asked once, on the first visit to the tab.
+                val notifyPermission = androidx.activity.compose.rememberLauncherForActivityResult(
+                    androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+                ) { betsVm.startDaily() }
                 val state by vm.state.collectAsStateWithLifecycle()
                 // Optional launch extras (used by CI to take README screenshots):
                 // --es symbol MSFT, --es type ETF, --es broker TR, --es theme dark,
@@ -270,6 +277,19 @@ class MainActivity : ComponentActivity() {
                                     skipAdvice = CI_EXTRAS.any(intent::hasExtra),
                                     startStyle = intent.getStringExtra("style"),
                                 )
+                                Tab.BETS -> com.vibestocks.app.ui.BetsScreen(
+                                    vm = betsVm,
+                                    onOpenStock = { selected = it },
+                                    onHelp = { showHelp = true },
+                                    onAskPermission = {
+                                        if (android.os.Build.VERSION.SDK_INT >= 33 && CI_EXTRAS.none(intent::hasExtra)) notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                                    },
+                                    // CI: --es bets more, --es bet RESULTS:MU (or first), --es betsheet 1, --es betgate 1
+                                    startSide = if (intent.getStringExtra("bets") == "more") com.vibestocks.core.BetSide.MORE else null,
+                                    startBet = intent.getStringExtra("bet"),
+                                    startSheet = intent.getStringExtra("betsheet") != null,
+                                    startGate = intent.getStringExtra("betgate") != null,
+                                )
                             }
                             }
                         }
@@ -336,12 +356,13 @@ class MainActivity : ComponentActivity() {
 }
 
 /** Launch extras that CI uses for screenshots: a launch with any of them never shows the welcome pages. */
-private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection", "widgets", "settings", "plan", "advice", "style")
+private val CI_EXTRAS = listOf("tab", "symbol", "type", "broker", "theme", "sort", "compare", "fees", "crash", "help", "explain", "maxprice", "pricesheet", "words", "word", "inside", "query", "oneper", "section", "collection", "widgets", "settings", "plan", "advice", "style", "bets", "bet", "betsheet", "betgate")
 
-/** The four bottom tabs. */
+/** The bottom tabs. */
 enum class Tab(val label: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
     RANKING("Ranking", Icons.Default.Leaderboard),
     COMPARE("Compare", Icons.Default.StackedLineChart),
     PLAN("Plan", Icons.Default.Savings),
+    BETS("Bets", com.vibestocks.app.ui.BetsIcon),
 }

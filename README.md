@@ -57,6 +57,10 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
     <td width="50%" valign="top"><a href="#user-content-widgets"><b>📱 Home screen widgets</b></a><br><sub>Your watchlist, one asset or the pick of the day. Each size gets its own layout.</sub></td>
     <td width="50%" valign="top"><a href="#user-content-widgets"><b>🔋 Fresh every morning</b></a><br><sub>Widgets refresh once a day from the nightly list: almost no battery.</sub></td>
   </tr>
+  <tr>
+    <td width="50%" valign="top"><a href="#user-content-bets"><b>⚡ Bets</b></a><br><sub>Short-term chances (results, squeezes, insider buys, options…) with honest odds from past cases.</sub></td>
+    <td width="50%" valign="top"><a href="#user-content-bets"><b>🧯 What you can lose</b></a><br><sub>Split into “lose at most your stake” and “can lose more”, with a capped way for every risky bet.</sub></td>
+  </tr>
 </table>
 
 ## Screens
@@ -74,6 +78,8 @@ VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every sh
   <img src="docs/screenshots/savings-plan.png" width="160" alt="Savings plan on real prices">
   <img src="docs/screenshots/profile-mix.png" width="160" alt="Help me invest: a mix for your style, with its risks">
   <img src="docs/screenshots/detail-hype.png" width="160" alt="Hype check">
+  <img src="docs/screenshots/bets.png" width="160" alt="Bets: short-term chances with odds">
+  <img src="docs/screenshots/bets-detail-payoff.png" width="160" alt="A bet: what 100 € could do, after costs and tax">
   <img src="docs/screenshots/detail-analysts.png" width="160" alt="Analysts">
   <img src="docs/screenshots/etf-inside.png" width="160" alt="What's inside an ETF">
   <img src="docs/screenshots/winning-streaks.png" width="160" alt="Longest winning streaks">
@@ -249,6 +255,32 @@ On every stock:
 
 - **Hype check**: a % that lights up when a price runs far ahead of its usual pace and of the business behind it (6-month run-up, distance above its long-term average, trading volume, price vs sales, analysts' target, headline buzz). Red “Hype” tags in the ranking, and Filters → Hide hyped stocks
 - **Outlook** out of 100: analysts' profit and sales forecasts, past beats, their mood and target, and the mood of recent headlines, honestly labelled as a summary, not a chance
+
+</details>
+
+<details>
+<summary><b>⚡&nbsp; Bets: short-term chances</b></summary>
+<a name="bets"></a>
+<br>
+
+<p align="center">
+  <img src="docs/screenshots/bets.png" width="200" alt="Bets where you can lose at most your stake">
+  <img src="docs/screenshots/bets-more.png" width="200" alt="Bets where you can lose more, each with a capped way">
+  <img src="docs/screenshots/bets-gate.png" width="200" alt="A one-time check before the risky side">
+</p>
+<p align="center">
+  <img src="docs/screenshots/bets-detail.png" width="200" alt="A bet: key date, why it's flagged, odds">
+  <img src="docs/screenshots/bets-detail-payoff.png" width="200" alt="Past results moves, what 100 € could do, costs and tax">
+  <img src="docs/screenshots/bets-more-detail.png" width="200" alt="A bet that can lose more, with its capped way">
+  <img src="docs/screenshots/bets-signals.png" width="200" alt="Signal types with how solid their data is, and notifications">
+</p>
+
+- A separate **Bets** tab for short-term, GameStop-style chances, kept apart from the long-term ranking and rebuilt every weeknight after the US close
+- **Two halves by what you can lose**: “Lose at most your stake” (shares, bought calls, warrants: a stock can still go to zero and bought options often expire worthless) and “Can lose more” (shorting, selling options, margin). EU CFDs stop at your account balance, so that side depends on broker and country. The red side asks once that you understand it, and every red card shows a **capped way** to make the same bet
+- **Signals**: results coming up (past beats, options' expected move), analyst upgrades, insider buying, volume spikes, 52-week highs on heavy volume, oversold big names, short squeeze setups, unusual call buying, FDA dates and index additions from headlines, Reddit buzz, big run-ups to short, deep dips on margin, selling options before results, IPO lock-ups ending
+- **Odds, not promises**: how many similar setups in the last two years were up or down 10 % a month later; signals without enough history say “no track record”. Strength dots show how many signs fire
+- Each bet's page: key date, why it was flagged with the source of every fact, past results moves, **what 100 € could do** in shares or a warrant at −20 / 0 / +20 % (also after fees and German tax), what could go wrong
+- **Star** a bet for a reminder the day before its date; a **morning note** names new strong bets. Every signal type can be hidden, each marked solid, limited, patchy or unofficial
 
 </details>
 
@@ -486,6 +518,12 @@ Prices come from **Yahoo Finance's public chart endpoint** (free, no API key):
   upcoming deals.
 - **Results dates in lists** come from Nasdaq's public earnings calendar in the nightly run (US companies only);
   other companies get theirs once you open them.
+- **Bets** are built every weeknight on GitHub from free sources: Yahoo (two years of daily prices for about 4,000 US
+  stocks, short interest twice a month, insider purchases from SEC Form 4 filings, analyst rating changes, option chains
+  for the ~500 most relevant names), Nasdaq (past results dates and surprises), ApeWisdom (Reddit mention counts,
+  unofficial) and Google News (FDA decision dates and index additions picked out of headlines, so some are missed or
+  wrong). There is no free FDA calendar, no free history of short interest or option volumes, and no free source of
+  politicians' trades or live options flow. US stocks only; nothing is live.
 
 </details>
 

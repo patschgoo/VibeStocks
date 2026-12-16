@@ -133,6 +133,28 @@ sleep 1
 adb shell input swipe 540 2000 540 300 300
 sleep 3
 shot profile-risky
+# Bets: both halves, the "can lose more" check, a bet's page (top and payoff table) and the signal types.
+adb shell am start -S -W -n $PKG --es tab BETS --es theme dark
+sleep 12
+shot bets
+adb shell am start -S -W -n $PKG --es tab BETS --es bets more --es theme dark
+sleep 6
+shot bets-more
+adb shell am start -S -W -n $PKG --es tab BETS --es bets more --es betgate 1 --es theme dark
+sleep 6
+shot bets-gate
+adb shell am start -S -W -n $PKG --es tab BETS --es bet first --es theme dark
+sleep 6
+shot bets-detail
+adb shell input swipe 540 1900 540 500 400
+sleep 2
+shot bets-detail-payoff
+adb shell am start -S -W -n $PKG --es tab BETS --es bets more --es bet first --es theme dark
+sleep 6
+shot bets-more-detail
+adb shell am start -S -W -n $PKG --es tab BETS --es betsheet 1 --es theme dark
+sleep 6
+shot bets-signals
 adb shell am start -S -W -n $PKG --es symbol MSFT --es crash 1 --es theme dark
 sleep 15
 shot crash-test
