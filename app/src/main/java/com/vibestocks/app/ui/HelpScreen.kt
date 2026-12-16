@@ -260,6 +260,8 @@ private val FAQ = listOf(
         tx("Long-press your home screen, tap Widgets, then VibeStocks. Resize it to switch its layout."),
     tx("How do I update the app?") to
         tx("Tap the gear on Home, then “Check for updates” at the top of Settings. When a new version is ready, “Update now” installs it in a few seconds."),
+    tx("Can I use it in German?") to
+        tx("Yes. The app follows your phone's language: English or German. On Android 13 and newer you can also pick it just for this app under Settings → Apps → VibeStocks → Language. Bet descriptions, news headlines and update notes stay in English."),
     tx("Is this investment advice?") to
         tx("No. The app shows how things did in the past, which doesn't predict the future."),
 )

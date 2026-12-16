@@ -1119,5 +1119,7 @@ object German {
         m["20+ y"] = "20+ J."
         m["≥ {0} y"] = "≥ {0} J."
         m["Grow"] = "Wachsen"
+        m["Can I use it in German?"] = "Gibt es die App auf Deutsch?"
+        m["Yes. The app follows your phone's language: English or German. On Android 13 and newer you can also pick it just for this app under Settings → Apps → VibeStocks → Language. Bet descriptions, news headlines and update notes stay in English."] = "Ja. Die App folgt der Sprache deines Handys: Englisch oder Deutsch. Ab Android 13 kannst du sie auch nur für diese App wählen, unter Einstellungen → Apps → VibeStocks → Sprache. Wetten-Beschreibungen, Schlagzeilen und Update-Hinweise bleiben auf Englisch."
     }
 }
