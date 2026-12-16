@@ -45,6 +45,13 @@ run fix200 2.0 420
 adb shell wm density reset; adb shell settings put system font_scale 1.0
 exit 0
 fi
+if [ "${MODE:-all}" = german ]; then
+adb shell cmd locale set-app-locales com.vibestocks.app --locales de-DE --user 0 || true
+run dede115 1.15 480
+run dede130 1.3 480
+adb shell wm density reset; adb shell settings put system font_scale 1.0
+exit 0
+fi
 if [ "${MODE:-all}" = all ]; then
 run base 1.0 420
 run font130 1.3 420

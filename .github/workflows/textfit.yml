@@ -32,7 +32,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: MODE=fixed sh scripts/textfit.sh "$(ls apk/*.apk | head -n1)" textfit
+          script: MODE=german sh scripts/textfit.sh "$(ls apk/*.apk | head -n1)" textfit
       - name: Commit shots to this branch
         if: always()
         run: |
