@@ -38,6 +38,13 @@ run() {
   go --es widgets 1; shot widgets
   go --es collection NEVER_LOST_QUARTER; shot quarter
 }
+if [ "${MODE:-all}" = fixed ]; then
+run fix115 1.15 480
+run fix130 1.3 480
+run fix200 2.0 420
+adb shell wm density reset; adb shell settings put system font_scale 1.0
+exit 0
+fi
 if [ "${MODE:-all}" = all ]; then
 run base 1.0 420
 run font130 1.3 420
