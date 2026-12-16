@@ -149,14 +149,15 @@ class BetsRun(private val rankingFile: File, private val out: File, minutes: Lon
         val buzzBy = buzz.associateBy { it.ticker }
         for (s in current) bets += detect(s, rates, buzzBy[s.asset.symbol])
         val bySym = current.associateBy { it.asset.symbol }
-        for ((sym, h) in fdaNews.distinctBy { it.first }) bySym[sym]?.let { s ->
-            val day = BetsData.dateIn(h.title, today)?.takeIf { it >= today - 1 }
+        // Headlines: only ones that really talk about a decision date or an index change, and name a coming date.
+        for ((sym, h) in fdaNews.filter { FDA_WORDS.containsMatchIn(it.second.title) }.distinctBy { it.first }) bySym[sym]?.let { s ->
+            val day = BetsData.dateIn(h.title, today)?.takeIf { it >= today } ?: return@let
             bets += bet(s, BetKind.FDA, 2, "Headlines name an FDA decision.", "Biotech prices often jump or drop 30 %+ on the day.",
                 listOf(Fact(h.title, h.source ?: "headline")), date = day, dateLabel = "FDA decision", rough = day == null,
                 noOdds = "No track record: the date comes from headlines, not a feed.",
                 risk = "A rejection or delay can halve a small biotech overnight. The date can be wrong or move.")
         }
-        for ((sym, h) in indexNews.distinctBy { it.first }) bySym[sym]?.let { s ->
+        for ((sym, h) in indexNews.filter { INDEX_WORDS.containsMatchIn(it.second.title) }.distinctBy { it.first }) bySym[sym]?.let { s ->
             val day = BetsData.dateIn(h.title, today)?.takeIf { it >= today - 1 }
             bets += bet(s, BetKind.INDEX, 2, "Joining an S&P index.", "Index funds have to buy it by the date it joins.",
                 listOf(Fact(h.title, h.source ?: "headline")), date = day, dateLabel = "Joins the index", rough = day == null,
@@ -201,7 +202,7 @@ class BetsRun(private val rankingFile: File, private val out: File, minutes: Lon
         }
         Signals.runUp(d, i)?.let { r ->
             out += bet(s, BetKind.SHORT, strength(r, 1.0, 1.5, 2.5, 4.0), "Up ${pct(r)} in 3 months.", "Such run-ups often fade, but can run much further first.",
-                listOf(Fact("Price ${pct(r)} since ${dm(d.days[i - Signals.QUARTER])}", "prices")) + shortFacts(s), odds = rates[BetKind.SHORT],
+                listOf(Fact("Price up ${pct(r)} since ${dm(d.days[i - Signals.QUARTER])}", "prices")) + shortFacts(s), odds = rates[BetKind.SHORT],
                 risk = "A short loses as long as the price rises, without limit. Popular shorts get squeezed, like GameStop in 2021. Borrowing the shares costs a fee, often high for hyped names.")
         }
         Signals.deepDip(d, i)?.let { r ->
@@ -211,9 +212,9 @@ class BetsRun(private val rankingFile: File, private val out: File, minutes: Lon
         }
         // IPO lock-up: about 180 days after the first trading day insiders may sell.
         val first = d.days[0]
-        if (first > d.days[i] - 700) {
+        if (first > d.days[i] - 700 && !spacLike(s)) {
             val lock = first + Signals.LOCKUP_DAYS
-            if (lock - today in -3..21) out += bet(s, BetKind.LOCKUP, 2, "IPO lock-up ends around ${dm(lock)}.", "Insiders and early investors may sell from then on.",
+            if (lock - today in 0..21) out += bet(s, BetKind.LOCKUP, 2, "IPO lock-up ends around ${dm(lock)}.", "Insiders and early investors may sell from then on.",
                 listOf(Fact("First trading day ${dm(first)}; lock-ups usually last 180 days", "prices")),
                 date = lock, dateLabel = "Lock-up ends", rough = true, odds = rates[BetKind.LOCKUP],
                 risk = "The lock-up length differs per company (check the prospectus), and an expected drop is often priced in already.")
@@ -239,7 +240,7 @@ class BetsRun(private val rankingFile: File, private val out: File, minutes: Lon
                     risk = "A beat isn't enough if the outlook disappoints. A warrant can lose most of its value in days even if the price stands still.")
             }
             // Sell options: the market expects more than this stock usually moves.
-            if (im != null && usual != null && moves.size >= 3 && im >= 1.25 * usual) {
+            if (im != null && usual != null && moves.size >= 3 && im >= 1.25 * usual && s.price >= 10) {
                 val smaller = moves.count { abs(it) < im }
                 out += bet(s, BetKind.SELL_OPTIONS, if (im >= 1.6 * usual) 3 else 2, "Options price a ±${pct(im)} move; usual results move ±${pct(usual)}.",
                     "Selling them collects about ${money(im * s.price)} a share.",
@@ -305,6 +306,9 @@ class BetsRun(private val rankingFile: File, private val out: File, minutes: Lon
         }
         return out
     }
+
+    /** Blank-cheque companies (SPACs) sit near $10 and barely move; they have no real lock-up story. */
+    private fun spacLike(s: Stock) = SPAC.containsMatchIn(s.asset.name) || (s.daily.volatility(s.last) ?: 1.0) < 0.2
 
     private fun shortFacts(s: Stock): List<Fact> = s.summary?.short?.percentOfFloat?.let { listOf(Fact("${pct(it)} of free shares already sold short (squeeze risk)", "Yahoo")) }.orEmpty()
 
@@ -402,6 +406,9 @@ class BetsRun(private val rankingFile: File, private val out: File, minutes: Lon
 
     companion object {
         const val PER_KIND = 10
+        private val SPAC = Regex("(Acquisition|Capital Corp|SPAC|Merger Corp)", RegexOption.IGNORE_CASE)
+        private val FDA_WORDS = Regex("(PDUFA|FDA (decision|action|approval decision))", RegexOption.IGNORE_CASE)
+        private val INDEX_WORDS = Regex("(join|added to|to replace).{0,40}S&P|S&P.{0,40}(addition|to add)", RegexOption.IGNORE_CASE)
         private val DM = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
         fun dm(day: Long): String = LocalDate.ofEpochDay(day).format(DM)
         fun pct(f: Double): String = "${(abs(f) * 100).roundToInt()} %"
