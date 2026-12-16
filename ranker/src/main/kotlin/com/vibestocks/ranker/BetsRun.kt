@@ -99,8 +99,15 @@ class BetsRun(private val rankingFile: File, private val out: File, minutes: Lon
         val buzz = runCatching { BetsData.parseApeWisdom(plain(BetsData.APEWISDOM)) }.onFailure { log("ApeWisdom: ${it.message}") }.getOrDefault(emptyList())
         log("ApeWisdom: ${buzz.size} tickers")
         val names = current.associate { Sources.nameKey(it.asset.name) to it.asset.symbol }
-        fun headlines(q: String) = runCatching { BetsData.match(InsightsParser.parseRss(plain(BetsData.newsUrl(q))), names) }
-            .onFailure { log("Headlines '$q': ${it.message}") }.getOrDefault(emptyList())
+        // Google News sometimes answers "too many requests"; wait and ask again, up to three times.
+        fun headlines(q: String): List<Pair<String, com.vibestocks.core.Headline>> {
+            repeat(3) { attempt ->
+                runCatching { return BetsData.match(InsightsParser.parseRss(plain(BetsData.newsUrl(q))), names) }
+                    .onFailure { log("Headlines '$q' (try ${attempt + 1}): ${it.message}") }
+                Thread.sleep(30_000L * (attempt + 1))
+            }
+            return emptyList()
+        }
         val fdaNews = headlines(BetsData.FDA_QUERY)
         val indexNews = headlines(BetsData.INDEX_QUERY)
         log("Headlines: ${fdaNews.size} FDA, ${indexNews.size} index matches")
