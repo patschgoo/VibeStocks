@@ -2,7 +2,7 @@ name: Ranked list
 
 # Every night: rank the big list of stocks and ETFs and publish it as ranking.json.gz on the
 # "data" pre-release, where the app downloads it. The core list (S&P 500, MSCI World, DAX family,
-# all ETFs on Xetra) is refreshed in full each night; the long tail (all US stocks, the rest of the
+# all ETFs on Xetra, the larger Hong Kong and China shares) is refreshed in full each night; the long tail (all US stocks, the rest of the
 # world) a batch at a time, so Yahoo never sees a big burst.
 on:
   schedule:

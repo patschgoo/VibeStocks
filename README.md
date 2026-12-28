@@ -26,7 +26,7 @@
 
 ## Why VibeStocks
 
-VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every share you can buy on Xetra plus the US market, and anything you add, by **how fast and how reliably they grew**: up years, up months, every 5-year period, how deep they fell in crises and how long the way back took. One score from 0 to 100, explained point by point.
+VibeStocks ranks **thousands of stocks and ETFs**, every ETF and nearly every share you can buy on Xetra, the US market and the larger Hong Kong and China shares, and anything you add, by **how fast and how reliably they grew**: up years, up months, every 5-year period, how deep they fell in crises and how long the way back took. One score from 0 to 100, explained point by point.
 
 <table>
   <tr>
@@ -440,6 +440,10 @@ and Yahoo never sees thousands of requests from one phone.
   the DAX, MDAX and SDAX, and every foreign share traded on Xetra (the big names of the US, Europe and
   Asia, in euros). That is everything you can buy on Germany's main exchange, so nearly all of it is
   also at Trade Republic and Scalable.
+- **Hong Kong and China, also every night**: the larger Hong Kong shares, about 1,000 (those the exchange
+  allows to be sold short, which needs a minimum size and turnover), with their ISINs, in Hong Kong dollars.
+  From the mainland, the companies of the CSI 300 (large caps in Shanghai and Shenzhen, in yuan), marked
+  “Usually not sold by German brokers”. A company listed in both places appears once, with its Hong Kong share.
 - **Commodities, coins and currencies**: every commodity ETC on Xetra (physical gold and silver tagged by
   metal, futures-based ones tagged “Rolls futures” because the monthly swap of contracts costs money),
   plus Bitcoin, Ether and four currencies priced in euros from the hand-picked list. Leveraged, short and
@@ -450,7 +454,9 @@ and Yahoo never sees thousands of requests from one phone.
   2,500 a night in turns (the ones never loaded first, then the oldest). The first full pass takes a few
   nights; after that each is a few days old at most.
 - Lists come from Deutsche Börse's [all tradable instruments](https://www.xetra.com/xetra-en/instruments/instruments-traded-on-xetra)
-  file and Nasdaq Trader's symbol directory. Companies already in the list through Xetra are left out of
+  file, Nasdaq Trader's symbol directory, HKEX's
+  [list of securities](https://www.hkex.com.hk/eng/services/trading/securities/securitieslists/ListOfSecurities.xlsx)
+  and Wikipedia's [CSI 300 table](https://en.wikipedia.org/wiki/CSI_300_Index). Companies already in the list through Xetra are left out of
   the US long tail.
 - **Safety checks before publishing**: leveraged, short and knock-out products are left out by every name
   an asset has (Xetra's short one and Yahoo's long one, including LevDAX/ShortDAX), listings without a

@@ -201,7 +201,7 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
         listOf(
             tx("Prices come from Yahoo Finance: end of day, adjusted for splits and dividends, in each listing's own currency (a US stock in USD, a Xetra ETF in EUR). Currency moves are not included."),
             tx("Prices are saved for 24 hours, so the app also works offline. A card on Home and Ranking says when assets couldn't load, and Retry tries again."),
-            tx("The big list (every ETF and nearly every share on Xetra, plus the US market) is ranked every night on GitHub and downloaded as one small file. Open an asset and its full history loads on the spot."),
+            tx("The big list (every ETF and nearly every share on Xetra, plus the US market and the larger Hong Kong and China shares) is ranked every night on GitHub and downloaded as one small file. Open an asset and its full history loads on the spot."),
             tx("Search with + to add any stock or ETF Yahoo knows, by name, symbol or ISIN. Adding and removing can be undone."),
             tx("Some of Yahoo's histories can't be real, like a fund jumping tenfold in one month. Those aren't scored or ranked; search still finds them, with a red note saying why. Dividend yields over 25 % are treated as unknown for the same reason."),
             tx("In the EU, Yahoo asks to accept cookies before it shares analyst views, earnings and fund holdings. The app asks you once, the first time a page needs them, and only accepts if you tap Accept."),

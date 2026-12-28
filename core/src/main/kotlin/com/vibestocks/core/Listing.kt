@@ -28,6 +28,8 @@ object Listing {
         "TO" to tx("the Toronto exchange"),
         "T" to tx("the Tokyo exchange"),
         "HK" to tx("the Hong Kong exchange"),
+        "SS" to tx("the Shanghai exchange"),
+        "SZ" to tx("the Shenzhen exchange"),
         "AX" to tx("the Australian exchange"),
     )
 
@@ -36,13 +38,14 @@ object Listing {
         "NL" to tx("the Netherlands"), "CH" to tx("Switzerland"), "GB" to tx("the UK"), "DK" to tx("Denmark"), "SE" to tx("Sweden"),
         "FI" to tx("Finland"), "NO" to tx("Norway"), "IT" to tx("Italy"), "ES" to tx("Spain"), "BE" to tx("Belgium"), "AT" to tx("Austria"),
         "JP" to tx("Japan"), "CA" to tx("Canada"), "AU" to tx("Australia"), "KY" to tx("the Cayman Islands"), "BM" to tx("Bermuda"),
-        "JE" to tx("Jersey"), "PT" to tx("Portugal"),
+        "JE" to tx("Jersey"), "PT" to tx("Portugal"), "CN" to tx("China"), "HK" to tx("Hong Kong"),
     )
 
     private val CURRENCIES = mapOf(
         "EUR" to "euros", "USD" to tx("US dollars"), "CHF" to tx("Swiss francs"), "GBP" to tx("British pounds"),
         "GBp" to tx("British pence"), "DKK" to tx("Danish kroner"), "SEK" to tx("Swedish kronor"), "NOK" to tx("Norwegian kroner"),
         "JPY" to tx("Japanese yen"), "CAD" to tx("Canadian dollars"), "HKD" to tx("Hong Kong dollars"), "AUD" to tx("Australian dollars"),
+        "CNY" to tx("Chinese yuan"),
     )
 
     /** The symbol's ending, e.g. "DE" for "EUNL.DE", or null for a US symbol like "BRK-B". */

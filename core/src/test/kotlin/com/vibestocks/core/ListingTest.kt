@@ -20,6 +20,8 @@ class ListingTest {
         assertEquals("Traded on Xetra (Frankfurt) in euros, fund based in Ireland", Listing.plainLine(a, "EUR"))
         val s = Asset("MSFT", "Microsoft", "US5949181045")
         assertEquals("Traded on a US exchange in US dollars, company based in the US", Listing.plainLine(s, "USD"))
+        val u = Asset("9880.HK", "UBTECH Robotics", "CNE100006CQ4")
+        assertEquals("Traded on the Hong Kong exchange in Hong Kong dollars, company based in China", Listing.plainLine(u, "HKD"))
     }
 
     @Test

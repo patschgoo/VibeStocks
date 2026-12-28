@@ -20,7 +20,7 @@ import java.util.zip.GZIPOutputStream
 
 /**
  * Builds ranking.json.gz. The core list (the curated assets, every ETF and every share on Xetra except
- * Germany's smallest) is refreshed each night; the long tail (smaller German shares and every other
+ * Germany's smallest, the larger Hong Kong shares and China's CSI 300) is refreshed each night; the long tail (smaller German shares and every other
  * common stock listed in the US) a batch at a time, so Yahoo never sees a big burst of requests.
  *
  * Usage: ranker --curated assets.json --out ranking.json.gz [--previous old.json.gz] [--minutes 150]
@@ -90,7 +90,9 @@ class Ranker(
         val names = candidates.associate { it.asset.symbol to it.asset.name }
         val cleaned = Guard.clean(bySymbol.values.filter { it.spark.size >= 2 }, today, names)
         log("Left out: ${cleaned.geared} leveraged, short or knock-out products, ${cleaned.dead} listings without a price for ${Guard.MAX_PRICE_AGE_DAYS}+ days")
-        val assets = cleaned.assets.map { a -> a.copy(earnings = Sources.earningsFor(a, dates)) }
+        val single = Asia.dropTwins(cleaned.assets)
+        log("Hong Kong and China: ${single.count { it.symbol.endsWith(".HK") }} and ${single.count { Asia.isMainland(it.symbol) }} in the list, ${cleaned.assets.size - single.size} mainland twins left out")
+        val assets = single.map { a -> a.copy(earnings = Sources.earningsFor(a, dates)) }
         log("Earnings dates: ${dates.size} companies in the calendar, ${assets.count { it.earnings != null }} assets tagged")
         log("Looks wrong (not scored in the app): ${assets.count { it.suspect != null }}")
         Guard.shrinkProblem(assets.size, prev?.assets?.size)?.let { problem ->
@@ -152,6 +154,19 @@ class Ranker(
             }
             foreign.filter { it.isin.startsWith("US") }.forEach { xetraUsNames += Sources.nameKey(it.name) }
         }
+        // The larger Hong Kong shares, unless Xetra or the curated list has them already.
+        val haveIsins = curatedIsins + xetra.filter(Sources::isShare).map { it.isin }
+        val hkRows = runCatching { Asia.readXlsx(getBytes(Asia.HKEX_LIST)) }.onFailure { log("Hong Kong: failed: ${it.message}") }.getOrDefault(emptyList())
+        val hk = Asia.parseHkex(hkRows)
+        val hkNew = hk.filter { it.isin !in haveIsins }
+        log("Hong Kong: ${hkRows.size} rows, ${hk.size} larger shares, ${hkNew.size} new")
+        if (hk.isEmpty()) hkRows.take(5).forEach { log("  Hong Kong row: ${it.joinToString("|").take(300)}") }
+        list += hkNew.map { Candidate(it, false, "Hong Kong") }
+        // The biggest mainland companies; those also listed in Hong Kong drop out once their names are known.
+        val csi = runCatching { Asia.parseCsi300(get(Asia.CSI300_PAGE)) }.onFailure { log("CSI 300: failed: ${it.message}") }.getOrDefault(emptyList())
+        log("CSI 300: ${csi.size} companies")
+        list += csi.map { Candidate(it, false, "CSI 300") }
+
         // The long tail: every other common stock listed in the US.
         val curatedSymbols = curated.map { it.symbol.uppercase() }.toSet()
         val curatedNames = curated.map { Sources.nameKey(it.name) }.toSet()
@@ -299,6 +314,14 @@ class Ranker(
         val r = send(url, csv, browser = true)
         if (r.code != 200) throw IllegalStateException("HTTP ${r.code} for $url: ${r.body.take(200).replace('\n', ' ')}")
         return r.body
+    }
+
+    private fun getBytes(url: String): ByteArray {
+        val req = Request.Builder().url(url).header("User-Agent", BROWSER_UA).header("Accept", "*/*").build()
+        return http.newCall(req).execute().use { r ->
+            if (r.code != 200) throw IllegalStateException("HTTP ${r.code} for $url")
+            r.body?.bytes() ?: ByteArray(0)
+        }
     }
 
     private fun pause() = Thread.sleep(gapMs)
