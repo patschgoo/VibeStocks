@@ -358,7 +358,7 @@ Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget s
 | **Pick of the day** | Row | Card: a different asset from the top 100 by score each morning | Card |
 
 - Tap a row to open that asset; tap the title to open the app
-- Refreshed **once a day** around 06:30, after the nightly list is published (about 1.3 MB). Prices are the last close. Nothing runs while no widget is placed
+- Refreshed **once a day** around 06:30, after the nightly list is published (about 2.3 MB). Prices are the last close. Nothing runs while no widget is placed
 - Opening the app, starring an asset or getting a new list redraws them at once
 - **Settings → Home screen widgets**: *Solid* background (the app's card colour) or *See-through*
 - Follows the app's dark or light choice
@@ -432,7 +432,7 @@ short track record proves less. Assets with under 2 years of data are not scored
 The ranking is worked out **on GitHub every night**, not on your phone: the
 [Ranked list workflow](.github/workflows/ranking.yml) runs the [`ranker/`](ranker/src/main/kotlin/com/vibestocks/ranker)
 module, which loads each asset's prices from Yahoo, scores it with the same engine as the app and publishes
-one file (`ranking.json.gz`, about 1 MB) on the [data pre-release](https://github.com/patschgoo/VibeStocks/releases/tag/data).
+one file (`ranking.json.gz`, about 2.3 MB) on the [data pre-release](https://github.com/patschgoo/VibeStocks/releases/tag/data).
 The app downloads it at most every 6 hours (or when you tap refresh), so the whole list is there in seconds
 and Yahoo never sees thousands of requests from one phone.
 
@@ -440,7 +440,7 @@ and Yahoo never sees thousands of requests from one phone.
   the DAX, MDAX and SDAX, and every foreign share traded on Xetra (the big names of the US, Europe and
   Asia, in euros). That is everything you can buy on Germany's main exchange, so nearly all of it is
   also at Trade Republic and Scalable.
-- **Hong Kong and China, also every night**: the larger Hong Kong shares, about 1,000 (those the exchange
+- **Hong Kong and China, also every night**: the larger Hong Kong shares, about 800 (those the exchange
   allows to be sold short, which needs a minimum size and turnover), with their ISINs, in Hong Kong dollars.
   From the mainland, the companies of the CSI 300 (large caps in Shanghai and Shenzhen, in yuan), marked
   “Usually not sold by German brokers”. A company listed in both places appears once, with its Hong Kong share.

@@ -18,7 +18,7 @@ object Asia {
 
     /**
      * The larger ordinary shares in HKEX's list (already read with [readXlsx]): those the exchange allows to
-     * be sold short, which it grants only above a minimum size and turnover (about 1,000 of 2,700).
+     * be sold short, which it grants only above a minimum size and turnover (about 800).
      * Yuan counters of the same share (80700 next to 700) are left out.
      */
     fun parseHkex(rows: List<List<String>>): List<Asset> {
