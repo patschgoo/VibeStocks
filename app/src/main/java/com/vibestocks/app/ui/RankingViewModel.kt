@@ -745,8 +745,8 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     /** Tries again after a failed download; saved prices younger than a day are kept. */
     fun retry() = load(force = false)
 
-    private companion object {
-        const val TAG = "VibeStocks"
+    companion object {
+        private const val TAG = "VibeStocks"
 
         /** A short, readable cause without the symbol prefix the client adds. */
         fun reason(e: Throwable): String =
