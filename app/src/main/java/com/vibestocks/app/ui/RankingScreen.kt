@@ -97,6 +97,7 @@ import androidx.compose.ui.unit.sp
 import com.vibestocks.core.AssetType
 import com.vibestocks.core.Kinds
 import com.vibestocks.core.Metrics
+import com.vibestocks.core.SearchHelp
 import com.vibestocks.core.YahooParser
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -125,6 +126,15 @@ fun RankingScreen(
     var showPrice by rememberSaveable { mutableStateOf(startWithPriceSheet) }
     var showAdd by remember { mutableStateOf(false) }
     val visible = state.visible
+    val hidden = remember(state) { state.hidden(visible) }
+    val lookup = rememberSearchLookup(state, vm, empty = visible.isEmpty() && hidden.isEmpty())
+    // Region drives the broker estimate. A search by ISIN is kept with the asset, so the same search finds it again.
+    val add = { s: String, t: AssetType, name: String?, searched: String? ->
+        val sym = s.trim().uppercase()
+        vm.addAsset(sym, t, emptyList(), name = name, region = SearchHelp.region(sym), isin = searched?.let(SearchHelp::isin))
+        // Show the new asset straight away: the ranking's filters could hide it.
+        onOpen(sym)
+    }
     val listState = rememberLazyListState()
     // Rows move while prices load or when the sort/filter changes; keep the top of the ranking in view.
     // Coming back from a detail page or another tab is not a change, so the list stays where it was.
@@ -244,6 +254,24 @@ fun RankingScreen(
                         }
                     }
                 }
+                // Nothing found, or something missing: says why and offers the next step.
+                if (state.query.isNotBlank()) item(key = "search help") {
+                    SearchHelpSection(
+                        state, vm, visible, hidden, lookup,
+                        onAdd = { h -> add(h.symbol, h.type, h.name, state.query) },
+                        onOpen = onOpen,
+                    ) { r, why ->
+                        val price = sharePrice(state, r)
+                        val watched = r.asset.symbol in state.watchlist
+                        val faded = why.isNotEmpty()
+                        if (classic) {
+                            ClassicRow(rank = null, row = r, price = price, watched = watched, dim = faded, young = null, earningsDay = null, why = why, onClick = { onOpen(r.asset.symbol) })
+                            HorizontalDivider()
+                        } else Box(Modifier.padding(horizontal = 16.dp)) {
+                            AssetRow(rank = null, row = r, price = price, sort = state.sort, watched = watched, dim = faded, young = null, earningsDay = null, why = why, onClick = { onOpen(r.asset.symbol) })
+                        }
+                    }
+                }
                 item {
                     Text(
                         tx("Display only, not financial advice. Past performance does not predict future returns."),
@@ -290,11 +318,8 @@ fun RankingScreen(
     }
     if (showPrice) PriceSheet(state, onApply = { p, h -> vm.setMaxPrice(p); vm.setHideHyped(h); showPrice = false }, onDismiss = { showPrice = false })
     if (showAdd) AddDialog(vm, onDismiss = { showAdd = false }, onAdd = { s, t, name ->
-        // Region drives the broker estimate: plain symbols are US listings, suffixed ones (.DE, .AS…) European.
-        vm.addAsset(s, t, emptyList(), name = name, region = if (s.contains('.')) "EU" else "US")
         showAdd = false
-        // Show the new asset straight away: the ranking's filters could hide it.
-        onOpen(s.trim().uppercase())
+        add(s, t, name, null)
     })
 }
 
@@ -525,7 +550,7 @@ private fun sortStat(sort: SortKey, row: Row, m: Metrics): String = when (sort) 
 }
 
 @Composable
-private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watched: Boolean, dim: Boolean, young: String?, earningsDay: Long?, onClick: () -> Unit) {
+private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watched: Boolean, dim: Boolean, young: String?, earningsDay: Long?, why: List<String> = emptyList(), onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = c.surfaceContainer, modifier = Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f)) {
         Row(
@@ -563,7 +588,8 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
                 }
                 TagLine(earningsDay, row.hype, 3.dp)
                 // The price of one share, so "can I buy a whole one?" is answered at a glance.
-                if (price != null) FitText(txf("{0} per {1}", price, Kinds.unit(row.asset.type)), Modifier.padding(top = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, minScale = 0.8f)
+                if (why.isNotEmpty()) WhyTags(why)
+                else if (price != null) FitText(txf("{0} per {1}", price, Kinds.unit(row.asset.type)), Modifier.padding(top = 2.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, minScale = 0.8f)
             }
             if (m != null) {
                 Spacer(Modifier.width(10.dp))
@@ -602,7 +628,7 @@ private fun AssetRow(rank: Int?, row: Row, price: String?, sort: SortKey, watche
 
 /** The denser list style: every key figure in one line and the score in a box. */
 @Composable
-private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, dim: Boolean, young: String?, earningsDay: Long?, onClick: () -> Unit) {
+private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, dim: Boolean, young: String?, earningsDay: Long?, why: List<String> = emptyList(), onClick: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().alpha(if (dim) 0.75f else 1f).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -634,6 +660,7 @@ private fun ClassicRow(rank: Int?, row: Row, price: String?, watched: Boolean, d
             }
             Text(sub, style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             TagLine(earningsDay, row.hype, 2.dp)
+            if (why.isNotEmpty()) WhyTags(why)
         }
         Spacer(Modifier.width(8.dp))
         when {
@@ -666,7 +693,7 @@ private fun TagLine(earningsDay: Long?, hype: Int?, top: androidx.compose.ui.uni
 
 /** Amber "3 y" on a search hit with less history than the ranking's filter asks for. */
 @Composable
-private fun YoungTag(text: String, modifier: Modifier = Modifier) {
+internal fun YoungTag(text: String, modifier: Modifier = Modifier) {
     val dark = LocalDark.current
     Text(
         text,
@@ -818,6 +845,23 @@ private fun checkedTime(millis: Long): String {
     return t.format(java.time.format.DateTimeFormatter.ofPattern(if (today) "HH:mm" else "d MMM, HH:mm", com.vibestocks.core.Lang.locale))
 }
 
+/** Leveraged, short and knock-out products: a red tag that explains why the app doesn't rank them. */
+@Composable
+internal fun RiskTag(risk: Kinds.Risk, modifier: Modifier = Modifier) {
+    val open = LocalOpenWord.current
+    Text(
+        risk.tag,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+        color = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = modifier.clip(RoundedCornerShape(6.dp))
+            .clickable { open(WordAsk(Word.forRisk(risk))) }
+            .background(MaterialTheme.colorScheme.errorContainer)
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    )
+}
+
 @Composable
 private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (String, AssetType, String?) -> Unit) {
     var query by remember { mutableStateOf("") }
@@ -858,21 +902,7 @@ private fun AddDialog(vm: RankingViewModel, onDismiss: () -> Unit, onAdd: (Strin
                             val risk = Kinds.risk(h.name)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(h.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                // Leveraged, short and knock-out products: a red tag that explains why the app doesn't rank them.
-                                if (risk != null) {
-                                    val open = LocalOpenWord.current
-                                    Text(
-                                        risk.tag,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        color = MaterialTheme.colorScheme.onErrorContainer,
-                                        modifier = Modifier.padding(start = 6.dp).clip(RoundedCornerShape(6.dp))
-                                            .clickable { open(WordAsk(Word.forRisk(risk))) }
-                                            .background(MaterialTheme.colorScheme.errorContainer)
-                                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                                    )
-                                }
+                                if (risk != null) RiskTag(risk, Modifier.padding(start = 6.dp))
                             }
                             Text(
                                 listOfNotNull(h.symbol, Kinds.label(h.type), h.exchange).joinToString(" · "),

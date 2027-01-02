@@ -9,6 +9,7 @@ object German {
             part2(this)
             part3(this)
             part4(this)
+            part5(this)
         }
     }
 
@@ -371,7 +372,7 @@ object German {
         m["If the install fails, the app says why in plain words and offers “Download in browser”: Android's own installer then takes the file from your Downloads."] = "Wenn die Installation scheitert, sagt die App in einfachen Worten warum und bietet „Im Browser herunterladen“ an: Androids eigener Installer nimmt die Datei dann aus deinen Downloads."
         m["Your watchlist, added assets and settings stay. Every version is also on the project's GitHub Releases page."] = "Deine Merkliste, hinzugefügte Werte und Einstellungen bleiben. Jede Version gibt es auch auf der GitHub-Releases-Seite des Projekts."
         m["Why is my stock not in the ranking?"] = "Warum ist meine Aktie nicht im Ranking?"
-        m["The ranking starts with History ≥ 5 y, so younger listings are hidden while you browse. Searching shows every match, with an amber tag such as “3 y” on younger ones. Or tap + to add any stock or ETF by name, symbol or ISIN."] = "Das Ranking startet mit Historie ≥ 5 J., jüngere Werte sind beim Stöbern also ausgeblendet. Die Suche zeigt jeden Treffer, mit einer gelben Marke wie „3 J.“ bei jüngeren. Oder tipp auf +, um jede Aktie oder jeden ETF per Name, Kürzel oder ISIN hinzuzufügen."
+        m["The ranking starts with History ≥ 5 y, so younger listings are hidden while you browse. Search for it by name, symbol or ISIN: if a filter hides it, the app names the filter and you can switch it off right there. If it isn't in the list, the app asks Yahoo Finance and lists what it finds with an Add button."] = "Das Ranking startet mit Historie ≥ 5 J., jüngere Werte sind beim Stöbern also ausgeblendet. Such den Wert per Name, Kürzel oder ISIN: Blendet ihn ein Filter aus, nennt die App den Filter, und du kannst ihn gleich dort ausschalten. Steht er nicht in der Liste, fragt die App bei Yahoo Finance nach und zeigt die Funde mit einem Knopf zum Hinzufügen."
         m["Can I see only shares I can afford?"] = "Kann ich nur Aktien sehen, die ich mir leisten kann?"
         m["Tap Filters above the ranking and set a price per share, for example up to 50 €. Savings plans at Trade Republic and Scalable buy parts of a share, so for a monthly plan the price hardly matters."] = "Tipp über dem Ranking auf Filter und leg einen Preis pro Aktie fest, zum Beispiel bis 50 €. Sparpläne bei Trade Republic und Scalable kaufen Bruchstücke, für einen Sparplan spielt der Preis also kaum eine Rolle."
         m["Where do the prices come from?"] = "Woher kommen die Kurse?"
@@ -1126,5 +1127,58 @@ object German {
         m["Grow"] = "Wachsen"
         m["Can I use it in German?"] = "Gibt es die App auf Deutsch?"
         m["Yes. The app follows your phone's language: English or German. On Android 13 and newer you can also pick it just for this app under Settings → Apps → VibeStocks → Language. Bet descriptions, news headlines and update notes stay in English."] = "Ja. Die App folgt der Sprache deines Handys: Englisch oder Deutsch. Ab Android 13 kannst du sie auch nur für diese App wählen, unter Einstellungen → Apps → VibeStocks → Sprache. Wetten-Beschreibungen, Schlagzeilen und Update-Hinweise bleiben auf Englisch."
+    }
+
+    private fun part5(m: HashMap<String, String>) {
+        m["1 more match doesn't fit your filters"] = "1 weiterer Treffer passt nicht zu deinen Filtern"
+        m["{0} more matches don't fit your filters"] = "{0} weitere Treffer passen nicht zu deinen Filtern"
+        m["Show"] = "Anzeigen"
+        m["Show the best {0}"] = "Die besten {0} zeigen"
+        m["Show all {0}"] = "Alle {0} zeigen"
+        m["{0} more. Switch a filter off to see them all."] = "{0} weitere. Schalte einen Filter aus, um alle zu sehen."
+        m["The big list hasn't loaded yet."] = "Die große Liste ist noch nicht geladen."
+        m["The list holds ETFs and shares from Xetra and the US exchanges, and the larger ones from Hong Kong and China."] = "Die Liste enthält ETFs und Aktien von Xetra und den US-Börsen und die größeren Aktien aus Hongkong und China."
+        m["Found under another name"] = "Unter anderem Namen gefunden"
+        m["Not in the list, but found"] = "Nicht in der Liste, aber gefunden"
+        m["Yahoo Finance knows these for your search:"] = "Das kennt Yahoo Finance zu deiner Suche:"
+        m["You can add this one yourself:"] = "Diesen Wert kannst du selbst hinzufügen:"
+        m["Searched on Yahoo Finance. Pick the exchange you trade on."] = "Gesucht bei Yahoo Finance. Wähl die Börse, an der du handelst."
+        m["Not in the list"] = "Nicht in der Liste"
+        m["Searching Yahoo Finance…"] = "Suche bei Yahoo Finance…"
+        m["Nothing found. Did you mean?"] = "Nichts gefunden. Meintest du?"
+        m["“{0}” is not in the list, and Yahoo Finance couldn't be asked ({1})."] = "„{0}“ steht nicht in der Liste, und Yahoo Finance war nicht erreichbar ({1})."
+        m["“{0}” is neither in the list nor on Yahoo Finance."] = "„{0}“ steht weder in der Liste noch bei Yahoo Finance."
+        m["Check the spelling."] = "Prüf die Schreibweise."
+        m["This sounds similar:"] = "Das hier klingt ähnlich:"
+        m["Not there?"] = "Nicht dabei?"
+        m["Search Yahoo for “{0}”"] = "„{0}“ bei Yahoo suchen"
+        m["Yahoo Finance couldn't be asked ({0})"] = "Yahoo Finance war nicht erreichbar ({0})"
+        m["Yahoo Finance has nothing else for this search."] = "Yahoo Finance hat nichts weiter zu dieser Suche."
+        m["Found on Yahoo Finance. Pick the exchange you trade on."] = "Bei Yahoo Finance gefunden. Wähl die Börse, an der du handelst."
+        m["Add"] = "Hinzufügen"
+        m["1 more match, hidden by"] = "1 weiterer Treffer, ausgeblendet durch"
+        m["{0} more matches, hidden by"] = "{0} weitere Treffer, ausgeblendet durch"
+        m["1 match, hidden by"] = "1 Treffer, ausgeblendet durch"
+        m["{0} matches, hidden by"] = "{0} Treffer, ausgeblendet durch"
+        m["Switch this filter off"] = "Diesen Filter ausschalten"
+        m["probably not at {0}"] = "wohl nicht bei {0}"
+        m["not on your watchlist"] = "nicht auf deiner Merkliste"
+        m["hype {0} %"] = "Hype {0} %"
+        m["same company is listed twice"] = "Firma ist doppelt gelistet"
+        m["a better fund has the same index"] = "besserer Fonds mit gleichem Index"
+        m["not scored"] = "ohne Score"
+        m["under 3 years of history"] = "unter 3 Jahren Historie"
+        m["{0} of 12 quarters down"] = "{0} von 12 Quartalen im Minus"
+        m["hardly moves"] = "bewegt sich kaum"
+        m["{0} quarters up in a row"] = "{0} Quartale im Plus in Folge"
+        m["under 5 years of history"] = "unter 5 Jahren Historie"
+        m["only {0} up over 5 years"] = "nur {0} über 5 J. im Plus"
+        m["not among the {0} smoothest"] = "nicht unter den {0} ruhigsten"
+        m["longest recovery {0}"] = "längste Erholung {0}"
+        m["deepest fall {0}"] = "tiefster Fall {0}"
+        m["pays no dividend"] = "zahlt keine Dividende"
+        m["raised {0} years in a row"] = "{0} Jahre in Folge erhöht"
+        m["yield {0}"] = "Rendite {0}"
+        m["Tip: the ISIN (12 characters, such as DE0007030009) or the symbol works best."] = "Tipp: Mit der ISIN (12 Zeichen, z. B. DE0007030009) oder dem Kürzel klappt es am sichersten."
     }
 }

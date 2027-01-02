@@ -239,7 +239,7 @@ enum class HelpTopic(val title: String, val blurb: String, val icon: ImageVector
 
 private val FAQ = listOf(
     tx("Why is my stock not in the ranking?") to
-        tx("The ranking starts with History ≥ 5 y, so younger listings are hidden while you browse. Searching shows every match, with an amber tag such as “3 y” on younger ones. Or tap + to add any stock or ETF by name, symbol or ISIN."),
+        tx("The ranking starts with History ≥ 5 y, so younger listings are hidden while you browse. Search for it by name, symbol or ISIN: if a filter hides it, the app names the filter and you can switch it off right there. If it isn't in the list, the app asks Yahoo Finance and lists what it finds with an Add button."),
     tx("Can I see only shares I can afford?") to
         tx("Tap Filters above the ranking and set a price per share, for example up to 50 €. Savings plans at Trade Republic and Scalable buy parts of a share, so for a monthly plan the price hardly matters."),
     tx("Where do the prices come from?") to

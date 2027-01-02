@@ -139,13 +139,14 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(asked ?: if (filtered) Tab.RANKING else Tab.HOME)
                 }
                 LaunchedEffect(Unit) {
+                    // First: opening a collection resets the other filters.
+                    intent.getStringExtra("collection")?.let { k -> Preset.entries.firstOrNull { it.name == k }?.let(vm::setCollection) }
                     intent.getStringExtra("type")?.let { t -> TypeFilter.entries.firstOrNull { it.name == t }?.let(vm::setType) }
                     intent.getStringExtra("broker")?.let(vm::setBroker)
                     intent.getStringExtra("sort")?.let { k -> SortKey.entries.firstOrNull { it.name == k }?.let(vm::setSort) }
                     intent.getStringExtra("maxprice")?.toDoubleOrNull()?.let(vm::setMaxPrice)
                     intent.getStringExtra("query")?.let(vm::setQuery)
                     if (intent.getStringExtra("oneper") != null) vm.setOnePerIndex(true)
-                    intent.getStringExtra("collection")?.let { k -> Preset.entries.firstOrNull { it.name == k }?.let(vm::setCollection) }
                     intent.getStringExtra("compare")?.let { vm.setCompare(it.split(',').map { sym -> sym.trim() }.filter { sym -> sym.isNotEmpty() }) }
                 }
                 // "Added …" / "Removed …" with Undo, over whichever screen is showing.

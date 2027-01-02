@@ -113,6 +113,7 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
 - **Longest winning streaks**: assets with the most calendar quarters up in a row (a year or more), longest first, each with its last 12 quarters as little bars
 - **One per index**: a chip keeps only the best fund for each index and each company once
 - **No derivatives**: leveraged, short and knock-out products are never ranked; search marks them red and says why
+- **A search never ends blank**: if filters hide a match, the app shows it with the reason and switches off single filters with a tap; if it isn't in the list, it looks on Yahoo Finance and offers to add it; a typo gets a "Did you mean"
 - Young listings show up in search with an amber tag; a price history that looks wrong is not ranked
 - Results dates on watchlist cards and ranking rows (US companies from Nasdaq's earnings calendar every night)
 
@@ -124,6 +125,10 @@ The ranking holds thousands of assets, worked out on GitHub every night, with a 
   <img src="docs/screenshots/price-filter.png" width="160" alt="Only shares up to 50 euros">
   <img src="docs/screenshots/one-per-index.png" width="160" alt="One fund per index">
   <img src="docs/screenshots/search-young.png" width="160" alt="Search shows young listings with an amber tag">
+  <img src="docs/screenshots/search-missing.png" width="160" alt="Not in the list: Yahoo's matches with an Add button">
+  <img src="docs/screenshots/search-hidden.png" width="160" alt="Hidden by filters, with the reasons">
+  <img src="docs/screenshots/search-more-hidden.png" width="160" alt="More matches that don't fit the filters">
+  <img src="docs/screenshots/search-typo.png" width="160" alt="A typo gets a Did you mean">
   <img src="docs/screenshots/wrong-data.png" width="160" alt="A price history that looks wrong is not ranked">
   <img src="docs/screenshots/etfs-trade-republic.png" width="160" alt="ETFs at Trade Republic">
 </p>
@@ -391,7 +396,7 @@ Long-press your home screen, tap **Widgets**, then **VibeStocks**. Each widget s
 | --- | --- |
 | See the best steady growers | **Ranking** tab. Tap a row for its page |
 | Only ETFs, or only what my broker sells | Chips **Stocks / ETFs** and the **broker** menu above the list |
-| Find something specific | Search by name, symbol or ISIN. Not in the list? **+** adds any Yahoo Finance symbol |
+| Find something specific | Search by name, symbol or ISIN. Not in the list? The app asks Yahoo Finance (your search text is sent there) and offers to add it; **+** does the same |
 | Find ones that never lost a quarter | **Home** → **Never lost a quarter** (or **Longest winning streaks**) |
 | Keep an eye on a few | Tap the **star** on its page. They show on **Home** |
 | See them on my home screen | Long-press the home screen → **Widgets** → **VibeStocks** |

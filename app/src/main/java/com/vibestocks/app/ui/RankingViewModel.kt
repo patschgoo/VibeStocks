@@ -140,6 +140,12 @@ enum class Preset(val label: String, val sub: String) {
 /** Type chips; names match [com.vibestocks.core.AssetType]. "All" holds every type, mixed by score. */
 enum class TypeFilter(val label: String) { ALL(tx("All")), STOCK(tx("Stocks")), ETF("ETFs"), COMMODITY(tx("Commodities")), CRYPTO(tx("Crypto")), CURRENCY(tx("Currencies")) }
 
+/** A filter that can keep a search hit out of the ranking. The history filter isn't one: a search ignores it. */
+enum class Blocker { COLLECTION, TYPE, BROKER, WATCHLIST, PRICE, HYPE, ONE_PER_INDEX }
+
+/** A search hit that filters keep out of the list, and which ones. */
+data class HiddenHit(val row: Row, val by: List<Blocker>)
+
 data class UiState(
     val brokers: List<Broker> = emptyList(),
     /** When the broker fees in assets.json were last checked, e.g. "2026-12-15". */
@@ -258,6 +264,35 @@ data class UiState(
     /** Payers whose yield is too high to be real, so the yield sort leaves them out of its order. */
     val doubtfulYields: Int get() = rows.count { it.pays && it.dividends?.yield == null }
 
+    private fun matches(r: Row, q: String): Boolean =
+        q.isEmpty() || r.asset.name.lowercase().contains(q) || r.asset.symbol.lowercase().contains(q) ||
+            (r.asset.isin?.lowercase()?.contains(q) == true)
+
+    /** True when filter [b] keeps [r] out. [members] = the chosen collection's symbols, [pick] = the chosen broker. */
+    private fun blocks(b: Blocker, r: Row, members: Set<String>?, pick: Broker?): Boolean = when (b) {
+        Blocker.COLLECTION -> members != null && r.asset.symbol !in members
+        Blocker.TYPE -> type != TypeFilter.ALL && r.asset.type.name != type.name
+        Blocker.BROKER -> broker != null && pick?.let { BrokerRules.offers(it, r.asset) } != true
+        Blocker.WATCHLIST -> watchOnly && r.asset.symbol !in watchlist
+        // Unknown prices stay in: better one too many than a good one hidden.
+        Blocker.PRICE -> maxPrice != null && (priceEur(r)?.let { it > maxPrice } ?: false)
+        Blocker.HYPE -> hideHyped && (r.hype ?: 0) >= com.vibestocks.core.Hype.HIGH
+        // Needs the whole sorted list, see [visible].
+        Blocker.ONE_PER_INDEX -> false
+    }
+
+    /** Assets that match the search but that the filters keep out of [shown], best score first. */
+    fun hidden(shown: List<Row>): List<HiddenHit> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return emptyList()
+        val have = shown.mapTo(HashSet()) { it.asset.symbol }
+        val inCollection = collection?.let(::members)
+        val pick = brokers.firstOrNull { it.id == broker }
+        return rows.filter { it.asset.symbol !in have && matches(it, q) }
+            .map { r -> HiddenHit(r, Blocker.entries.filter { blocks(it, r, inCollection, pick) }.ifEmpty { listOf(Blocker.ONE_PER_INDEX) }) }
+            .sortedByDescending { it.row.score?.total ?: -1.0 }
+    }
+
     /** Filtered and sorted rows; assets without a score sink to the end. */
     val visible: List<Row>
         get() {
@@ -265,18 +300,12 @@ data class UiState(
             // A search shows every match: young assets and ones whose prices look wrong too.
             val searching = q.isNotEmpty()
             val inCollection = collection?.let(::members)
+            val pick = brokers.firstOrNull { it.id == broker }
             val filtered = rows.filter { r ->
-                (inCollection == null || r.asset.symbol in inCollection) &&
-                (type == TypeFilter.ALL || r.asset.type.name == type.name) &&
-                    (broker == null || brokers.firstOrNull { it.id == broker }?.let { BrokerRules.offers(it, r.asset) } == true) &&
-                    (!watchOnly || r.asset.symbol in watchlist) &&
-                    (q.isEmpty() || r.asset.name.lowercase().contains(q) || r.asset.symbol.lowercase().contains(q) ||
-                        (r.asset.isin?.lowercase()?.contains(q) == true)) &&
+                matches(r, q) &&
                     (searching || r.metrics == null || r.metrics.years >= minYears) &&
                     (searching || r.issue == null) &&
-                    // Unknown prices stay in: better one too many than a good one hidden.
-                    (maxPrice == null || (priceEur(r)?.let { it <= maxPrice } ?: true)) &&
-                    (!hideHyped || (r.hype ?: 0) < com.vibestocks.core.Hype.HIGH)
+                    Blocker.entries.none { blocks(it, r, inCollection, pick) }
             }
             val (ok, rest) = filtered.partition { it.score != null }
             val one: (List<Row>) -> List<Row> = { if (onePerIndex) Clones.onePer(it) { r -> r.asset } else it }
@@ -623,6 +652,20 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setShowCashLike(on: Boolean) = _state.update { it.copy(showCashLike = on) }
     fun setOnePerIndex(on: Boolean) = _state.update { it.copy(onePerIndex = on) }
+
+    /** Switches off one filter that hides a search hit; the search and the other filters stay. */
+    fun clearBlocker(b: Blocker) = _state.update {
+        when (b) {
+            Blocker.COLLECTION -> it.copy(collection = null, showCashLike = false, sort = if (it.sort == SortKey.QUARTER_STREAK) UiState.DEFAULT_SORT else it.sort)
+            Blocker.TYPE -> it.copy(type = TypeFilter.ALL)
+            Blocker.BROKER -> it.copy(broker = null)
+            Blocker.WATCHLIST -> it.copy(watchOnly = false)
+            Blocker.PRICE -> it.copy(maxPrice = null)
+            Blocker.HYPE -> it.copy(hideHyped = false)
+            Blocker.ONE_PER_INDEX -> it.copy(onePerIndex = false)
+        }
+    }
+
     fun resetFilters() = _state.update {
         it.copy(sort = UiState.DEFAULT_SORT, type = TypeFilter.ALL, broker = null, query = "", watchOnly = false,
             minYears = UiState.DEFAULT_MIN_YEARS, collection = null, maxPrice = null, onePerIndex = false, hideHyped = false)
@@ -646,10 +689,10 @@ class RankingViewModel(app: Application) : AndroidViewModel(app) {
     /** Finds stocks and ETFs by name, symbol or ISIN on Yahoo Finance. */
     suspend fun search(query: String): Result<List<YahooParser.SearchHit>> = runCatching { repo.search(query) }
 
-    fun addAsset(symbol: String, type: AssetType, brokers: List<String>, name: String? = null, region: String? = null) {
+    fun addAsset(symbol: String, type: AssetType, brokers: List<String>, name: String? = null, region: String? = null, isin: String? = null) {
         val sym = symbol.trim().uppercase()
         if (sym.isEmpty()) return
-        val asset = Asset(symbol = sym, name = name ?: sym, type = type, brokers = brokers, region = region, custom = true)
+        val asset = Asset(symbol = sym, name = name ?: sym, isin = isin, type = type, brokers = brokers, region = region, custom = true)
         repo.addCustom(asset)
         _state.update {
             it.copy(

@@ -200,6 +200,19 @@ shot winning-streaks
 adb shell am start -S -W -n $PKG --es query arm --es theme dark
 sleep 15
 shot search-young
+# A search that finds nothing: not in the list (Yahoo's matches), hidden by filters, partly hidden, and a typo.
+adb shell am start -S -W -n $PKG --es tab RANKING --es query samsung --es theme dark
+sleep 18
+shot search-missing
+adb shell am start -S -W -n $PKG --es tab RANKING --es query rheinmetall --es collection NEVER_LOST_QUARTER --es maxprice 500 --es theme dark
+sleep 18
+shot search-hidden
+adb shell am start -S -W -n $PKG --es tab RANKING --es query siemens --es collection NEVER_LOST_5Y --es theme dark
+sleep 18
+shot search-more-hidden
+adb shell am start -S -W -n $PKG --es tab RANKING --es query reinmetall --es theme dark
+sleep 18
+shot search-typo
 adb shell am start -S -W -n $PKG --es oneper 1 --es theme dark
 sleep 15
 shot one-per-index

@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
@@ -139,16 +142,17 @@ fun VibeChip(selected: Boolean, onClick: () -> Unit, label: String, accent: Bool
         selected = selected,
         onClick = onClick,
         label = { Text(label, fontWeight = FontWeight.SemiBold) },
-        leadingIcon = leadingIcon,
+        // A ready-made list is grey like the other chips while off, and bright green with a tick while on.
+        leadingIcon = if (accent && selected) ({ Icon(Icons.Default.Check, null, Modifier.size(16.dp)) }) else leadingIcon,
         shape = CircleShape,
         border = null,
         colors = FilterChipDefaults.filterChipColors(
-            containerColor = if (accent) c.primaryContainer else c.surfaceContainer,
-            labelColor = if (accent) c.onPrimaryContainer else c.onSurface,
+            containerColor = c.surfaceContainer,
+            labelColor = c.onSurface,
             iconColor = c.onSurfaceVariant,
-            selectedContainerColor = c.secondary,
-            selectedLabelColor = c.onSecondary,
-            selectedLeadingIconColor = c.onSecondary,
+            selectedContainerColor = if (accent) c.primary else c.secondary,
+            selectedLabelColor = if (accent) c.onPrimary else c.onSecondary,
+            selectedLeadingIconColor = if (accent) c.onPrimary else c.onSecondary,
         ),
     )
 }
