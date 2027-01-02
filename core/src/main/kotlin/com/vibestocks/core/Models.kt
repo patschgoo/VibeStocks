@@ -33,6 +33,8 @@ data class PriceHistory(
     val daily: List<PricePoint>,
     /** Cash dividends, oldest first. Null = saved by a version that didn't fetch them yet. */
     val dividends: List<Dividend>? = null,
+    /** The day of the last trade, when known. */
+    val lastTradeDay: Long? = null,
 )
 
 /**

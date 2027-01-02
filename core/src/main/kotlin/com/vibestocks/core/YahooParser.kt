@@ -23,6 +23,8 @@ object YahooParser {
         val name: String?,
         val points: List<PricePoint>,
         val dividends: List<Dividend> = emptyList(),
+        /** The day of the last trade Yahoo knows, in the exchange's time zone. */
+        val lastTradeDay: Long? = null,
     )
 
     class YahooException(message: String) : Exception(message)
@@ -90,7 +92,9 @@ object YahooParser {
                 ?.takeIf { it.isFinite() && it > 0 } ?: return@mapNotNull null
             Dividend(Instant.ofEpochSecond(ts).atZone(zone).toLocalDate().toEpochDay(), amount * scale)
         }.orEmpty()
-        return Chart(symbol, currency, name, dedup, mergeDividends(minorUnitFix(divs, dedup, scale)))
+        val lastTrade = meta?.get("regularMarketTime")?.let { if (it is JsonNull) null else it.jsonPrimitive.longOrNull }
+            ?.let { Instant.ofEpochSecond(it).atZone(zone).toLocalDate().toEpochDay() }
+        return Chart(symbol, currency, name, dedup, mergeDividends(minorUnitFix(divs, dedup, scale)), lastTrade)
     }
 
     /**

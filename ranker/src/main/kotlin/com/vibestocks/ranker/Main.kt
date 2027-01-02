@@ -277,7 +277,7 @@ class Ranker(
         } catch (e: YahooParser.YahooException) {
             YahooParser.parseChart(yahoo(YahooParser.chartUrl(symbol, "max", "1mo", explicitPeriod = false)))
         }
-        return PriceHistory(symbol, chart.currency, chart.name, chart.points, emptyList(), chart.dividends)
+        return PriceHistory(symbol, chart.currency, chart.name, chart.points, emptyList(), chart.dividends, chart.lastTradeDay)
     }
 
     /** A Yahoo request with backoff; after many "busy" answers in a row the run stops asking. */

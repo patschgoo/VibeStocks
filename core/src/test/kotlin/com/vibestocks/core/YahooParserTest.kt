@@ -74,4 +74,19 @@ class YahooParserTest {
         assertEquals(104.0, c.points[0].close, 1e-9)
         assertEquals(106.2, c.points[0].price!!, 1e-9)
     }
+
+    @Test
+    fun aFinishedMonthCountsFromItsLastTradeNotTheFirst() {
+        fun day(s: String) = java.time.LocalDate.parse(s).toEpochDay()
+        // The December bar is stamped 1 Dec; the last trade was 31 Dec 2026, 16:00 in New York.
+        val body = """{"chart":{"result":[{"meta":{"currency":"USD","symbol":"X","exchangeTimezoneName":"America/New_York","regularMarketTime":1798750800},
+            "timestamp":[1793505600,1796101200],"indicators":{"quote":[{"close":[10.0,11.0]}]}}],"error":null}}"""
+        val c = YahooParser.parseChart(body)
+        assertEquals(day("2026-12-01"), c.points.last().epochDay)
+        assertEquals(day("2026-12-31"), c.lastTradeDay)
+        assertEquals(day("2026-12-31"), Ranked.priceDay(c.points.last().epochDay, c.lastTradeDay))
+        // A trade in a later month than the last bar belongs to a price we don't have.
+        assertEquals(day("2026-12-01"), Ranked.priceDay(day("2026-12-01"), day("2027-01-04")))
+        assertEquals(day("2026-12-01"), Ranked.priceDay(day("2026-12-01"), null))
+    }
 }

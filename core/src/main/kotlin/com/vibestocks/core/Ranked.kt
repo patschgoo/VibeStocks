@@ -200,9 +200,18 @@ object Ranked {
             updated = today,
             extended = extended,
             suspect = DataCheck.check(asset.type, months, m, d)?.encode(),
-            lastDay = last?.epochDay,
+            lastDay = last?.let { priceDay(it.epochDay, h.lastTradeDay) },
             hype = if (asset.type == AssetType.CURRENCY) null else Hype.fromPrices(h.monthly)?.percent,
         )
+    }
+
+    /**
+     * The day a history's last price is from. A finished month's bar is dated the 1st but holds the month's last
+     * close, so until the new month trades the last trade within that month is the real day.
+     */
+    fun priceDay(lastBar: Long, lastTrade: Long?): Long {
+        fun month(d: Long) = java.time.YearMonth.from(java.time.LocalDate.ofEpochDay(d))
+        return if (lastTrade != null && lastTrade > lastBar && month(lastTrade) == month(lastBar)) lastTrade else lastBar
     }
 
     /** Four decimals: plenty for percentages kept as fractions. */
